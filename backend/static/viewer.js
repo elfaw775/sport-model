@@ -20,7 +20,7 @@ const paths = {
   remove:"M4 6h16M9 6V3h6v3M7 7l1 14h8l1-14m-7 3v7m4-7v7"
 };
 const icon = name => `<svg class="view-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[name]}"/></svg>`;
-const projections = ["未确认", "正位", "侧位", "斜位", "背内侧-掌外侧斜位", "背外侧-掌内侧斜位", "其他"];
+const projections = ["未确认", "正位", "侧位", "斜位", "正位+侧位", "正位+斜位", "背内侧-掌外侧斜位", "背外侧-掌内侧斜位", "其他"];
 const qualities = ["未确认", "良好", "一般", "不适合"];
 const sequence = index => String(index + 1).padStart(2, "0");
 const newView = () => ({zoom:1, rotation:0, flip:false, invert:false, brightness:100, contrast:100, x:0, y:0});

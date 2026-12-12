@@ -4,7 +4,7 @@ import { editReview, exportReview } from "./review.js";
 import { exportLayer } from "./layer-export.js";
 
 const dbName = "equivision-pages-cases-v1:" + new URL(self.registration.scope).pathname;
-const projections = ["正位", "侧位", "斜位", "背内侧-掌外侧斜位", "背外侧-掌内侧斜位", "其他"];
+const projections = ["正位", "侧位", "斜位", "正位+侧位", "正位+斜位", "背内侧-掌外侧斜位", "背外侧-掌内侧斜位", "其他"];
 let connection;
 
 function fail(status, message) {

@@ -126,7 +126,7 @@ export function editReview(record, parts, method, body, query, user, publicCase)
   if (!image) fail(404, "未找到此影像。");
   if (record.status === "reviewed") fail(409, "病例已复核，阅片记录只读。");
   if (parts.length === 2 && method === "PATCH") {
-    const views = ["正位","侧位","斜位","背内侧-掌外侧斜位","背外侧-掌内侧斜位","其他","未确认"];
+    const views = ["正位","侧位","斜位", "正位+侧位", "正位+斜位","背内侧-掌外侧斜位","背外侧-掌内侧斜位","其他","未确认"];
     const {projection, quality} = body;
     if ((projection == null && quality == null) || (projection != null && !views.includes(projection)) ||
         (quality != null && !["未确认","良好","一般","不适合"].includes(quality))) fail(422, "请选择体位或影像质量。");

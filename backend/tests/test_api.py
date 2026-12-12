@@ -101,7 +101,7 @@ def test_demo_images_are_authenticated_and_read_only(client):
         assert item["filename"].endswith(source.suffix)
         assert response.headers["content-type"] == ("image/png" if source.suffix == ".png" else "image/jpeg")
         if "+" in source.stem:
-            assert item["projection"] == ""
+            assert item["projection"] == ("正位+斜位" if "斜" in source.stem else "正位+侧位")
         else:
             assert item["projection"] in ("正位", "侧位", "斜位") and item["projection"] in source.stem
     assert not installed

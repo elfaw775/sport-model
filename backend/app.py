@@ -49,7 +49,7 @@ IMAGES_SCHEMA = """CREATE TABLE IF NOT EXISTS case_images (
     quality TEXT NOT NULL DEFAULT '未确认', metadata_reviewer TEXT, metadata_reviewed_at TEXT,
     mime TEXT NOT NULL, original BLOB NOT NULL, PRIMARY KEY(case_number, position)
 )"""
-Projection = Literal["正位", "侧位", "斜位", "背内侧-掌外侧斜位", "背外侧-掌内侧斜位", "其他"]
+Projection = Literal["正位", "侧位", "斜位", "正位+侧位", "正位+斜位", "背内侧-掌外侧斜位", "背外侧-掌内侧斜位", "其他"]
 
 
 def prepare_database(database, team_mode):
