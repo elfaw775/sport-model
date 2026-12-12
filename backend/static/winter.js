@@ -114,7 +114,7 @@ function landscape(aspect, variant) {
     ${pinetree(0,288,rail?116:141,"#163f3e")}${pinetree(.075*w,287,88,"#22504d")}
     ${pinetree(w,275,144,"#214b46")}
     ${pinetree(treeX,285,treeSize,"#103e35",true)}
-    ${pos(horseX,293-152*horseSize,horseSize,horse)}
+    <g data-standing>${pos(horseX,293-152*horseSize,horseSize,horse)}</g>
     <path fill="#eef3e8" d="M0 299Q${w*.25} 329 ${w*.57} 295T${w} 301V320H0Z"/>
     ${snow}
     </svg>`;
@@ -126,10 +126,11 @@ class WinterPaddock extends HTMLElement {
   connectedCallback() {
     const root = this.shadowRoot || this.attachShadow({mode:"open"});
     this.setAttribute("aria-hidden", "true");
+    const variant=this.getAttribute("variant");
     this.size = new ResizeObserver(([entry]) => {
       const {width,height} = entry.contentRect;
       if (!width || !height) return;
-      if (this.ride) return this.ride.resize(width,height);
+      if (this.ride && variant==="cover") return this.ride.resize(width,height);
       root.innerHTML = `<style>
         :host {display:block;overflow:hidden;pointer-events:none}
         svg {width:100%;height:100%;display:block}
@@ -147,15 +148,16 @@ class WinterPaddock extends HTMLElement {
         .shine {animation:light 3s ease-in-out infinite}
         :host([still]) * { animation-play-state:paused !important }
         @media (prefers-reduced-motion: reduce) { * {animation:none!important} }
-      </style>${landscape(width/height, this.getAttribute("variant"))}`;
+      </style>${landscape(width/height, variant)}`;
+      this.ride?.resize(width,height);
     });
     this.size.observe(this);
     this.toggleAttribute("still", paused || document.hidden);
-    if (this.getAttribute("variant")==="cover") {
+    if (variant==="cover" || variant==="upload") {
       // Keep the SVG fallback if graphics support or the optional module is unavailable.
       const observer=this.size;
-      import("./winter-ride.js").then(({mountRide})=>{
-        if (this.isConnected && observer===this.size) this.ride=mountRide(this);
+      import("./winter-ride.js").then(({mountRide,mountMeadow})=>{
+        if (this.isConnected && observer===this.size) this.ride=variant==="cover" ? mountRide(this) : mountMeadow(this);
       }).catch(error=>console.warn("冬夜动画未能载入，保留静态马场",error));
     }
   }

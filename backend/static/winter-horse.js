@@ -18,44 +18,45 @@ function shade(c,x,y,u,v,...colors) {
   colors.forEach((color,i)=>g.addColorStop(i/(colors.length-1),color));
   return g;
 }
-function bone(c,a,b,wide,narrow,color,lit=false) {
-  const dx=b[0]-a[0], dy=b[1]-a[1], len=hypot(dx,dy);
-  c.save(); c.translate(...a); c.rotate(-Math.atan2(dx,dy));
-  c.fillStyle=color;
+// Tapered outlines follow the bend, with a continuous contour across
+// the elbow, carpus and fetlock. No round end caps at the articulations.
+function ribbon(c,points,widths,color) {
+  const side = direction => points.map(([x,y],i)=>{
+    const [l,m]=points[Math.max(0,i-1)], [r,n]=points[Math.min(points.length-1,i+1)];
+    const s=widths[i]*direction/Math.max(1,hypot(r-l,n-m));
+    return [x+s*(n-m),y-s*(r-l)];
+  });
   c.beginPath();
-  c.moveTo(-wide,0);
-  c.bezierCurveTo(-wide*.96,len*.46,-narrow*.63,len*.78,-narrow,len);
-  c.lineTo(narrow,len);
-  c.bezierCurveTo(narrow*.87,len*.74,wide*1.06,len*.29,wide,0);
-  c.fill();
-  oval(c,0,0,wide,wide,color);
-  oval(c,0,len,narrow,narrow,color);
-  if (lit) {
-    c.fillStyle="#70929392"; c.beginPath();
-    c.moveTo(wide*.87,0); c.quadraticCurveTo(wide*.96,len*.29,narrow*.81,len*.91);
-    c.quadraticCurveTo(narrow*.62,len*.48,wide*.87,0); c.fill();
+  for(const line of [side(1),side(-1).reverse()]) {
+    c.lineTo(...line[0]);
+    for(let i=1;i<line.length-1;i++) {
+      const [x,y]=line[i], next=line[i+1], prev=line[i-1];
+      c.lineTo(mix(x,prev[0],.3),mix(y,prev[1],.3));
+      c.quadraticCurveTo(x,y,mix(x,next[0],.3),mix(y,next[1],.3));
+    }
+    c.lineTo(...line.at(-1));
   }
-  c.restore();
+  c.closePath();c.fillStyle=color;c.fill();
 }
-
-function leg(c,{near,front,origin,upper,knee,ankle,hoof,pastern}) {
-  const coat=near?"#18353f":"#0b202d", black=near?"#0e2732":"#0b1c28";
-  const sock=(near!==front);
-  bone(c,origin,upper,front?18:24,front?9:12,coat);
-  bone(c,upper,knee,front?9:12,front?5.1:5.8,coat,near);
-  bone(c,knee,ankle,4.25,4.35,black,near);
-  const white=sock?(near?"#fff2d8":"#b5ced0"):black;
-  if (sock) {
-    const start=[mix(knee[0],ankle[0],.51),mix(knee[1],ankle[1],.51)];
-    bone(c,start,ankle,4.15,5.02,"#395563");
-    bone(c,ankle,hoof,5,4.6,"#395563");
-    bone(c,start,ankle,3.1,4,white);
+function between(a,b,t) {return [mix(a[0],b[0],t),mix(a[1],b[1],t)];}
+function leg(c,{near,front,origin,upper,knee,ankle,hoof,rotation}) {
+  const dark=near?"#112936":"#0b1f2b", coat=near?"#1a3946":"#102935";
+  const shin=between(knee,ankle,.53), tendon=between(ankle,hoof,.48);
+  const forearm=between(upper,knee,.4), gaskin=between(upper,knee,.8);
+  const light=near?shade(c,...origin,...knee,"#476e79","#21414c","#142c39"):coat;
+  ribbon(c,[origin,upper,forearm,gaskin,knee,shin,ankle,tendon,hoof],
+    [front?16:23,front?10:15,front?8:11,5.3,6.3,3.5,5.1,3.8,4],light);
+  if(near) {
+    ribbon(c,[forearm,gaskin,knee,shin],[2,.9,1,0],"#71939867");
+    ribbon(c,[upper,forearm,gaskin],[4,2.3,.3],"#0d27344f");
   }
-  bone(c,ankle,hoof,3.9,3.7,white);
-  c.save(); c.translate(...hoof);
-  c.rotate(-Math.min(0,pastern+.08)*.84);
-  paint(c,"#101d28","M-4-2 Q0-3 5-2 L9 5 Q6 7-6 6Z");
-  paint(c,near?"#9a8874":"#617079","M-5 4L8 3 9 5-6 6Z");
+  const sock=near!==front;
+  ribbon(c,[shin,ankle,tendon,hoof],[3.55,5.3,3.85,4.3],dark);
+  if(sock) ribbon(c,[between(shin,ankle,.15),ankle,tendon,hoof],
+    [3.15,4.5,3.28,3.9],near?"#fff0d1":"#91afb6");
+  c.save(); c.translate(...hoof);c.rotate(rotation);
+  paint(c,"#0b1d29","M-4-2 Q0-3 5-2 L9 5 Q6 7-6 6Z");
+  paint(c,near?"#ba926d":"#617079","M-5 4L8 3 9 5-6 6Z");
   c.restore();
 }
 
@@ -75,33 +76,50 @@ function tail(c,t,breeze,pitch) {
   c.restore();
 }
 
-function torso(c,t) {
-  const flank=shade(c,0,-38,0,37,"#68959c","#335762","#1b3945","#132c39","#0b202c");
-  paint(c,flank,"M-96-3 C-96-27-77-38-55-35 C-30-32-17-24 12-31 C29-34 39-41 57-38 C83-35 96-12 84 14 C77 31 61 33 45 32 C18 45-14 32-34 28 C-57 26-72 29-86 18 Q-96 13-96-3Z");
-  paint(c,"#b3d5cd","M-94-14 Q-81-44-42-33 C-14-26-10-28 20-33 C-9-21-28-29-48-31 Q-79-37-94-14");
-  paint(c,"#102836ac","M-27-22 Q4-15 27-25 C18-17 19 2 32 17 Q3-11-27-22");
-  paint(c,"#09212b97","M-51 16 C-4 17 8 39 46 21 Q27 44-15 31Z");
-  paint(c,"#295260","M-20 19 Q-1 14 21 21 Q6 22-20 19");
-  // The ribcage expands gently under the scapula.
-  c.save(); c.scale(1,1+.016*cos(t*.5));
-  paint(c,"#74959b38","M-33-11 C-16-15 0-13 9-7 Q-9-3-9 10 Q-22 3-33-11");
-  c.restore();
-}
-function muscles(c,pose) {
-  const {legs} = pose;
-  const twist=(legs[2].upper[0]-legs[2].origin[0])/40;
-  c.save(); c.translate(-63,-7); c.rotate(-twist*.36);
-  paint(c,shade(c,2,-27,0,32,"#4d7280","#2d5363","#18353f"),
-    "M-28 10 C-38-14-18-28 0-26 Q25-27 30-12 C12-14 20 9 3 18 Q-21 37-28 10");
-  paint(c,"#87adb274","M-27-7 Q-12-34 15-21 C3-22-3-14-7-8 Q-15-16-27-7");
-  paint(c,"#173441","M15-13 Q23 4 1 24 Q13 10 15-13");
-  paint(c,"#547282","M-22 11 Q-26-2-15-7 Q-19-1-22 11");
-  c.restore();
-  c.save(); c.translate(61,-5); c.rotate((legs[3].origin[0]-legs[3].upper[0])*.016-.26);
-  paint(c,shade(c,-16,-24,11,23,"#355867","#2b5261","#18353f"),"M-15 16 Q-25 1-15-27 Q-4-31 10-15 C23-9 21 9 12 21 Q-5 35-15 16");
-  paint(c,"#74969b80","M-9-22 Q15-12 11 6 Q10-2 0-3Z");
-  paint(c,"#102c38","M-17-11 Q-19 15-3 24 Q-23 16-17-11");
-  c.restore();
+// The shoulder blade glides inside the outline of the chest. The gluteal
+// contour flows into the near thigh and its highlight follows the stifle.
+function torso(c,pose) {
+  const {project:p,legs}=pose;
+  const [hx,hy]=legs[2].upper, [ex,ey]=legs[3].upper;
+  const [ax,ay]=legs[2].origin;
+  const [bx,by]=legs[3].origin;
+  const flank=shade(c,...p(0,-43),...p(0,43),"#7d9fa1","#355f6c","#1d414f","#142d3a","#0b202b");
+  c.fillStyle=flank;
+  c.beginPath();c.moveTo(...p(-96,-3));
+  c.bezierCurveTo(...p(-97,-29),...p(-77,-40),...p(-55,-36));
+  c.bezierCurveTo(...p(-23,-30-5*pose.arc),...p(-9,-25-11*pose.arc),...p(19,-33));
+  c.bezierCurveTo(...p(52,-45),...p(90,-31),...p(87,-2));
+  c.bezierCurveTo(...p(85,25),...p(68,33),...p(48,34));
+  c.bezierCurveTo(...p(19,46),...p(-7,29),...p(-37,27));
+  c.bezierCurveTo(...p(-71,25),...p(-96,29),...p(-96,-3));
+  c.fill();
+  c.beginPath();c.moveTo(...p(-85,-26));c.bezierCurveTo(...p(-46,-50),...p(-26,-13-11*pose.arc),...p(34,-38));
+  c.bezierCurveTo(...p(-14,-16),...p(-51,-47),...p(-85,-26));
+  c.fillStyle="#cfe2da";c.fill();
+  c.beginPath();c.moveTo(...p(-29,-26));c.bezierCurveTo(...p(-7,-14),...p(14,-31),...p(33,-30));
+  c.quadraticCurveTo(...p(12,-4),...p(36,19)); c.bezierCurveTo(...p(6,-11),...p(-2,-19),...p(-29,-26));
+  c.fillStyle="#09243789";c.fill();
+  c.beginPath();c.moveTo(...p(-32,8));c.bezierCurveTo(...p(-11,31),...p(36,24),...p(53,22));
+  c.bezierCurveTo(...p(31,49),...p(-16,20),...p(-32,8));c.fillStyle="#091f2ebb";c.fill();
+  c.beginPath();c.moveTo(ax-31,ay-1);
+  c.bezierCurveTo(ax-29,ay-41,ax+22,ay-36,ax+32,ay-8);
+  c.bezierCurveTo(ax+32,ay+4,hx+18,hy-12,hx+10,hy+4);
+  c.quadraticCurveTo(hx+4,hy+11,hx-14,hy+3);
+  c.bezierCurveTo(hx-21,hy-11,ax-32,ay+23,ax-31,ay-1);
+  c.fillStyle=shade(c,ax,ay-32,hx,hy+8,"#567f87","#244955","#183642","#17323e");c.fill();
+  c.beginPath();c.moveTo(ax-27,ay-8); c.quadraticCurveTo(ax-9,ay-39,ax+22,ay-19);
+  c.quadraticCurveTo(hx-20,hy-55,ax+3,ay+5);
+  c.quadraticCurveTo(ax-3,ay-18,ax-27,ay-8);
+  c.fillStyle="#8eb4b54b";c.fill();
+  c.beginPath(); c.moveTo(ax+19,ay-16);c.quadraticCurveTo(ax+31,ay-1,hx+5,hy-5);
+  c.quadraticCurveTo(ax+28,ay+1,ax+19,ay-16);c.fillStyle="#112c39";c.fill();
+  c.beginPath();c.moveTo(...p(39,-28));
+  c.bezierCurveTo(...p(63,-30),bx+29,by+3,ex+12,ey+1);
+  c.quadraticCurveTo(ex+3,ey+7,ex-10,ey+2);
+  c.bezierCurveTo(ex-17,ey-13,...p(28,4),...p(39,-28));
+  c.fillStyle=shade(c,...p(45,-25),ex,ey+4,"#315461","#214552","#173440");c.fill();
+  c.beginPath(); c.moveTo(...p(41,-24));c.quadraticCurveTo(bx+17,by-5,ex+11,ey-3);
+  c.quadraticCurveTo(bx+4,by-11,...p(41,-24)); c.fillStyle="#89adaf48";c.fill();
 }
 
 function head(c,t) {
@@ -164,8 +182,10 @@ function neck(c,pose) {
   const {tick,arc,pitch}=pose, t=tick*tau;
   // Poll trails the withers as the forelegs reach, then rocks back
   // through support. The muzzle counter-rotates to hold the gaze.
-  const nod=.039-.089*cos(t-.38)-pitch*.42+.19*arc;
-  c.save(); c.translate(34,-9); c.rotate(nod);
+  const nod=.015-pitch*.48+.14*arc+.037*cos(t-2.5);
+  const extension=(pose.reach-34+arc*20)/79;
+  const rise=(-pose.rise-9-arc*5)/69;
+  c.save(); c.translate(34,-9); c.rotate(nod); c.scale(extension,rise);
   paint(c,shade(c,25,-54,59,-13,"#628891","#305868","#173643","#0f2835"),
     "M-16-23 C21-28 26-69 70-73 Q90-78 94-59 C58-45 75 4 45 30 Q47-1-16-23");
   paint(c,"#71929b80","M18-23 Q42-53 71-63 Q46-47 41-29Z");
@@ -182,7 +202,7 @@ function neck(c,pose) {
     c.moveTo(0,-2); c.bezierCurveTo(-15,-9,-25,5+wave,-49,3+wave); c.stroke();
     c.restore();
   }
-  c.save(); c.translate(79,-69); c.rotate(.015-.62*nod-.36*pitch+.065*sin(t+.85));
+  c.save(); c.translate(79,-69); c.scale(1/extension,1/rise); c.rotate(pose.muzzle-nod-pitch+.12*arc);
   // Short breath clouds start at the nostril in local head space.
   for(let j=0;j<5;j++) {
     const p=(tick*.54-j*.044+2)%1;
@@ -194,27 +214,27 @@ function neck(c,pose) {
   }
   head(c,t);
   c.restore();
-  scarf(c,t,nod+pose.pitch);
+  c.scale(1/extension,1/rise); scarf(c,t,nod+pose.pitch);
   c.restore();
 }
 
 
 export function drawHorse(c,tick,jumpStart) {
   const pose=horsePose(tick,jumpStart);
-  const {air,y,pitch,stretch,legs}=pose, t=tau*tick;
+  const {air,x,y,pitch,legs}=pose, t=tau*tick;
   c.save(); c.lineJoin="round"; c.lineCap="round";
   const depth=Math.max(0,(-y-103)/98);
-  oval(c,0,0,112*stretch+air*.2,8+air*.05,`rgba(39,88,101,${.25-.18*depth})`);
+  oval(c,0,0,106+air*.2,8+air*.05,`rgba(39,88,101,${.25-.18*depth})`);
   for(const {hoof:[x,h]} of legs) {
     const pressure=Math.max(0,1+(h+6)/22);
     if(pressure) oval(c,x,0,19,2.2,`rgba(37,78,93,${.29*pressure})`);
   }
   leg(c,legs[0]); leg(c,legs[1]);
-  c.save(); c.translate(0,y); c.rotate(pitch); c.scale(stretch,1);
-  tail(c,t,air/82,pitch); torso(c,t);
+  c.save(); c.translate(x,y); c.rotate(pitch);
+  tail(c,t,air/84,pitch);
   c.restore();
-  leg(c,legs[2]); leg(c,legs[3]);
-  c.translate(0,y); c.rotate(pitch); c.scale(stretch,1);
-  muscles(c,pose); neck(c,pose);
+  leg(c,legs[2]); leg(c,legs[3]); torso(c,pose);
+  c.translate(x,y); c.rotate(pitch);
+  neck(c,pose);
   c.restore();
 }

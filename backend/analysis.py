@@ -25,16 +25,22 @@ def prepare(database):
         FOREIGN KEY(case_number, position) REFERENCES case_images(case_number, position) ON DELETE CASCADE)""")
 
 
-def resolve(slot_id, key=None):
+def catalog(enabled):
+    return {"slots": MODEL_SLOTS, "detectors": [DETECTORS[key] for key in enabled],
+            "default": FETLOCK_SLOT["detector"]}
+
+
+def resolve(slot_id, key=None, *, enabled=("v2",)):
     """A catalog entry is runnable only if this server ships its exact pipeline."""
     slot = next((s for s in MODEL_SLOTS if s["id"] == slot_id), None)
     if not slot or slot["status"] != "active":
         raise HTTPException(422, "所选部位与病变尚未启用定位模型。")
-    spec = DETECTORS.get(slot["detector"])
-    # The local server currently ships one inference adapter. Experimental
-    # models packaged for the browser cannot silently fall through to V2.
-    if (not spec or spec["key"] != detector.V2["key"] or spec["slot_id"] != slot_id
-            or slot["screening"] != screening.WEIGHTS.name or key not in (None, spec["key"])):
+    key = slot["detector"] if key is None else key
+    if key == "v3" and key not in enabled:
+        raise HTTPException(422, "本服务未启用实验版 V3，请明确选择 V2 或联系管理员。")
+    spec = DETECTORS.get(key) if key in enabled else None
+    if (not spec or spec["key"] != key or spec["slot_id"] != slot_id
+            or slot["screening"] != screening.WEIGHTS.name):
         raise HTTPException(422, "所选检查项目与本机可用的分析模型不匹配。")
     return spec
 
@@ -61,7 +67,8 @@ def infer(payload, position, spec, analyzed_at):
             film = screening.classify(image)
             stage = "YOLO11s 病灶定位"
             oriented = ImageOps.exif_transpose(image)
-            boxes = detector.detect(oriented)
+            boxes = (detector.detect(oriented) if spec["key"] == "v2"
+                     else detector.detect(oriented, key=spec["key"]))
             if not isinstance(boxes, list) or any(
                 not (0 <= b["x1"] < b["x2"] <= oriented.width and 0 <= b["y1"] < b["y2"] <= oriented.height
                      and spec["threshold"] <= b["score"] <= 1) for b in boxes
@@ -76,9 +83,11 @@ def infer(payload, position, spec, analyzed_at):
         raise HTTPException(503, f"第 {position+1} 张影像{stage}失败，原片已保留，可重试本次检查") from error
 
 
-def analyze_images(case, originals):
+def analyze_images(case, originals, key=None, *, enabled=("v2",)):
     """Resolve one pipeline and consume one immutable original at a time."""
-    spec = resolve(case["slot_id"])
+    if key is None and case.get("pending_detector") == "v3":
+        raise HTTPException(409, "本次检查原选实验版 V3，请明确选择 V2 或 V3 后再分析。")
+    spec = resolve(case["slot_id"], key, enabled=enabled)
     if not case["has_image"]:
         raise HTTPException(409, "请先上传用于分析的影像")
     if case["status"] != "uploaded":
@@ -91,7 +100,7 @@ def save(database, number, owner, results):
     """Called after re-checking the full evidence snapshot inside the write lock."""
     # Preserve the primary fields for existing clients and previous server versions.
     first = json.loads(results[0])
-    changed = database.execute("""UPDATE cases SET status='analyzed', detections=?, model=?,
+    changed = database.execute("""UPDATE cases SET status='analyzed', pending_detector=NULL, detections=?, model=?,
         threshold=?, screening=?, analyzed_at=?
         WHERE number=? AND owner=? AND status='uploaded' AND slot_id=?""",
         (json.dumps(first["detections"]), first["model"], first["threshold"], json.dumps(first["screening"]),

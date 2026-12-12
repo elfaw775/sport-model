@@ -2,15 +2,34 @@
 
 <a href="https://elfaw775.github.io/sport-model/#new"><img src="docs/images/open-workbench.svg" alt="在线试用 · Open the live workbench" width="148" height="46"></a> <a href="https://elfaw775.github.io/sport-model/static/examples.html"><img src="docs/images/open-reports.svg" alt="免登录示例报告 · Browse public case reports" width="148" height="46"></a>
 
-[English](README.en.md)
+[English](README.en.md) · [十二月数据](training/data/README.md) · [模型登记](backend/models/registry.py) · [团队试用](#团队试用) · [开发入口](#开发入口)
 
-用一张马球节 X 线片走完整个病例流程。**DINOv2** 提示整片是否可疑，**YOLO11s** 圈出候选位置，阅片人核对原片、补充标注，再签署报告。两个模型都可以在浏览器里运行。
+**EQUIVISION 是运动马 X 线阅片与复核工作台。** 一次检查可以上传多个体位。DINOv2 逐张提示整片是否可疑，YOLO11s 在每张片上标出候选区域。阅片人对照原片、补画标注并签署报告。模型用于研究与辅助阅片，结论由人工复核。
 
-**自己跑一次**　账号 `wangyiyi` · 密码 `wangyiyisportsHorse`。选 **16 号侧位片** → 确认影像质量 → 用此样片新建检查 → 开始分析。它会显示两个候选框。首次运行约下载 141 MB，可以先点“提前准备模型”。
+**先看一个容易误读的例子。** [75 号片](https://elfaw775.github.io/sport-model/static/examples.html#75)的整片筛查提示可疑，定位框却是 0 个。打开参考图层，可以看到两处人工标注。**零候选框、未分析、已确认无病变是三种不同状态。**
 
-## 跟着一张片读结果
+## 十二月工作台
 
-**18 号 · 球节正位片**　切换图层，看看模型圈的位置和标注者留下的参考框是否重合。点击下图即可亲手切换，无需登录。
+| 项目 | 当前可用 | 数据与边界 |
+| --- | --- | --- |
+| 球节 × 骨折 | [默认 V2](https://elfaw775.github.io/sport-model/#new) · [试用研究版 V3](https://elfaw775.github.io/sport-model/?detector=v3#new) | V3 在原 84 张基础上增加 69 张明确骨折片，合计 153 张。切换版本仅改变定位器，整片筛查相同。 |
+| 球节投照方向 | 上传时自动建议正位或侧位，可逐张修改 | 方向冲突或缺少可靠线索时手选。斜位与组合片只读取明确的文件名提示。 |
+| 腕关节 × 新骨生成 | [离线研究](training/data/README.md#腕关节整片筛查试验)，未开放工作台诊断 | 5 张明确阳性、63 张确认无病变、1 张其他病变。缺少独立验证，球节模型不用于腕片。 |
+
+**自己跑一次**　演示账号 `wangyiyi`，密码 `wangyiyisportsHorse`。在新建检查页选择 **16 号侧位片**，核对方向和质量，点击「用此样片新建检查」→「开始分析」。默认 V2 给出两个候选框。首次加载约 141 MB，可先点「提前准备模型」。登录页的雪场和新建检查页的冰晶可通过顶部开关暂停。
+
+<details>
+<summary><strong>逐片对照、签署与导出</strong></summary>
+
+- 从 84 张历史样片中抽取体验片，或上传同次检查的 JPEG、PNG、WebP。每张最多 10 MiB。分析前上传的影像逐张处理，整组成功后一起保存。补片若在分析完成后加入，只作对照。
+- 切换影像时同步查看对应的筛查分数、定位框和模型版本。支持并排阅片、调节亮度与对比度、缩放、距离和角度测量、矩形及四点标注。未标定距离显示像素值。
+- 按整片提示和有无定位框筛选待复核病例，同一病例可符合多项条件。签署时保存当时的影像结果、报告、复核人和时间。签署后补片不改变已签报告。
+- 下载可打印的 HTML 报告。每张片可按已有标注分别导出 AI、人工及合并图层，支持 PNG 和 CVAT COCO 1.0 数据包。
+
+</details>
+
+<details>
+<summary><strong>查看 18 号正位片的原片、AI 框和参考框</strong></summary>
 
 <a href="https://elfaw775.github.io/sport-model/static/examples.html#18">
   <picture>
@@ -19,72 +38,106 @@
   </picture>
 </a>
 
-[打开 18 号报告](https://elfaw775.github.io/sport-model/static/examples.html#18) · [查看静态截图](docs/images/case-report-18.png) · [对照 75 号报告](https://elfaw775.github.io/sport-model/static/examples.html#75)
+[打开 18 号报告 V2](https://elfaw775.github.io/sport-model/static/examples.html#18) · [对照 18 号 V3](https://elfaw775.github.io/sport-model/static/examples.html?detector=v3#18) · [查看静态截图](docs/images/case-report-18.png) · [对照 75 号报告](https://elfaw775.github.io/sport-model/static/examples.html#75)
 
-**为什么还要看 75 号？** 这张片的整片筛查提示可疑，YOLO 却没有画框。打开参考图层，能看到数据集标出的两处病灶。阅片人可以据此对照原片，再决定是否补画病灶框。
+</details>
 
-## 模型在这批片上表现如何？
+## 如何读评测结果
 
-| 整片筛查 · DINOv2 | 误报框 · YOLO11s | 病灶命中 · YOLO11s |
+| 评测对象 | 样本与方法 | 结果 |
 | --- | --- | --- |
-| **82 / 84 张判对** | **9 → 5 个** | **3 / 12 处** |
-| 五折验证中，68 张阳性片漏 2 张，16 张阴性片均判对。 | 同一批 12 张留出片，重训后误报框减少 44.4%。 | 重训前后命中总数相同，框的命中率从 25.0% 升至 37.5%。 |
+| 球节整片筛查 | 84 张历史片，五折，每张只计一次折外预测 | 68 张阳性检出 66，16 张阴性误报 0。按片名分组，正位检出 38/39、侧位 17/18、组合片 11/11。组合片无阴性。仅用图像高度也能判对 81/84，需防范采集条件造成的偏差。 |
+| 球节整片筛查 | 12 月新增 69 张明确骨折片，直接运行原 DINOv2 | 提示 67 张，漏 2 张。全部为阳性，无法估计误报率。 |
+| 球节定位 | 验证集 13 张、12 处病灶 | V2 命中 5 处、误报 6 框。V3 命中 4 处、误报 9 框。V2 继续作为默认版本。 |
+| 球节定位 | 同一批历史留出片，12 张、12 处病灶 | V2、V3 均命中 3 处，误报 2 框，漏 9 处。框精确率 60%，病灶召回率 25%。 |
+| 球节定位 | 12 月新增 69 张、76 处病灶 | V2 命中 7 处，误报 17 框，漏 69 处。V3 已用这些片训练，不能据此评估泛化。 |
+| 腕部整片排序 | 在 5 张阳性、63 张阴性的同一组片上重复五折 500 次 | DINOv2 平均折内 AUC 0.619，单用投照方向 0.623。未显示稳定优势。 |
+| 投照方向 | 按文件名弱标注，分别检查验证集和测试集 | 13 张验证片自动建议 10 张，12 张测试片建议 7 张。17 个建议均与文件名一致，另 8 张留待核对。 |
 
-定位对照统一使用分数阈值 0.15、IoU ≥ 0.50。同批影像仅按图像高度也能判对 **81/84** 张，模型在新马匹和其他采集设备上的表现仍待验证。[逐片成绩](image-study/published/cv84/three-model-oof.csv) · [定位实验](training/results/comparison-2026-11-18/README.md)
+两个定位器统一采用分数 ≥ 0.20，候选框与标注框按 IoU ≥ 0.50 一对一匹配。**误报框数**按框计，**整片误报率**只在阴性片中计算。历史留出集已反复用于版本比较。部署版 DINOv2 用全部 84 张重新拟合，五折结果来自逐折独立拟合。以上均不能证明对新马匹或新设备的效果。
 
-<details>
-<summary><strong>查看模型方法、阈值与评测口径</strong></summary>
+[评测脚本](scripts/evaluate_models.py) · [片高对照与分组](scripts/study-audit.mjs) · [逐片折外结果](image-study/published/cv84/three-model-oof.csv) · [整片研究](image-study/README.zh-CN.md) · [投照验证](training/scripts/train-projection.mjs) · [历史定位实验](training/results/yolo-family-2026-11-19/README.md)
 
-**DINOv2 Small 做整片筛查。** 输入为补边至 336 × 336 的影像。冻结视觉编码器，用影像特征训练逻辑回归分类器，输出整片筛查分数。当前部署的分类头用全部 84 张片重新拟合。分数用于与筛查阈值比较，最终结论由阅片人复核。[筛查模型登记](backend/models/dinov2-fetlock-84.json) · [整片分类研究](image-study/README.zh-CN.md)
+## 开发入口
 
-**YOLO11s 做病灶定位。** 原标注中有 66 个病灶框带旋转角度。修正转换脚本后，先按角度还原四角，再取水平外接框训练检测器。工作台按 640 × 640 输入推理，显示分数达到 0.20 的候选框。两种模型均导出为 ONNX，网页版使用 ONNX Runtime Web，Python 版使用 ONNX Runtime 在 CPU 上推理。[标签转换与训练记录](training/README.md) · [从样片到候选框的训练过程](training/results/yolo-family-2026-11-19/README.md)
-
-五折成绩来自各折独立训练的模型。在相同五折划分下，原 YOLO11s 配方、修标重训 YOLO11s 和 DINOv2 分别漏掉 15、20 和 2 张阳性片。在线 YOLO 的显示阈值为 0.20，在历史留出片上命中 3 处、误报 2 框。[补边对照实验](image-study/published/cv84/canvas-round2/README.md)
-
-</details>
-
-## 使用与开发
-
-<details>
-<summary><strong>病例流程、标注导出与数据存储</strong></summary>
-
-也可选 23、56、8 号体验片、从 84 张样片中随机抽一张，或上传自己的影像。23 号片会得到可疑的筛查提示和 0 个候选框，适合体验手动补标。
-
-| 环节 | 工作台支持的操作 |
+| 要改什么 | 从这里开始 |
 | --- | --- |
-| 影像登记 | 上传 JPEG、PNG 或 WebP，为一次就诊关联多张影像，记录投照方向和质量。分析前上传的影像逐张筛查和定位，整组成功后统一保存。分析后补片和历史病例中未分析的附片仅供对照。 |
-| 阅片与标注 | 并排对照两张原片，缩放、平移、调亮度和对比度。两点量距离、三点量角度；未标定时距离按像素显示。可画矩形或四点四边形，保存人工标注。 |
-| 复核与归档 | 按片核对模型版本、筛查和定位结果。签署时保存当时的影像结果、报告、复核人和时间。复核意见留空需再次确认。历史记录支持搜索、筛选、编辑、补图和删除。 |
-| 导出 | 下载可离线打开和打印的 HTML 报告。同一张已复核影像同时有 AI 框与人工框时，支持分别导出 AI、人工、合并三层的带框 PNG 或 CVAT COCO 1.0 数据包。 |
+| 工作台与动效 | [共用界面](backend/static/app.js) · [阅片器](backend/static/viewer.js) · [逐片结果](backend/static/study-results.js) · [步态](backend/static/winter-gait.js) · [页顶冰晶](backend/static/frost.js) |
+| 模型版本与检查项目 | [注册表](backend/models/registry.py) · [筛查参数](backend/models/dinov2-fetlock-84.json) · [选择器](backend/static/model-picker.js) |
+| Pages 浏览器版 | [启动](backend/pages/boot.js) · [病例与 IndexedDB](backend/pages/cases.js) · [批量分析](backend/pages/analysis.js) · [推理线程](backend/pages/inference.js) |
+| FastAPI 服务版 | [接口与 SQLite](backend/app.py) · [批量分析](backend/analysis.py) · [后端测试](backend/tests/) |
+| 数据、训练和复现 | [数据清单](training/data/index_20261212.tsv) · [校验及训练命令](training/data/README.md) · [训练归档](training/README.md) |
+| 打包与发布 | [打包脚本](scripts/build-pages.py) · [GitHub Actions](.github/workflows/deploy.yml) · [旧版 Next.js 查看器](https://elfaw775.github.io/sport-model/legacy/) |
 
-**数据存储**　公开版把原片、结果和病例放在当前浏览器的 IndexedDB。不同设备都能打开两份公开报告；跨设备共享新建病例需要连接同一 Python 服务和 SQLite 数据库。
+**存储范围**　Pages 版的原片、结果和病例只保存在当前浏览器的 IndexedDB。演示账号在同一浏览器内共享记录。FastAPI 版用 CPU 运行默认 V2，演示库默认位于 `var/cases.sqlite3`。多台设备须连接同一服务才能共享病例，浏览器记录不会自动同步过去。
 
-</details>
-
-<details>
-<summary><strong>在本地运行 · Python 3.12</strong></summary>
-
-使用 Python 3.12。在终端克隆项目、安装依赖并启动 FastAPI，即可用 CPU 运行随仓库提供的模型。
+**本地运行**　使用 Python 3.12。已有仓库可跳过克隆和切换目录两行。启动后打开[本地工作台](http://127.0.0.1:8765/#new)即可使用演示账号。
 
 ```bash
 git clone https://github.com/elfaw775/sport-model.git
 cd sport-model
 python3.12 -m venv .venv
-.venv/bin/python -m pip install -r backend/requirements.txt
-.venv/bin/python -m uvicorn backend.app:app --host 127.0.0.1 --port 8765
+source .venv/bin/activate
+python -m pip install -r backend/requirements.txt
+python -m uvicorn backend.app:app --host 127.0.0.1 --port 8765
 ```
 
-Windows 可用 `py -3.12 -m venv .venv` 建环境，后两行的解释器改为 `.venv\Scripts\python.exe`。启动后打开[本地工作台](http://127.0.0.1:8765/)，可使用上方演示账号。默认数据库为 `var/cases.sqlite3`，包含原图、病例和复核记录。团队部署可通过 `SPORT_MODEL_DATA_DIR` 指向持久化目录，配置自有账号、HTTPS 和安全 Cookie 后供成员连接。[服务配置](backend/app.py)
+Windows PowerShell 建环境用 `py -3.12 -m venv .venv`，激活用 `.\.venv\Scripts\Activate.ps1`。上面的服务只监听本机。演示账号和 `SPORT_MODEL_DATA_DIR` 仅用于本地演示。
+
+### 团队试用
+
+一台主机运行 FastAPI，成员通过同一服务使用独立账号。原片、分析、标注、报告和账号都保存在该主机的 `team.sqlite3`。团队成员可以查看、修改和删除共享病例。报告分别记录草稿作者和签署人。遇到编辑冲突先复制未保存的内容，再刷新核对。
+
+在已安装依赖的环境里执行以下命令。若演示服务正在运行，先结束它以释放端口。首次创建账号时按提示输入密码，至少 12 个字符。账号与签署姓名均需唯一。
+
+```bash
+export SPORT_MODEL_TEAM_DIR="$HOME/equivision-private"
+python -m backend.team add reader01 "阅片人甲"
+python -m backend.team add reviewer02 "复核人乙"
+export SPORT_MODEL_ENABLE_V3=1
+python -m uvicorn backend.app:app --host 127.0.0.1 --port 8765
+```
+
+- 每次启动都保留 `SPORT_MODEL_TEAM_DIR`，缺失该变量会启动独立的演示版。Windows PowerShell 用 `$env:SPORT_MODEL_TEAM_DIR = "$HOME/equivision-private"`。不需要实验版时省略 V3 开关。开启后仍默认 V2，每次检查可主动选用 V3。
+- 使用 [成员命令](backend/team.py) 管理账号。例如 `python -m backend.team disable reader01` 会撤销登录并保留病例。另有 `enable` 和 `passwd`。公开 Pages 的演示密码在私有库中无效。
+- 命令默认仅监听本机。跨设备访问时通过受限网络和 HTTPS 反向代理连接同一服务，保留外部主机名与协议，设置 `SPORT_MODEL_SECURE_COOKIE=1`。数据库放在服务器的持久化本地磁盘，避免网盘共享数据库文件。
+- 服务完成首次启动后，可在相同环境执行 `python scripts/backup_cases.py "$HOME/equivision-private/snapshot-01.sqlite3"`。[在线备份](scripts/backup_cases.py) 校验完整性，保留原片和账号密码哈希，剔除会话，拒绝覆盖。将副本另存至受保护的独立介质。恢复时停服，在新建的私有目录中将备份命名为 `team.sqlite3`，切换目录变量后重启。成员须重新登录。
+
+<details>
+<summary><strong>测试、评测、训练与 Pages 构建</strong></summary>
+
+启用后端虚拟环境，使用 Node.js 22.15+ 和 pnpm 11.7。日常开发运行 `pnpm dev:workbench`。直接运行 `pnpm dev` 会打开历史 Next.js 查看器。
+
+```bash
+python -m pip install pytest==9.2.0 httpx==0.29.0
+pnpm install --frozen-lockfile
+pnpm test
+pnpm test:backend
+python -m unittest scripts.test_backup_cases scripts.test_evaluate_models training.tests.test_carpus_data training.tests.test_carpus_probe
+python scripts/build-example-reports.py --check
+python scripts/evaluate_models.py
+node scripts/study-audit.mjs
+```
+
+- `pnpm test:visits` 使用 Chrome 和临时病例库跑完整流程。可通过 `CHROME_BIN` 和 `PYTHON` 指定可执行文件。[浏览器验收脚本](scripts/smoke-visits.mjs)
+- `python training/data/prepare_20261212.py` 校验两份数据包并解到 `work/datasets/20261212/`。腕片请读 `carpus_v1_confirmed`。YOLO 训练和整片研究分别建独立环境，保留现有数据划分。
+- 修改逐片结果结构时，同步检查两条分析路径、签署快照和导出。旧病例的顶层字段只代表主图，禁止用它们填充附图。
+
+```bash
+NEXT_PUBLIC_BASE_PATH=/sport-model/legacy SPORT_MODEL_ENABLE_V3=1 pnpm build:pages
+python -m http.server 8766 --bind 127.0.0.1 --directory work/pages-build
+```
+
+打开 [Pages 本地预览](http://127.0.0.1:8766/sport-model/)。构建产物位于 `work/pages-build/sport-model/`，修改源码后重新生成。提交到面向 `main` 的 PR 时执行测试和构建，发布由 `main` 的工作流完成。
 
 </details>
 
 <details>
-<summary><strong>开发、验证、发布与许可</strong></summary>
+<summary><strong>项目沿革与许可</strong></summary>
 
-- **修改工作台** [服务与病例接口](backend/) 使用 FastAPI 和 SQLite。[阅片界面](backend/static/)由 Python 版和 Pages 版共用；[浏览器端适配](backend/pages/)处理静态站点的本地存储和推理。
-- **验证改动** 安装运行依赖后，执行 `.venv/bin/python -m pip install pytest httpx` 和 `.venv/bin/python -m pytest -q backend/tests`。执行 `.venv/bin/python scripts/build-example-reports.py --check` 可用仓库权重复算两份公开报告。安装 Node.js、pnpm 和 Chrome 后，可执行 `pnpm install --frozen-lockfile` 和 `pnpm test` 检查浏览器模块，再用 `pnpm test:visits` 验证完整病例流程。[浏览器验收脚本](scripts/smoke-visits.mjs)
-- **发布** 提交 PR 和推送到 `main` 都会运行浏览器模块测试、后端测试和构建。只有 `main` 会发布。GitHub Actions 打包工作台、模型、样片及[旧版 YOLO 工具](https://elfaw775.github.io/sport-model/legacy/)，并发布到 Pages。可从[部署工作流](.github/workflows/deploy.yml)查看构建命令。
-- **参与项目** 欢迎通过 [Issues](https://github.com/elfaw775/sport-model/issues) 反馈。界面问题请附浏览器、操作步骤和示例片号；模型问题请注明整片判断或候选框、预期结果与实际结果。根目录尚未声明统一的项目许可证。第三方许可随组件提供，复用代码、权重或影像前请核对对应授权。[DINOv2 许可](backend/models/DINOv2-LICENSE.txt) · [ONNX Runtime 许可](backend/pages/ONNXRuntime-LICENSE.txt)
+[初版浏览器检测](https://github.com/elfaw775/sport-model/commit/ba251ab0eba0664cdbcc22a9ff1c14ff0f533b4b) → [FastAPI 病例与复核](https://github.com/elfaw775/sport-model/commit/56f4e4fb4d1f60b9f49498b463934b94b0226a61) → [双模型工作台上线](https://github.com/elfaw775/sport-model/commit/058f2b53426af3671766c8e64c06e4e8f2ffdafb) → [十二月数据](https://github.com/elfaw775/sport-model/commit/dcb1803c502165a142ff2da1fa8de7422e558f53) → [逐片分析与签署](https://github.com/elfaw775/sport-model/commit/0f1250eab5835612e4afc7e859b9be2692841219)
+
+仓库尚未声明统一的项目许可证。第三方许可随组件提供，复用代码、权重或影像前请核对对应授权。[DINOv2 许可](backend/models/DINOv2-LICENSE.txt) · [ONNX Runtime 许可](backend/pages/ONNXRuntime-LICENSE.txt)
 
 </details>
 

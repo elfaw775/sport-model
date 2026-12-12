@@ -22,8 +22,9 @@ let noticeTimer;
 let loginOptions = {};
 let unmountViewer;
 
-const catalog = browserDemo ? await (await import("../detectors.js")).getCatalog() : null;
-const slots = browserDemo ? catalog.slots : await api("./api/model-slots").catch(() => []);
+const catalog = browserDemo ? await (await import("../detectors.js")).getCatalog()
+  : await api("./api/model-catalog").catch(() => null);
+const slots = catalog?.slots ?? [];
 const exams = modelPicker(Array.isArray(slots) ? slots : [], catalog, escapeHTML);
 
 function downloadSize(key) {
@@ -253,7 +254,10 @@ function createVisit() {
       <img loading="lazy" decoding="async" alt="" src="./api/demo-images/${file}">
       <span><strong>${id} 号</strong><small>${caption || projection}</small></span>
     </button>`).join("");
-  page.innerHTML = heading("新建检查", "选择体验样片或上传 X 线原片。") + progressBar(0) + `
+  // Decoration loads separately so it cannot hold up the intake form.
+  import("./frost.js").catch(() => {});
+  const frost = '<frost-crystals aria-hidden="true"></frost-crystals>';
+  page.innerHTML = heading("新建检查", "选择体验样片或上传 X 线原片。", frost) + progressBar(0) + `
     <form class="card intake" id="visit-form">
       <section class="intake-image"><div class="panel-title sample-header"><div><h2>检查影像</h2><small>同次检查可上传多张，逐张分析</small></div>
         <button type="button" class="secondary" id="draw-sample">${icon("image")}<span>随机抽取样片</span></button></div>
@@ -273,8 +277,8 @@ function createVisit() {
         <label>马匹名称 / 编号<input id="horse-name" name="horse_name" maxlength="80" required placeholder="例如：追风 或 H-001"></label>
         ${viewFields}
         ${exams.fields()}
-        ${browserDemo ? `<div data-detectors></div>
-        <div class="model-preflight"><button type="button" class="text-button" id="prepare-models">提前准备模型</button><small role="status"></small></div>` : ""}
+        <div data-detectors></div>
+        ${browserDemo ? `<div class="model-preflight"><button type="button" class="text-button" id="prepare-models">提前准备模型</button><small role="status"></small></div>` : ""}
         <label class="check"><input type="checkbox" name="quality_confirmed" value="true" required>已核对马匹和影像清晰度，多张片来自同一次检查</label>
         ${errorBox}<button class="primary wide" type="submit"><span>上传影像</span> ${icon("arrow")}</button>
       </section>
@@ -418,8 +422,8 @@ function createVisit() {
       const {detectorForSlot} = await import("../detectors.js");
       await detectorForSlot(slot.id, key);
       if (!active()) return;
-      if (key !== slot.detector) payload.set("detector", key);
     }
+    if (key !== slot.detector) payload.set("detector", key);
     const record = await api("./api/cases", {method:"POST", body:payload});
     const message = await attachFiles(record, additional, otherViews, quality);
     if (active()) {
@@ -465,7 +469,7 @@ function editVisit(record, saved) {
     if(!horse_name) throw new Error("请填写马匹名称或编号。");
     const cancel=byId("cancel-edit");cancel.disabled=true;
     try {
-      const updated=await api(casePath(record.id),{...json({horse_name,comment}),method:"PATCH"});
+      const updated=await api(casePath(record.id),{...json({horse_name,comment,visit_revision:record.visit_revision}),method:"PATCH"});
       if(active()){dialog.close();saved(updated);notify("就诊信息已更新。");}
     } finally { cancel.disabled=false; }
   });
@@ -473,7 +477,7 @@ function editVisit(record, saved) {
 function deleteVisits(records, complete) {
   const single = records.length === 1;
   openDialog(`<span class="delete-symbol">${icon("trash")}</span><h2 id="dialog-title">删除 ${records.length} 条就诊记录？</h2>
-    <p class="sub">${single ? escape(records[0].horse_name) + " · " + escape(records[0].id) : escape(records.slice(0,3).map(record=>record.id).join("、")) + (records.length>3?" 等":"")}<br>所选记录的影像、备注、模型结果和复核意见将一起删除。${browserDemo ? "删除会影响本浏览器中的所有成员。" : Object.keys(loginOptions).length ? "删除对所有团队成员生效。" : ""}此操作不可撤销。</p>
+    <p class="sub">${single ? escape(records[0].horse_name) + " · " + escape(records[0].id) : escape(records.slice(0,3).map(record=>record.id).join("、")) + (records.length>3?" 等":"")}<br>所选记录的影像、备注、模型结果和复核意见将一起删除。${browserDemo ? "删除会影响本浏览器中的所有成员。" : (user?.private_team || Object.keys(loginOptions).length) ? "删除对所有团队成员生效。" : ""}此操作不可撤销。</p>
     <form id="delete-form">${errorBox}<div class="dialog-actions"><button class="secondary" type="button" id="cancel-delete" autofocus>取消</button><button class="danger" type="submit" id="confirm-delete">确认删除 ${records.length} 条</button></div></form>`,"cancel-delete");
   const form = byId("delete-form");
   action(form,"正在删除…",async active=>{
@@ -570,7 +574,7 @@ function archive(records) {
     ["归档记录",records.filter(r=>r.archived_at).length]
   ];
   const description = browserDemo ? "本浏览器保存的检查与归档报告，同一浏览器内的四位成员可共同查看。" :
-    Object.keys(loginOptions).length ? "连接本服务的团队成员共享就诊记录、检查影像和归档报告。" : "集中管理就诊记录、检查影像和归档报告。";
+    (user?.private_team || Object.keys(loginOptions).length) ? "连接本服务的团队成员共享就诊记录、检查影像和归档报告。" : "集中管理就诊记录、检查影像和归档报告。";
   page.innerHTML = heading("历史记录",description,newLink) + `
     <dl class="ledger-counts" aria-label="工作台概览">${stats.map(([title,count])=>`<div><dt>${title}</dt><dd>${count}</dd></div>`).join("")}</dl>
     <aside class="casebook-shelf" aria-label="公开只读报告">
@@ -664,7 +668,7 @@ function analysisSummary(record, analyzed, signed, slot) {
   const action = analyzed
     ? `<nav class="reading-actions" aria-label="阅片操作">${signed ? "" : `<button type="button" id="go-to-primary" class="primary">${primaryAction}</button>`}
        <a href="${reportLink(record.id)}" id="open-report" class="${signed ? "primary" : "secondary"}">${icon("book")} ${signed ? "查看复核报告" : record.report?.revision ? "继续复核报告" : "编写复核报告"}</a></nav>`
-    : `<form id="analyze-form">${exams.detectorField(slot, record.pending_detector)}<button class="primary" type="submit">${icon("scan")} 开始分析</button>${errorBox}</form>`;
+    : `<form id="analyze-form">${exams.detectorField(slot, record.pending_detector, {saved:true})}<button class="primary" type="submit">${icon("scan")} 开始分析</button>${errorBox}</form>`;
   return `<section class="case-result-strip ${analyzed ? "" : "awaiting-analysis"}" id="analysis-summary" aria-label="阅片提示">
     <div><div class="result-meta"><b>${analyzed ? "阅片提示" : escape(slot.site + " · " + slot.lesion)}</b>
       <span id="analysis-state" role="status">${analyzed ? `分析完成 ${completed}/${count} 张 · ${escape(dateText(record.analyzed_at))}` : "待分析"}</span></div>
@@ -679,7 +683,7 @@ function detail(record) {
   const base = casePath(record.id);
   const analyzed = ["analyzed", "reviewed"].includes(record.status);
   const signed = record.status === "reviewed";
-  const creator = loginOptions[record.created_by] || record.created_by;
+  const creator = Object.hasOwn(loginOptions, record.created_by) ? loginOptions[record.created_by] : record.created_by;
   const hasImage = record.has_image;
   const stage = signed ? (record.archived_at ? 6 : 5) : analyzed ? 2 : 1;
   selectNav(navRoute(record));
@@ -717,7 +721,8 @@ function detail(record) {
   });
   if (form) action(form,"模型分析中…",async active => {
     const {key} = exams.selection(form, slot);
-    const path = base + "/analyze" + (key === slot.detector ? "" : "/" + encodeURIComponent(key));
+    const explicit = key !== slot.detector || (record.pending_detector && record.pending_detector !== key);
+    const path = base + "/analyze" + (explicit ? "/" + encodeURIComponent(key) : "");
     const progress = ({detail}) => {
       if (active() && detail.caseId === record.id) byId("analysis-title").textContent = `正在分析第 ${detail.index} / ${detail.total} 张影像…`;
     };
@@ -892,6 +897,11 @@ async function render() {
   document.body.classList.toggle("reading", !!user && /^#(?:case|report)\//.test(location.hash));
   byId("navigation").hidden = byId("identity").hidden = !user;
   byId("display-name").textContent = user?.display_name || "";
+  if (!browserDemo) {
+    const status = document.querySelector(".top .research");
+    if (status) status.innerHTML = "<i></i> " + (user?.private_team
+      ? "团队共享 · 病例保存在服务器" : "研究原型");
+  }
   page.setAttribute("aria-busy","false");
   if (!user) { login(); return; }
   if (!location.hash) history.replaceState(null, "", "#new");

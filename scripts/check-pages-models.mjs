@@ -56,9 +56,20 @@ export async function checkColdStart(page, base) {
   const manifest = await (await fetch(new URL("models/chunks/"+digest+".json",base))).json();
   assert.equal(manifest.sha256,digest);
   const files = [digest+".json", ...manifest.parts.map(p => p.sha256+".bin")];
-  assert.ok(!urls.some(url => files.some(file=>url.endsWith(file)) || url.includes("v3")), "Unexpected experimental download");
+  assert.ok(!urls.some(url => files.some(file=>url.endsWith(file)) || /v3[^/]*\.(?:json|onnx)$/.test(new URL(url).pathname)), "Unexpected experimental download");
   console.log("Verified cold V2 preparation without V3 requests");
   return files;
+}
+
+// Import the same versioned module as the page. A bare URL would create a
+// second worker, so injected failures would never reach the app under test.
+async function warmV2(page, base) {
+  await page.evaluate(async root => {
+    const entry = document.querySelector('script[type="module"][src]');
+    const client = new URL("model-client.js", root);
+    client.search = new URL(entry.src).search;
+    await (await import(client.href)).prepareModels(undefined, "v2");
+  }, base);
 }
 
 // Inject a network fault inside the actual worker after a V2 warm-up. Reset on failure
@@ -100,8 +111,19 @@ export async function checkExperimental(browser, base, files, root) {
       console.log(mode, "verified network manifest and",files.length-1,"parts",digest);
     };
     if (mode === "examples") {
-      await page.goto(base + "static/examples.html?detector=v3#18");
+      await page.goto(base + "static/examples.html#18");
       await wait("#run-example");
+      assert.ok((await content(".model-version")).includes(v2));
+      assert.equal((await page.$$("#example-ai rect")).length, 1);
+      await Promise.all([page.waitForNavigation(), click('[data-example-detector="v3"]')]);
+      await wait("#run-example");
+      assert.equal(page.url(), base + "static/examples.html?detector=v3#18");
+      assert.equal(await page.$eval('.example-actions a', a => a.href), base + "?detector=v3#new");
+      assert.equal(await page.$eval('.examples-return', a => a.href), base + "?detector=v3#new");
+      assert.equal((await page.$$("#example-ai rect")).length, 2);
+      const entry = await page.$eval('script[type="module"][src]', script => script.src);
+      assert.ok(new URL(entry).searchParams.get("v"));
+      assert.ok((await resources(page)).includes(base + "static/example-reports-v3.json" + new URL(entry).search));
       await checkLayout(page,"example",root);
       await click('[data-toggle="example-reference"]');
       assert.equal(await page.$eval("#example-reference",el=>el.getAttribute("visibility")),"visible");
@@ -109,7 +131,7 @@ export async function checkExperimental(browser, base, files, root) {
       assert.equal(await page.$eval("#example-ai",el=>el.getAttribute("visibility")),"hidden");
       await click('[data-toggle="example-ai"]');
       assert.equal(workerOf(page),undefined);
-      await page.evaluate(async () => (await import("../model-client.js")).prepareModels());
+      await warmV2(page, base);
       await failParts(page,files);
       await click("#run-example");
       await wait('#live-result[data-state="failed"]');
@@ -162,7 +184,7 @@ export async function checkExperimental(browser, base, files, root) {
       const read = () => page.evaluate(async () => (await fetch("./api/cases/"+location.hash.split("/")[1])).json());
       const analyze = () => click("#analyze-form button");
       await upload(16,"v3");
-      await page.evaluate(async () => (await import("./model-client.js")).prepareModels());
+      await warmV2(page, base);
       await failParts(page,files);
       await analyze();
       await wait("#analysis-summary.analysis-failed .error:not([hidden])");

@@ -31,8 +31,8 @@
 在仓库根目录运行。已验证的研究环境使用 Python 3.13、PyTorch 2.9.1、torchvision 0.24.1 和 CUDA 12.8。把 `$film` 指向自己的 JPG 或 PNG。若使用 CPU，安装适配本机的 PyTorch 并改用 `--device cpu`。
 
 ```powershell
-python -m venv .venv
-$py = '.\.venv\Scripts\python.exe'
+py -3.13 -m venv work/venvs/image-study
+$py = '.\work\venvs\image-study\Scripts\python.exe'
 & $py -m pip install torch==2.9.1 torchvision==0.24.1 --index-url https://download.pytorch.org/whl/cu128
 & $py -m pip install -r image-study/requirements.txt
 $film = (Get-ChildItem training/data/sporthorse_v2/images/test -File | Select-Object -First 1).FullName

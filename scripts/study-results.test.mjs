@@ -39,3 +39,12 @@ test("only detectors packaged for the chosen examination can be selected", () =>
   assert.equal(select("v3"), "v3");
   assert.throws(() => select("other"), /不匹配/);
 });
+
+test("a saved experimental selection requires an explicit replacement if the server withdraws it", () => {
+  const slot = {id:"fetlock-fracture", site:"球节", lesion:"骨折", detector:"v2", status:"active"};
+  const picker = modelPicker([slot], {detectors:[{key:"v2",slot_id:slot.id}]}, String);
+  assert.equal(picker.detectorField(slot, "v2"), "");
+  assert.match(picker.detectorField(slot, "v3", {saved:true}), /disabled selected value=""/);
+  assert.throws(() => picker.selection({elements:{detector:{value:""}}}, slot), /不匹配/);
+  assert.equal(picker.selection({elements:{detector:{value:"v2"}}}, slot).key, "v2");
+});

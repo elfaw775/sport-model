@@ -495,7 +495,7 @@ export function mountViewer(container, record, {api, onUpload, onReport, reviewB
     const image = currentImage();
     const form = event.target;
     if (readonly() || pending) return;
-    if (await write(rootPath + encodeURIComponent(image.id), "PATCH", {projection:form.elements.projection.value, quality:form.elements.quality.value})) redraw();
+    if (await write(rootPath + encodeURIComponent(image.id), "PATCH", {projection:form.elements.projection.value, quality:form.elements.quality.value, metadata_revision:image.metadata_revision})) redraw();
   });
   redraw();
   const resize = new ResizeObserver(() => {

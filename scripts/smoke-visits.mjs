@@ -20,7 +20,7 @@ async function startTestService() {
   await new Promise(resolve => reserve.close(resolve));
   const url = "http://127.0.0.1:" + port + "/";
   const env = {...process.env, SPORT_MODEL_DATA_DIR:db, SPORT_MODEL_SECURE_COOKIE:"0"};
-  for (const key of ["SPORT_MODEL_USERNAME", "SPORT_MODEL_PASSWORD", "SPORT_MODEL_DISPLAY_NAME"]) delete env[key];
+  for (const key of ["SPORT_MODEL_USERNAME", "SPORT_MODEL_PASSWORD", "SPORT_MODEL_DISPLAY_NAME", "SPORT_MODEL_TEAM_DIR", "SPORT_MODEL_ENABLE_V3"]) delete env[key];
   const service = spawn(process.env.PYTHON || path.join(root, ".venv/bin/python"),
     ["-m", "uvicorn", "backend.app:app", "--host", "127.0.0.1", "--port", String(port)], {cwd:root, stdio:"inherit", env});
   const closed = new Promise(resolve => { service.once("close", resolve); service.once("error", resolve); });
@@ -197,7 +197,7 @@ try {
       new URL("service-worker.js?v=" + version, base).href);
     const resources = await page.evaluate(() => performance.getEntriesByType("resource").map(r => r.name));
     for (const path of ["boot.js", "static/styles.css", "static/app.js", "static/winter.js",
-                        "static/winter-ride.js", "static/winter-horse.js", "static/winter-gait.js",
+                        "static/winter-ride.js", "static/winter-horse.js", "static/winter-gait.js", "static/winter-keys.js",
                         "static/study.css", "static/study-results.js", "static/model-picker.js",
                         "detectors.js", "model-pins.js", "models/detectors.json"]) {
       assert.ok(resources.includes(new URL(path + "?v=" + version, base).href), path);

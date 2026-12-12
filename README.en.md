@@ -2,15 +2,34 @@
 
 <a href="https://elfaw775.github.io/sport-model/#new"><img src="docs/images/open-workbench.svg" alt="在线试用 · Open the live workbench" width="148" height="46"></a> <a href="https://elfaw775.github.io/sport-model/static/examples.html"><img src="docs/images/open-reports.svg" alt="免登录示例报告 · Browse public case reports" width="148" height="46"></a>
 
-[简体中文](README.md)
+[简体中文](README.md) · [December datasets](training/data/README.md) · [Model registry](backend/models/registry.py) · [Development](#development)
 
-Take a sport horse fetlock radiograph from upload to signed review. **DINOv2** screens each film, **YOLO11s** marks candidate regions, and the reviewer checks the image and can add annotations before signing. Both models run in the browser.
+**EQUIVISION is a research workbench for equine radiographs.** Upload several views from one examination. DINOv2 screens each film, and YOLO11s proposes candidate regions on that film. A reviewer compares the originals, adds annotations and signs the report.
 
-**Run a case** Sign in with `wangyiyi` / `wangyiyisportsHorse`. Choose **film 16**, confirm the projection and image quality, then click **用此样片新建检查** and **开始分析**. This lateral view produces two candidate boxes. The first run downloads about 141 MB of weights and runtime.
+[Open case 75 without signing in](https://elfaw775.github.io/sport-model/static/examples.html#75). The screener flags the film, the detector draws no boxes, and the reference layer shows two annotated lesions. **Zero boxes, no analysis and a confirmed negative are three different states.**
 
-## Read a film, one layer at a time
+## December release
 
-**Case 18 · Frontal fetlock view** Switch between the original radiograph, the model's candidate box and the dataset annotation. Click the image to try the layers yourself without signing in.
+| Task | Availability | Scope |
+| --- | --- | --- |
+| Fetlock fracture | [Default V2](https://elfaw775.github.io/sport-model/#new) · [Experimental V3](https://elfaw775.github.io/sport-model/?detector=v3#new) | V3 adds 69 confirmed fracture films to the original 84. Switching to V3 changes the locator only. |
+| Fetlock projection | Editable frontal or lateral suggestion per upload | Review conflicts and uncertain views manually. Oblique and combined views use explicit filename cues only. |
+| Carpal new bone formation | [Offline research](training/data/README.md), unavailable for clinical review | Five positives, 63 confirmed negatives and one other finding. Independent validation is missing. Fetlock models do not process carpal studies. |
+
+**Try a case.** Sign in with `wangyiyi` and `wangyiyisportsHorse`. Select lateral film **16**, check the projection and image quality, then click **用此样片新建检查** and **开始分析**. V2 returns two candidate boxes. The first browser run downloads about 141 MB. Use **提前准备模型** to preload the models. The header control pauses winter animations.
+
+<details>
+<summary><strong>Compare, review and export</strong></summary>
+
+- Choose a practice film from the historical library of 84 or upload JPEG, PNG or WebP files up to 10 MiB each. Run both models on every view in the examination. Results are saved together when the batch succeeds. Later attachments are for comparison only.
+- Switch between images to see the matching scores, boxes and model versions. Compare views side by side, zoom, adjust brightness and contrast, measure distances or angles, and draw rectangles or quadrilaterals. Uncalibrated distances use pixels.
+- Filter the review queue by screening and localization results. One examination may match several filters. A signed snapshot preserves the results, report, reviewer and time even if more films are attached.
+- Export printable HTML. Download AI, manual or combined overlays for each annotated image as PNG or CVAT COCO 1.0 archives.
+
+</details>
+
+<details>
+<summary><strong>Explore the original, model and reference layers on frontal film 18</strong></summary>
 
 <a href="https://elfaw775.github.io/sport-model/static/examples.html#18">
   <picture>
@@ -19,53 +38,40 @@ Take a sport horse fetlock radiograph from upload to signed review. **DINOv2** s
   </picture>
 </a>
 
-[Open case 18](https://elfaw775.github.io/sport-model/static/examples.html#18) · [View the still image](docs/images/case-report-18.png) · [Compare with case 75](https://elfaw775.github.io/sport-model/static/examples.html#75)
+[Open case 18 with V2](https://elfaw775.github.io/sport-model/static/examples.html#18) · [Compare case 18 with V3](https://elfaw775.github.io/sport-model/static/examples.html?detector=v3#18) · [View the still image](docs/images/case-report-18.png) · [Compare with case 75](https://elfaw775.github.io/sport-model/static/examples.html#75)
 
-**Why open case 75?** DINOv2 flags the film for review, while YOLO returns zero boxes. Switch on the reference layer to see two annotated lesions. The reviewer can inspect the original even when the detector has no location to suggest.
+</details>
 
-## How did the models perform?
+## Interpreting the results
 
-| Whole-film screening · DINOv2 | False boxes · YOLO11s | Lesions located · YOLO11s |
+| Task | Evaluation set | Findings |
 | --- | --- | --- |
-| **82 / 84 films correct** | **9 → 5 false boxes** | **3 / 12 lesions** |
-| Five-fold evaluation missed 2 of 68 positive films and correctly classified all 16 negatives. | Retraining cut false boxes by 44.4% on the same 12 holdout films. | Both versions located three lesions. Box precision rose from 25.0% to 37.5%. |
+| Whole-film screening | Five folds on the original 84 films, one out-of-fold decision per film | 66/68 positives flagged, 0/16 negatives flagged. By filename, 38/39 frontal, 17/18 lateral and 11/11 combined positives were flagged. Combined views had no negatives. Image height alone classified 81/84 correctly, suggesting acquisition bias. |
+| Whole-film screening | Original DINOv2 on the 69 additional confirmed positives | 67 flagged, two missed. A positive-only set cannot estimate false-positive rate. |
+| Localization | 13 validation films, 12 lesions | V2 found five lesions with six false boxes. V3 found four with nine false boxes. V2 remains the default. |
+| Localization | Same historical holdout of 12 films and 12 lesions | V2 and V3 each found three lesions, generated two false boxes and missed nine lesions. Box precision was 60% and lesion recall was 25%. |
+| Localization | 76 lesions on the 69 additional films | V2 found seven lesions, generated 17 false boxes and missed 69 lesions. These films were used to train V3. |
+| Carpal ranking | Five-fold splits repeated 500 times on the same five positive and 63 negative films | Mean within-fold AUC was 0.619 for DINOv2 and 0.623 for projection alone. No consistent advantage. |
+| Projection | Validation and test views with weak labels from filenames | The model suggested views for 10/13 validation and 7/12 test films. All 17 matched filenames, leaving eight undecided. |
 
-Both detectors were scored at a 0.15 confidence threshold and IoU ≥ 0.50. Image height alone classified **81 of 84 films** correctly. Performance on new horses and devices still needs independent validation. [Per-film results](image-study/published/cv84/three-model-oof.csv) · [Localization experiment](training/results/comparison-2026-11-18/README.md)
+Both locators use a score threshold of 0.20 and one-to-one matching at IoU ≥ 0.50. False boxes count individual regions. The film-level false-positive rate uses only negative films as its denominator. The historical holdout has been reused across comparisons. The deployed DINOv2 classifier was fitted on all 84 films after cross-validation. Generalization to new horses and devices remains unverified.
 
-<details>
-<summary><strong>Model methods, thresholds and evaluation</strong></summary>
+[Evaluation code](scripts/evaluate_models.py) · [Height baseline and views](scripts/study-audit.mjs) · [Out-of-fold predictions](image-study/published/cv84/three-model-oof.csv) · [Whole-film study](image-study/README.md) · [Projection checks](training/scripts/train-projection.mjs) · [Historical detector experiments](training/results/yolo-family-2026-11-19/README.md)
 
-| Component | Input and output |
+## Development
+
+| Task | Entry points |
 | --- | --- |
-| **DINOv2 Small · whole-film screening** | A frozen visual encoder and a fitted classifier score each radiograph on a 336 × 336 canvas. A score at or above the operating threshold flags the image for review. |
-| **YOLO11s · localization** | The detector runs at 640 × 640 and returns box coordinates and scores. During retraining, 66 rotated annotations were converted to enclosing rectangles using their recorded angles. The deployed box threshold is 0.20. |
+| Workbench and animation | [Shared UI](backend/static/app.js) · [Viewer](backend/static/viewer.js) · [Film results](backend/static/study-results.js) · [Gait](backend/static/winter-gait.js) · [Snow crystals](backend/static/frost.js) |
+| Models and examinations | [Registry](backend/models/registry.py) · [Screening manifest](backend/models/dinov2-fetlock-84.json) · [Model picker](backend/static/model-picker.js) |
+| Browser deployment | [Boot](backend/pages/boot.js) · [Cases and IndexedDB](backend/pages/cases.js) · [Analysis](backend/pages/analysis.js) · [Inference worker](backend/pages/inference.js) |
+| FastAPI service | [API and SQLite](backend/app.py) · [Analysis](backend/analysis.py) · [Tests](backend/tests/) |
+| Research and training | [Film index](training/data/index_20261212.tsv) · [Data checks and training](training/data/README.md) · [Experiment archive](training/README.md) |
+| Release | [Build script](scripts/build-pages.py) · [GitHub Actions](.github/workflows/deploy.yml) · [Legacy Next.js viewer](https://elfaw775.github.io/sport-model/legacy/) |
 
-Each case keeps both model versions, thresholds and outputs alongside the review. The same ONNX weights run in the browser on GitHub Pages and on CPU in the Python service. [Screening model and preprocessing](backend/models/dinov2-fetlock-84.json) · [Detection code](backend/detector.py) · [Label conversion and training](training/README.md)
+**Storage.** Pages keeps images, results and cases in IndexedDB in the current browser profile. Demo accounts share that profile's records. The FastAPI service runs the default V2 pipeline on CPU and stores demo cases in `var/cases.sqlite3`. Connect devices to the same service to share cases. Existing browser records do not sync automatically.
 
-- **Screening on 84 project films.** In a matched five-fold study of 68 positive and 16 negative films, DINOv2 correctly classified **82/84**, missing **2/68** positives and flagging **0/16** negatives. The earlier YOLO11s training recipe missed 15 positives and the retrained recipe missed 20. Each film was scored once while held out. The deployed DINO classifier was subsequently fitted on all 84 films. [Per-film predictions](image-study/published/cv84/three-model-oof.csv) · [Study and reproduction guide](image-study/README.md)
-- **Localization on 12 historical holdout films.** At the same box threshold of 0.15 and a matching IoU of at least 0.50, retraining YOLO11s reduced false boxes from **9 to 5**. Both versions located **3 of 12 annotated lesions**. Box precision therefore rose from **25.0% to 37.5%**, while nine lesions remained unlocated. [Detector comparison](training/results/comparison-2026-11-18/README.md)
-- **Limits.** Image height alone correctly classified **81/84** films, and changing the input padding changed some screening decisions. The practice films come from this development collection. Performance on new horses and independently acquired images still requires validation. A qualified reviewer makes the final assessment. [Padding experiments](image-study/published/cv84/canvas-round2/README.md#english)
-
-</details>
-
-## Use and development
-
-<details>
-<summary><strong>Case workflow, annotations and exports</strong></summary>
-
-1. **Sign in.** In the Chinese-language workbench, select `wangyiyi` and enter `wangyiyisportsHorse` (capital **H**). The other demo accounts are `zhushijia`, `alimire` and `liqihang`, each with its username followed by `sportsHorse` as its password.
-2. **Choose a radiograph.** The new examination page offers practice films **16, 23, 56 and 8**. Select a thumbnail, check the projection and confirm image quality, then click **用此样片新建检查** to create a numbered case. You can also draw from the 84-film library or upload a PNG, JPEG or WebP. Upload all views for this examination before running the models. You can compare two films side by side.
-3. **Run the analysis.** Both models run on each image. Results are saved together once the whole batch succeeds. Images added later and historical attachments without results are marked for comparison only. Start with **16** for a film with two candidate boxes. Then try **23** for a positive whole-film screen with no boxes. The first browser run downloads about **141 MB** of weights and runtime. **提前准备模型** preloads them before a presentation.
-4. **Review and archive.** Inspect the results for each original, measure distances or angles, and optionally add a rectangle or four-point region. Sign the report, then archive the case. A blank review requires a second confirmation. Search the case history by its EV number to reopen the signed report.
-
-The viewer can export an offline printable report. For a reviewed image with both AI and manual regions, download a combined, AI-only or manual-only overlay as a PNG or as a CVAT COCO 1.0 dataset with the source image and annotations.
-
-</details>
-
-<details>
-<summary><strong>Run locally and share cases · Python 3.12</strong></summary>
-
-The public demo stores uploads, edits and history in **IndexedDB** in the current browser profile. Its four demo accounts share that browser's records. Other devices can open the two published example reports. To share newly created cases across devices, run the Python service on a reachable host with persistent storage. It stores original image bytes, predictions, annotations and reports in **SQLite**, at `var/cases.sqlite3` by default.
+### Local workbench
 
 Clone the repository and enter its directory.
 
@@ -90,24 +96,62 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m uvicorn backend.app:app --host 127.0.0.1 --port 8765
 ```
 
-[Open the local workbench](http://127.0.0.1:8765/#new) and use the same demo credentials. The commands bind to loopback for local use. For a hosted service, configure HTTPS, non-demo credentials, `SPORT_MODEL_SECURE_COOKIE=1`, and a persistent `SPORT_MODEL_DATA_DIR`. [Service configuration](backend/app.py)
+[Open the local workbench](http://127.0.0.1:8765/#new) using the demo account. These commands bind to loopback. Use demo credentials for local testing only.
+
+### Private team pilot
+
+Run one FastAPI service with local persistent storage. Each member signs in separately. Members share read, edit and delete access to the same case library. The report retains the draft author and signing reviewer. Copy unsaved edits before refreshing after a conflict.
+
+Stop the demo server first if it occupies port 8765. Activate the Python environment above. Choose unique usernames and signing names. The CLI prompts for passwords of at least 12 characters.
+
+```bash
+export SPORT_MODEL_TEAM_DIR="$HOME/equivision-private"
+python -m backend.team add reader01 "Reader A"
+python -m backend.team add reviewer02 "Reviewer B"
+export SPORT_MODEL_ENABLE_V3=1
+python -m uvicorn backend.app:app --host 127.0.0.1 --port 8765
+```
+
+- Keep `SPORT_MODEL_TEAM_DIR` set on every launch. Omitting it starts the separate demo by default. In PowerShell use `$env:SPORT_MODEL_TEAM_DIR = "$HOME/equivision-private"`. The optional V3 flag enables an experimental choice alongside the default V2.
+- [Account commands](backend/team.py) include `passwd`, `enable` and `disable`. For example, `python -m backend.team disable reader01` revokes sessions and preserves cases.
+- For remote access, use a restricted network and an HTTPS reverse proxy that preserves the external host and scheme. Set `SPORT_MODEL_SECURE_COOKIE=1`. Keep the SQLite file on a persistent local disk.
+- After the first server startup, run `python scripts/backup_cases.py "$HOME/equivision-private/snapshot-01.sqlite3"` in the same environment. The [online backup](scripts/backup_cases.py) verifies integrity, keeps original films and account hashes, removes sessions and refuses to overwrite files. Keep a protected copy on separate media. To restore, stop the server, put the snapshot in a new private directory as `team.sqlite3`, point the directory variable there and restart. Members must log in again.
+
+<details>
+<summary><strong>Tests, evaluation, training and Pages build</strong></summary>
+
+Activate the backend environment and use Node.js 22.15+ and pnpm 11.7. Run `pnpm dev:workbench` for workbench development. The separate `pnpm dev` command starts the legacy Next.js viewer.
+
+```bash
+python -m pip install pytest==9.2.0 httpx==0.29.0
+pnpm install --frozen-lockfile
+pnpm test
+pnpm test:backend
+python -m unittest scripts.test_backup_cases scripts.test_evaluate_models training.tests.test_carpus_data training.tests.test_carpus_probe
+python scripts/build-example-reports.py --check
+python scripts/evaluate_models.py
+node scripts/study-audit.mjs
+```
+
+- `pnpm test:visits` uses Chrome and a temporary database. Set `CHROME_BIN` and `PYTHON` when needed. [Browser workflow](scripts/smoke-visits.mjs)
+- `python training/data/prepare_20261212.py` verifies both archives and extracts them into `work/datasets/20261212/`. Use `carpus_v1_confirmed` for carpal studies. Keep YOLO training and whole-film experiments in separate environments and retain the existing splits.
+- When changing the result schema, check both analysis implementations, signed snapshots and exports. Top-level fields in historical cases describe the primary film only. Never assign them to attachments.
+
+```bash
+NEXT_PUBLIC_BASE_PATH=/sport-model/legacy SPORT_MODEL_ENABLE_V3=1 pnpm build:pages
+python -m http.server 8766 --bind 127.0.0.1 --directory work/pages-build
+```
+
+[Preview Pages locally](http://127.0.0.1:8766/sport-model/). Rebuild from source to regenerate `work/pages-build/sport-model/`. Pull requests to `main` run tests and builds. The release workflow deploys from `main`.
 
 </details>
 
 <details>
-<summary><strong>Development, tests, releases and licensing</strong></summary>
+<summary><strong>History and licensing</strong></summary>
 
-| Area | Entry point |
-| --- | --- |
-| Case workflow, viewer and exports | [FastAPI service](backend/app.py) · [Shared viewer](backend/static) · [Browser storage and inference](backend/pages) |
-| Training and reproducibility | [Whole-film experiments](image-study/README.md) · [Detection experiments](training/README.md) |
-| Pages release | [Build script](scripts/build-pages.py) · [Deploy workflow](.github/workflows/deploy.yml) · [Legacy YOLO viewer](https://elfaw775.github.io/sport-model/legacy/) |
+[First browser viewer](https://github.com/elfaw775/sport-model/commit/ba251ab0eba0664cdbcc22a9ff1c14ff0f533b4b) → [Case review in FastAPI](https://github.com/elfaw775/sport-model/commit/56f4e4fb4d1f60b9f49498b463934b94b0226a61) → [Both models on Pages](https://github.com/elfaw775/sport-model/commit/058f2b53426af3671766c8e64c06e4e8f2ffdafb) → [December datasets](https://github.com/elfaw775/sport-model/commit/dcb1803c502165a142ff2da1fa8de7422e558f53) → [Per-film results and signed snapshots](https://github.com/elfaw775/sport-model/commit/0f1250eab5835612e4afc7e859b9be2692841219)
 
-With the Python environment active, run `python -m pip install pytest httpx` and `python -m pytest -q backend/tests`. To exercise the full case workflow in Chrome, install the JavaScript dependencies with `pnpm install --frozen-lockfile` and run `node scripts/smoke-visits.mjs`. Set `CHROME_BIN` and `PYTHON` if needed. Run `pnpm test` for browser module tests. Pull requests and pushes to `main` run both test suites and the Pages build. Only `main` deploys the workbench, model chunks, samples and legacy viewer.
-
-[Open an issue](https://github.com/elfaw775/sport-model/issues) to report a bug or propose a change. A sample film number, browser or Python version, and steps to reproduce help maintainers investigate.
-
-**Licensing.** The repository currently has no project-wide license or separate grant for reuse of the radiographs. Check permissions with the maintainers before redistributing project materials. Third-party components retain their own terms. [DINOv2 license](backend/models/DINOv2-LICENSE.txt) · [ONNX Runtime license](backend/pages/ONNXRuntime-LICENSE.txt)
+The repository has no project-wide license. Check permissions before reusing code, weights or radiographs. Third-party terms ship with the corresponding components. [DINOv2 license](backend/models/DINOv2-LICENSE.txt) · [ONNX Runtime license](backend/pages/ONNXRuntime-LICENSE.txt)
 
 </details>
 

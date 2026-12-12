@@ -30,17 +30,19 @@ python3 training/data/prepare_20261212.py
 
 ### 启动骨折训练
 
-下面是一个独立训练示例。已用 Python 3.12 和 Ultralytics 8.4.215 逐片验证数据加载。第一次运行需能下载官方 YOLO11s 权重，离线时把 `model` 改为本地 COCO 预训练权重路径。
+下面是 960 像素输入的独立对照示例。工作台的 V2 与实验版 V3 定位器均使用 640 像素输入。为避免与后端依赖冲突，训练使用独立环境。已用 Python 3.12 和 Ultralytics 8.4.215 逐片验证数据加载。第一次运行需能下载官方 YOLO11s 权重，离线时把 `model` 改为本地 COCO 预训练权重路径。
 
 ```bash
-python3.12 -m venv .venv
-source .venv/bin/activate
+python3.12 -m venv work/venvs/yolo
+source work/venvs/yolo/bin/activate
 python -m pip install ultralytics==8.4.215 numpy==1.26.4 opencv-python==4.11.0.86 PyYAML==6.0.3
 yolo detect train model=yolo11s.pt data=work/datasets/20261212/sporthorse_v3/data.yaml \
   imgsz=960 epochs=12 batch=4 seed=42 workers=0 freeze=10 \
   mosaic=0 fliplr=0 flipud=0 hsv_h=0 hsv_s=0 hsv_v=0 \
   project="$PWD/work/runs" name=sporthorse_v3
 ```
+
+在 Apple Silicon 上可为训练命令加 `device=mps`，在已安装 CUDA 版 PyTorch 的 RTX 4070 上用 `device=0`。在训练环境执行 `python -c "import torch; print(torch.backends.mps.is_available(), torch.cuda.is_available())"` 可查看两种后端是否可用。
 
 沿用仓库的 [对照实验脚本](../scripts/train_yolo_comparison.py) 时，显式传入 `--data work/datasets/20261212/sporthorse_v3/data.yaml`、`--weights` 和新的 `--output`。该脚本会在训练后导出验证和测试预测。旧的 `prepare_comparison.py` 只生成 84 张历史数据。
 
@@ -61,7 +63,16 @@ CVAT 任务 2815800 共导出 69 张。5 张明确新骨生成，共 5 个框。
 
 ### 腕关节整片筛查试验
 
-在配置好后端依赖和 ONNX 的环境下运行 `python training/scripts/evaluate_carpus_probe.py`，结果写入 `work/carpus-probe/`。脚本移除球节分类头，使用冻结的 DINOv2 Small 特征，每折只在训练片上拟合分类器。投照方向对照组只根据训练片中各方向的阳性比例排序。两者使用相同的五折划分，每折仅有 1 张阳性留出。
+在安装了 [后端依赖](../../backend/requirements.txt) 的 Python 3.12 环境中执行以下命令。默认结果为 `work/carpus-probe/summary.json` 和两份逐片 CSV，追加的稳定性分析单独写入 `stability.json`。
+
+```bash
+python -m pip install onnx==1.23.2
+python training/scripts/evaluate_carpus_probe.py
+python training/scripts/evaluate_carpus_probe.py --stability
+python -m unittest training.tests.test_carpus_data training.tests.test_carpus_probe
+```
+
+脚本移除球节分类头，使用冻结的 DINOv2 Small 特征，每折只在训练片上拟合分类器。投照方向对照组只根据训练片中各方向的阳性比例排序。两者使用相同的五折划分，每折仅有 1 张阳性留出。
 
 | 影像范围 | DINOv2 平均折内 AUC | 仅投照方向平均折内 AUC |
 | --- | ---: | ---: |
@@ -69,3 +80,14 @@ CVAT 任务 2815800 共导出 69 张。5 张明确新骨生成，共 5 个框。
 | 排除 3 张 RH 后的 65 张 | 0.620 | 0.600 |
 
 五折中 DINOv2 的 AUC 从 0.308 到 0.917，波动很大。该试验仅比较整片排序，无法证明病灶定位效果或对新马的泛化能力。目前保持腕关节临床入口关闭。
+
+### 结果会随划分改变多少？
+
+同一批 5 张阳性、63 张阴性，即使把所有片都判为阴性，准确率也有 63/68（92.6%），阳性召回率却是 0。这里主要比较阳性片能否排在阴性片之前。
+
+| [稳定性分析](../scripts/evaluate_carpus_probe.py) | 冻结 DINOv2 特征 | 仅用投照方向 |
+| --- | ---: | ---: |
+| 种子 0–499，各做一次分层五折，平均折内 AUC | 0.619 | 0.623 |
+| 排除 3 张 RH，按同样方法复测 | 0.624 | 0.619 |
+
+DINOv2 在 500 次划分中有 229 次严格胜过方向对照。再逐对留出 1 张阳性和 1 张阴性，每次用其余影像重新拟合，315 对中排对 195 对。只比较相同投照方向，87 对中排对 49 对。排除 3 张 RH 后，分别为 187/300 和 47/84。重复划分和配对都复用了同一批片，不能当作新增独立样本。这些结果仍不足以为腕部筛查选择可靠门槛，也没有验证病灶框。

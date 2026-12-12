@@ -12,8 +12,68 @@ const findings = record => {
 
 const browserDemo = document.documentElement.dataset.storage === "browser";
 let catalog, spec;
-const key = "v2";
-const newVisit = () => "../#new";
+const requested = new URLSearchParams(location.search).getAll("detector");
+const key = requested[0] ?? "v2";
+const newVisit = () => key === "v3" ? "../?detector=v3#new" : "../#new";
+
+function modelSwitch(id = "") {
+  if (!catalog?.detectors.some(d => d.key === "v3" && d.experimental && d.slot_id === spec.slot_id)) return "";
+  const hash = id ? "#" + encodeURIComponent(id) : "";
+  return `<div class="example-models">
+    <nav aria-label="切换示例定位模型">
+      <a data-example-detector="v2" href="./examples.html${hash}" ${key === "v2" ? 'aria-current="page"' : ""}>默认 V2</a>
+      <a data-example-detector="v3" href="./examples.html?detector=v3${hash}" ${key === "v3" ? 'aria-current="page"' : ""}>实验版 V3</a>
+    </nav>
+    <p>${spec.experimental ? "V3 仅供研究，尚未证明优于 V2。整片筛查沿用同一模型。" :
+      "切换定位模型，对照同一张片的候选框。整片筛查保持不变。"}</p>
+  </div>`;
+}
+
+async function loadReports() {
+  if (requested.length > 1 || !["v2","v3"].includes(key) || (!browserDemo && key !== "v2")) {
+    throw new Error("当前工作台未提供所选定位版本。");
+  }
+  let registry;
+  if (browserDemo) {
+    registry = await import("../detectors.js");
+    catalog = await registry.getCatalog();
+    spec = await registry.detectorForSlot("fetlock-fracture", key);
+    if (spec.key !== key || Boolean(spec.experimental) !== (key === "v3")) {
+      throw new Error("示例定位模型配置不一致。");
+    }
+  }
+  // The packager versions this URL. Preserve its query even for optional V3 reports.
+  const url = new URL("./example-reports.json", import.meta.url);
+  if (key === "v3") url.pathname = url.pathname.replace(/reports\.json$/, "reports-v3.json");
+  const response = await fetch(url);
+  if (!response.ok) throw new Error("读取示例报告失败。");
+  const bytes = await response.arrayBuffer();
+  if (spec?.report_sha256 && await registry.sha256(bytes) !== spec.report_sha256) {
+    throw new Error("示例报告校验失败，请刷新页面。");
+  }
+  const rows = JSON.parse(new TextDecoder().decode(bytes));
+  if (!Array.isArray(rows) || rows.length !== 2 || rows[0].id !== "18" || rows[1].id !== "75") {
+    throw new Error("示例病例目录不完整。");
+  }
+  for (const row of rows) {
+    const screen = row.screening;
+    if (spec && (row.model !== spec.model_id || row.threshold !== spec.threshold ||
+        screen?.model !== catalog.screening?.model_id || screen?.threshold !== catalog.screening?.threshold)) {
+      throw new Error("示例报告与模型版本或阈值不一致。");
+    }
+    if (!Number.isFinite(screen?.score) || screen.score < 0 || screen.score > 1 ||
+        screen.predicted_positive !== (screen.score >= screen.threshold) ||
+        !Number.isInteger(row.width) || row.width <= 0 || !Number.isInteger(row.height) || row.height <= 0 ||
+        !Array.isArray(row.detections) || !Array.isArray(row.reference_boxes) ||
+        row.detections.some(b => !Number.isFinite(b.score) || b.score < row.threshold || b.score > 1) ||
+        [...row.detections, ...row.reference_boxes].some(({x1,y1,x2,y2}) =>
+          ![x1,y1,x2,y2].every(Number.isFinite) || !(0 <= x1 && x1 < x2 && x2 <= row.width &&
+                                                     0 <= y1 && y1 < y2 && y2 <= row.height))) {
+      throw new Error("示例报告的筛查结果或区域坐标无效。");
+    }
+  }
+  return rows;
+}
 
 function aligned(record, result) {
   const film = result.screening, expected = record.screening;
@@ -37,7 +97,7 @@ async function runExample(record, button, status) {
     const blob = await response.blob();
     if (await sha256(await blob.arrayBuffer()) !== record.image_sha256) throw new Error("原片校验失败");
     const result = await analyzeFilm(blob, key, text => { status.textContent = text; });
-    checkResult(spec, result);
+    checkResult(spec, result, record, catalog.screening);
     const matched = aligned(record, result);
     const boxes = result.detections;
     const coords = boxes.map((b,i) => `${i+1}　(${b.x1.toFixed(3)}, ${b.y1.toFixed(3)}) → (${b.x2.toFixed(3)}, ${b.y2.toFixed(3)})　分数 ${b.score.toFixed(6)}`);
@@ -62,6 +122,7 @@ function index(records) {
   document.title = "只读示例病例 · EQUIVISION";
   book.innerHTML = `<header class="examples-heading"><h1>只读示例病例</h1>
     <p>选择一张运动马球节 X 线片，直接查看已生成的模型报告，或将模型候选框与研究数据集的原有标注对照。</p></header>
+    ${modelSwitch()}
     <div class="example-grid">${records.map(record => `<a class="example-card" href="#${encodeURIComponent(record.id)}">
       <img src="${imageURL(record)}" alt="${escape(title(record))}">
       <div><h2>${escape(title(record))}</h2><p>${findings(record)}</p><span>查看示例报告 →</span></div></a>`).join("")}</div>
@@ -82,6 +143,7 @@ function report(record) {
     : "研究数据集在这张片上没有区域标注。"} 结果仅供研究参考。</p></div>`;
   book.innerHTML = `<header class="examples-heading"><a href="#">← 全部示例病例</a>
     <h1>${escape(title(record))}</h1><p>只读示例报告 · 研究样片 ${escape(record.public_filename)} · ${record.width} × ${record.height} px</p></header>
+    ${modelSwitch(record.id)}
     <div class="example-report"><section class="example-film"><figure class="example-figure">
       <svg class="radiograph" viewBox="0 0 ${record.width} ${record.height}" role="img" aria-label="${escape(title(record))}及所选区域">
         <image href="${imageURL(record)}" width="${record.width}" height="${record.height}"/>
@@ -94,6 +156,7 @@ function report(record) {
       ${browserDemo ? `<div class="local-run"><button id="run-example" class="primary">在本机浏览器实测推理</button>
         <output id="live-result" role="status">仅在点击后加载模型。首次运行约需 ${((catalog.screening_bytes + spec.bytes + catalog.runtime_bytes) / 1e6).toFixed(1)} MB，不写入病例。</output></div>` : ""}
       <div class="example-actions"><a href="${newVisit()}">选择体验片，亲自分析 →</a></div></section></div>`;
+  if (spec) book.querySelector(".model-version b").textContent = spec.experimental ? "定位模型 · 实验版 V3" : "定位模型 · 默认 V2";
   const run = book.querySelector("#run-example");
   if (run) run.onclick = () => runExample(record, run, book.querySelector("#live-result"));
   for (const toggle of book.querySelectorAll("[data-toggle]")) {
@@ -102,17 +165,8 @@ function report(record) {
 }
 
 try {
-  if (browserDemo) {
-    const registry = await import("../detectors.js");
-    catalog = await registry.getCatalog();
-    spec = await registry.detector(catalog.default || key);
-  }
-  const response = await fetch("./example-reports.json");
-  if (!response.ok) throw new Error();
-  const records = await response.json();
-  if (spec && records.some(r => r.model !== spec.model_id || r.threshold !== spec.threshold)) {
-    throw new Error("示例与定位器版本不一致。");
-  }
+  const records = await loadReports();
+  if (key === "v3") document.querySelector(".examples-return").href = newVisit();
   const render = () => {
     const record = records.find(item => item.id === location.hash.slice(1));
     if (record) report(record); else index(records);

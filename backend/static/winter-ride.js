@@ -1,5 +1,5 @@
 import { drawHorse } from "./winter-horse.js";
-import { stride } from "./winter-gait.js";
+import { contacts, crossing, landing, stride } from "./winter-gait.js";
 
 const tau=Math.PI*2, {sin,cos,min,max}=Math;
 const wrap=(x,n)=>x-n*Math.floor(x/n);
@@ -295,20 +295,27 @@ function hurdle(c,x,near) {
 // Ballistic powder bursts in world space. Calculate particle ages directly
 // so backgrounding the tab, seeking and resizing can't leave stale snow.
 function powder(c,tick,jumpStart) {
-  for (const [phase,x] of [[.24,-110],[.39,-110],[.6,17],[.755,17],[.36,113]]) {
-    const rand=random(166+phase*1000);
+  for(const [i,[plant,hold,start]] of contacts.entries()) {
+    const phase=(plant+hold)/12;
     const dt=wrap(tick-phase,1), launch=tick-dt-jumpStart;
-    if(launch>.46 && launch<1.29) continue;
-    const landing=Math.abs(launch-1.36)<.01;
-    for(let i=0;i<(landing?34:15);i++){
-      const speed=rand(),life=.18+.32*speed;
-      const dx=x-(stride+rand()*107)*dt+rand()*8;
-      const size=.9+rand()*2.8;
-      if (dt>=life) continue;
-      const u=dt/life;
-      const dy=-4*u*(1-u)*(3+speed*(landing?58:28));
-      dot(c,dx,dy,size*(1-u),"#f8ffffd4");
-    }
+    if((launch>0 && launch<1 && i%2===1) || (launch>1 && launch<1.6 && i%2===0)) continue;
+    scatter(c,start-stride*hold/12,dt,15,28,i*9+78);
+  }
+  // The first forefoot to receive the horse's weight throws the largest fan.
+  const since=tick-jumpStart-landing;
+  if(since>=0 && since<.54) scatter(c,contacts[1][2],since,34,52,844);
+}
+
+function scatter(c,x,dt,count,height,seed) {
+  const rand=random(seed);
+  for(let i=0;i<count;i++){
+    const speed=rand(),life=.18+.32*speed;
+    const dx=x-(stride+rand()*107)*dt+rand()*8;
+    const size=.9+rand()*2.8;
+    if(dt>=life) continue;
+    const u=dt/life;
+    const dy=-4*u*(1-u)*(3+speed*height);
+    dot(c,dx,dy,size*(1-u),"#f8ffffd4");
   }
 }
 
@@ -368,18 +375,20 @@ function frame(c,w,h,s,tick,jumpStart,trees,clearX) {
   }
   c.save();
   const slope=tick*.91;
-  c.translate(w*.51,h*.901+sin(slope)*5*s);
+  c.translate(w*.51+s*(sin(.89*tick)*13+sin(.36*tick)*7),h*.901+sin(slope)*5*s);
   c.scale(s,s);
   c.rotate(.017*cos(slope));
-  track(c,w*.55/s,tick);
-  const x=(jumpStart+.84-tick)*stride;
+  track(c,w*.55/s+20,tick);
+  const x=(jumpStart+crossing-tick)*stride;
   if(Math.abs(x)<w*.54/s+145) {
     hurdle(c,x,false);
     jumpStars(c,x,tick);
   }
+  // Track the run loosely. Camera movement carries the foreground and
+  // riderless horse together, preserving contact with the snow.
   drawHorse(c,tick,jumpStart);
   powder(c,tick,jumpStart);
-  if(Math.abs(x)<w*.55/s+54) hurdle(c,x,true);
+  if(Math.abs(x)<w*.55/s+74) hurdle(c,x,true);
   c.restore();
   snowfall(c,w,h,s,tick);
 }
@@ -431,11 +440,11 @@ export function mountRide(host) {
     if(last!==null) {
       // Distance drives both the limbs and the snow, even on high-refresh
       // displays. Ease the pace a little on the approach and in suspension.
-      const speed=1+.045*sin(.93*tick)-.12*Math.exp(-(((tick-jumpStart-.87)/.39)**2));
-      tick+=min(50,now-last)*speed/765;
+      const speed=1+.045*sin(.93*tick)-.12*Math.exp(-(((tick-jumpStart-crossing)/.39)**2));
+      tick+=min(50,now-last)*speed/620;
     }
     last=now;
-    if(tick>jumpStart+.84+(w*.51/s+60)/stride){
+    if(tick>jumpStart+max(1.84,crossing+(w*.51/s+60)/stride)){
       jumpStart=queued?Math.ceil(tick+.25):Math.floor(tick)+13;
       queued=false;
     }
@@ -450,7 +459,7 @@ export function mountRide(host) {
   }
   jump.addEventListener("click",()=>{
     // Start on the next hind-foot plant with space for the rail to enter.
-    const lead=max(.04,(w*.49/s+60)/stride-.84);
+    const lead=max(.04,(w*.49/s+60)/stride-crossing);
     if(jumpStart-tick>lead) jumpStart=Math.ceil(tick+lead);
     else queued=true;
   });
@@ -470,5 +479,64 @@ export function mountRide(host) {
     reduced.removeEventListener("change",sync);
     cancelAnimationFrame(request);
     jump.remove();
+  }};
+}
+
+// The upload scene has a fixed camera. Give the horse the same stride
+// length as the cover, so the planted hooves stay still on the snow.
+export function mountMeadow(host) {
+  const root=host.shadowRoot;
+  const horse=document.createElement("canvas");
+  const ctx=horse.getContext("2d");
+  if(!ctx) return null;
+  horse.dataset.meadow="";
+  horse.style.cssText="position:absolute;inset:auto 0 0;width:100%;height:40%";
+  const reduced=matchMedia("(prefers-reduced-motion: reduce)");
+  let w=0,h=0,scale=0,tick=.21,last=null,request=0,visible=false;
+  function paint() {
+    ctx.clearRect(0,0,w,h);
+    const travel=stride*scale, span=w+442*scale;
+    const distance=wrap((tick-.21)*travel+w*.26+205*scale,span);
+    ctx.save();
+    ctx.translate(distance-205*scale,h*.81);
+    ctx.scale(scale,scale);
+    drawHorse(ctx,tick,Infinity);
+    powder(ctx,tick,Infinity);
+    ctx.restore();
+  }
+  function advance(now) {
+    if(last!==null) tick+=min(60,now-last)/685;
+    last=now;
+    paint();
+    request=requestAnimationFrame(advance);
+  }
+  function sync() {
+    cancelAnimationFrame(request);last=null;
+    if(reduced.matches) {
+      tick=.21;
+      if(w) paint();
+    } else if(visible && !host.hasAttribute("still")) request=requestAnimationFrame(advance);
+  }
+  function resize(width,height) {
+    if(!width || !height) return;
+    w=width; h=height*.4;
+    scale=min(height/754,width/835);
+    const ratio=min(window.devicePixelRatio || 1,2);
+    horse.width=Math.round(w*ratio);
+    horse.height=Math.round(h*ratio);
+    ctx.setTransform(horse.width/w,0,0,horse.height/h,0,0);
+    root.querySelector("[data-standing]")?.setAttribute("display","none");
+    root.append(horse);
+    paint();
+  }
+  const observer=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync();});
+  observer.observe(host);
+  reduced.addEventListener("change",sync);
+  resize(host.clientWidth,host.clientHeight);
+  return {resize,sync,destroy(){
+    observer.disconnect();
+    reduced.removeEventListener("change",sync);
+    cancelAnimationFrame(request);
+    horse.remove();
   }};
 }

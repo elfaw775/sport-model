@@ -4,14 +4,25 @@
 >
 > 在仓库根目录运行 `python3 training/data/prepare_20261212.py`。球节骨折 v3 共 153 张，训练、验证、测试分别为 128、13、12 张。腕关节原片 69 张，5 张新骨生成，63 张经项目方确认为无病变，1 张其他病变单列。请使用脚本生成的 `carpus_v1_confirmed`，原始压缩包保持不变。下文保留历史实验与指标。
 
-这份目录是**网页 Demo 背后的模型训练全过程**：数据转换 → 拆分 → 训练 → 评估。
-网站本身（Next.js + 浏览器端 ONNX 推理）在仓库根目录。
+## 从哪里开始
+
+| 目标 | 入口 |
+| --- | --- |
+| 校验输入、分别准备两个关节的数据 | [十二月数据说明](data/README.md) · [逐片索引](data/index_20261212.tsv) |
+| 比较球节定位器与整片筛查 | 启用后端环境，在仓库根运行 `python scripts/evaluate_models.py`。[评测口径与结果](../README.md#如何读评测结果) |
+| 复核投照建议 | [训练脚本](scripts/train-projection.mjs) 文件头给出依赖和 `--check` 命令。只按文件名生成弱标签，测试时分别报告自动覆盖数和一致数。 |
+| 检查腕部结果稳定性 | [整片排序实验](data/README.md#腕关节整片筛查试验) |
+| 对照工作台实际运行的版本 | [推理说明](docs/使用说明.md) · [部署模型注册表](../backend/models/registry.py) · [共用界面](../backend/static/) |
+
+本目录中的 `models/*.pt` 属于早期训练存档。工作台加载 [backend/models/](../backend/models/) 中校验过的 ONNX。旧版 Next.js 工具保留在 [legacy/](https://elfaw775.github.io/sport-model/legacy/)。训练、离线实验和工作台服务各用独立环境，尤其要分开训练依赖的 NumPy 1.x 与服务依赖的 NumPy 2.x。
+
+## 历史研究
 
 [84 张马片的整片判断与交叉验证](../image-study/README.md)记录了七种 Hugging Face 视觉模型与 YOLO 的逐片对照、原训练片复测，以及哪些影像线索可能影响判断。
 
 RTX 4070 Laptop 的 [RF-DETR Small 对照实验](docs/rfdetr-cuda.md)复用修正后的框和历史病例划分，同时评估归档 YOLO11s 与重训的 YOLO11s。它是训练侧实验，不更换网页推理权重。
 
-[Qwen3-VL-2B 对照实验](results/qwen3-vl-2b-2026-11-18/README.md)比较了直接读片、59 匹马上的 QLoRA 微调和冻结视觉特征训练，包含两个数据分组的整片判断、病灶定位、尺寸对照以及全部留出片的框叠图。
+[Qwen3-VL-2B 对照实验](results/qwen3-vl-2b-2026-11-18/README.md)比较了直接读片、59 张训练片上的 QLoRA 微调和冻结视觉特征训练，包含两个数据分组的整片判断、病灶定位、尺寸对照以及全部留出片的框叠图。
 
 [多款视觉模型的马片实测](results/vision-model-scale-2026-11-18/README.md)在相同划分上比较 Qwen 2B 至 9B、MiMo 和 DeepSeek，记录每款模型框中的病灶、误报、人工标注样本上的微调结果及本机资源用量。
 
@@ -32,54 +43,22 @@ python3 training/scripts/coco2yolo.py training/source/coco/instances_default.jso
 
 ---
 
-## 目录结构
+## 归档目录与十二月入口
 
-```
-training/
-├── README.md                  # 本文件
-├── requirements.txt
-├── scripts/
-│   ├── coco2yolo.py           # CVAT COCO 导出 -> YOLO label（含越界框裁剪）
-│   ├── split_dataset.py       # 按图分层拆分 train/val/test + 生成 data.yaml
-│   └── eval_report.py         # 可读评估：TP/FP/FN、精度、召回、图片级命中
-├── docs/
-│   ├── 训练指南.md             # 环境、训练命令、超参、实验对比、风险
-│   └── 使用说明.md             # 推理/使用命令
-├── data/
-│   ├── originals/             # 68 张原始骨折 X 光片
-│   ├── healthy/               # 16 张健康马 X 光片（负样本，无标注）
-│   ├── sporthorse/            # v1 数据集（仅正样本）
-│   └── sporthorse_v2/         # v2 数据集（68 正 + 16 负，train 59 / val 13 / test 12）
-├── source/
-│   ├── coco/instances_default.json   # CVAT 导出的 COCO 原始标注
-│   └── cvat_yolo_export/             # 早期不完整的 YOLO 导出（保留作对照，勿用）
-├── models/
-│   ├── yolo11n_baseline_best.pt       # v1
-│   ├── yolo11n_freeze10_best.pt       # v1
-│   ├── yolo11s_freeze10_best.pt       # v1 最佳
-│   ├── yolo11n_fresh_v2_best.pt       # v2（网页快速版来源）
-│   └── yolo11s_fresh_v2_best.pt       # v2 最佳（网页精确版来源）
-└── results/                   # 每轮训练曲线（results.csv）
-```
+| 路径 | 内容 |
+| --- | --- |
+| [data/](data/) | `sporthorse/` 为早期 68 张，`sporthorse_v2/` 为 84 张。十二月新增两份独立压缩包与校验脚本，解压到仓库根目录下的 `work/datasets/20261212/`。 |
+| [source/coco/](source/coco/) | 最早的 CVAT 骨折 1 原始标注。旧 `cvat_yolo_export/` 标注不全，保留作历史对照。 |
+| [scripts/](scripts/) | 转换、划分、训练、评估与实验代码。 |
+| [models/](models/) · [results/](results/) | 历史权重、训练曲线、评估与实验报告。 |
+| [docs/](docs/) | 推理指南、初版训练记录、模型选型与 GPU 对照。 |
 
----
+## 早期骨折数据
 
-## 数据
+- CVAT 骨折 1 共 68 张阳性片、81 个病变框和 29 个部位标记。训练只保留病变框。早期 v1 按图分为 48 / 10 / 10 张。其测试目录中的 `24-LH-侧位_副本.jpg` 与同名原图完全重复，计数以 [v1 划分清单](data/sporthorse/split_manifest.tsv) 为准。
+- 早期 v2 加入 16 张阴性，分为 59 / 13 / 12 张。团队曾说明病例相互独立，仓库内缺少足以复核的完整马匹 ID。十二月同一编号可含多个体位，统计单位统一为影像。
 
-- 来源：CVAT 任务「骨折1」（项目「x线片」），导出为 **COCO 1.0**
-- 图片：68 张马球节 X 光片，**每张来自不同的马**
-- 标注：110 个框 = `病变` 81 个 + `annotation mark` 29 个
-- 训练只保留 **`病变` → class 0**；`annotation mark` 是部位标记，已剔除
-- 拆分（按图分层，seed=42）：v1 train 48 / val 10 / test 10
-- **v2 追加：16 张健康马（无病变）负样本** → 84 张，train 59 / val 13 / test 12
-
-> ⚠️ **数据局限**：68 张全部是骨折病例，**没有任何「正常马」负样本**；
-> 因此模型只能学「病变长什么样」，学不会「正常长什么样」。要做筛查，
-> 必须补正常 X 光片（建议 ≥30~50 张）。
-
----
-
-## 三组实验对比
+## v1 三组实验对比
 
 同数据同拆分，只改「预训练模型 + 是否冻结骨干」：
 
@@ -104,70 +83,16 @@ training/
 | yolo11n warm | v1 最佳模型 | 0.176 | 0.026 | 0.0083 | — |
 | yolo11n fresh | COCO | 0.230 | 0.0536 | 0.0275 | `models/yolo11n_fresh_v2_best.pt` |
 
-**要点：**
+这次比较中，COCO 初始化的 YOLO11s 在 12 张测试片上的 mAP50 高于从 v1 微调的版本。分数门槛 0.15 时前者有 9 个误报框。少量测试片不足以判断不同初始化策略在新马匹上的效果。
 
-1. **warm start（从旧模型继续训）在小数据上不如从 COCO 全新训** —— 旧模型已经偏向「见谁都报病变」，
-   新增的 11 张负样本不足以纠正这种偏差。
-2. 负样本让模型开始能识别「正常片」，但 **16 张太少**，误报仍然明显（conf≥0.15 时 test 有 9 个误报）。
-3. test 只有 12 张，指标方差极大，**不要用单个数字下结论**。
-
-网页端据此提供两个模型（`web-next/public/models/`）：
+旧版 Next.js 查看器据此提供两个模型，位于 [public/models/](../public/models/) 下。
 `model-fast.onnx`（yolo11n，10MB，默认）和 `model-accurate.onnx`（yolo11s，36MB）。
 
 > int8 量化试过：动态量化检测数从 4 掉到 1，静态量化（`quantize_onnx.py`，带校准）mAP 直接归零，
-> 所以网页仍用 fp32。
+> 因此旧版使用 fp32。
 
-**结论：** 冻结骨干 + 更大预训练模型是当前数据量下最有效的组合（test mAP50 约提升 11 倍），
-但绝对值仍低 —— **数据量才是天花板**。网页 Demo 为了体积/速度用的是 yolo11n 的 ONNX（10MB）。
+## 复核与重放
 
----
-
-## 使用归档 v1 数据运行原训练配方
-
-```bash
-# 从仓库根目录开始；需要检出 training/data 下的归档训练数据
-cd training
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-# macOS 上 ultralytics 需要 numpy<2：
-pip install "numpy==1.26.4"
-
-# 训练：只读历史标签；不调用新转换器覆盖归档
-yolo detect train model=yolo11s.pt data=data/sporthorse/data.yaml \
-    epochs=200 imgsz=640 batch=16 device=mps seed=42 patience=50 freeze=10 \
-    project=runs name=lesion_yolo11s_freeze10
-
-# 4) 可读评估
-python scripts/eval_report.py --model runs/lesion_yolo11s_freeze10/weights/best.pt \
-    --data data/sporthorse --splits test val --confs 0.1 0.25 0.5
-```
-
-> **portable 注意**：`data/sporthorse/data.yaml` 里的 `path` 是原机器的绝对路径。
-> 换机器后请改成本机绝对路径，或直接删掉 `path` 行并把工作目录切到
-> `data/sporthorse/` 下再训练。
-
----
-
-## 评估口径说明
-
-detection 没有单一「正确率」，`eval_report.py` 用 IoU≥0.5 统计最直观的三个数：
-
-- **命中 TP**：报出的框与真值 IoU≥0.5
-- **误报 FP**：报出的框对不上任何真值
-- **漏检 FN**：真值有但没报出来
-
-当前最佳模型在 test（10 张、12 个病变）上：
-conf≥0.1 时命中 2 个、误报 12 个、漏检 10 个（召回 16.7%）—— 属流程演示级别。
-
----
-
-## 注意事项
-
-1. **中文字体坑**：类别名用中文会触发 ultralytics 下载 22MB `Arial.Unicode.ttf`，
-   且会写到工作区外。本仓库统一用 ASCII 类别名 `lesion`，并设
-   `YOLO_CONFIG_DIR` 到工作区内。
-2. **MPS 非确定性**：macOS MPS 上训练会打印 `scatter_reduce_mps does not have a
-   deterministic implementation`，属无害警告。
-3. **ONNX 导出与 PT 有轻微数值差异**：`yolo export format=onnx` 后置信度会和 `.pt`
-   不同（导出融合导致），但网页端用的是 ONNX 自身，逻辑已对齐。
-4. **不要用 test 反复挑模型**：test 只有 10 张，方差极大，仅作参考。
+- 早期 v1 的 `yolo11s + freeze=10` 在 10 张历史测试片的 12 处病灶上，分数 ≥ 0.10 时命中 2 处，误报 12 框，漏 10 处。详见[历史参数和复核步骤](docs/训练指南.md)。
+- 当年的数据清单含原机器绝对路径，重放时复制到 `work/` 并重新生成本机路径，保留原始数据及快照。已导出的 ONNX 和训练时 PT 可能有轻微分数差，发布验证使用实际运行的 ONNX。
+- 每次实验保留阈值、划分、预处理、随机种子和设备记录。Apple MPS 即使指定种子也可能产生微小数值差异。历史测试集已多次用于比较，后续调参使用验证集。

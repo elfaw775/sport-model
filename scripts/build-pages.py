@@ -57,18 +57,20 @@ def package_models(output, enabled, runtime_bytes):
                    screening={k: dino[k] for k in ("file", "sha256", "model_id", "threshold")},
                    slots=MODEL_SLOTS,
                    detectors=[dict(spec, bytes=(source / spec["filename"]).stat().st_size) for spec in specs])
+    for spec in catalog["detectors"]:
+        key = spec["key"]
+        name = "example-reports.json" if key == "v2" else f"example-reports-{key}.json"
+        payload = (output / "static" / name).read_bytes()
+        spec["report_sha256"] = hashlib.sha256(payload).hexdigest()
+        rows = json.loads(payload)
+        if [r["id"] for r in rows] != ["18", "75"] or any(
+                r["model"] != spec["model_id"] or r["threshold"] != spec["threshold"] for r in rows):
+            raise SystemExit(f"Unexpected example report metadata: {name}")
     data = json.dumps(catalog, ensure_ascii=False, indent=2).encode()
     (models / "detectors.json").write_bytes(data)
     # Pin the generated allowlist in the JS module graph (including the service worker).
     (output / "model-pins.js").write_text(
         f'export const catalogHash = "{hashlib.sha256(data).hexdigest()}";\n', encoding="utf-8")
-    for spec in specs:
-        key = spec["key"]
-        name = "example-reports.json" if key == "v2" else f"example-reports-{key}.json"
-        rows = json.loads((output / "static" / name).read_text())
-        if [r["id"] for r in rows] != ["18", "75"] or any(
-                r["model"] != spec["model_id"] or r["threshold"] != spec["threshold"] for r in rows):
-            raise SystemExit(f"Unexpected example report metadata: {name}")
 
 
 # A version on boot.js alone does not propagate to imported modules. Keep the

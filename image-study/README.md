@@ -36,8 +36,8 @@ The repository also records Qwen3-VL-8B on the historical 12-film holdout. Direc
 From the repository root, use Python 3.13. The recorded NVIDIA environment used PyTorch 2.9.1, torchvision 0.24.1 and CUDA 12.8.
 
 ```powershell
-python -m venv .venv
-$py = '.\.venv\Scripts\python.exe'
+py -3.13 -m venv work/venvs/image-study
+$py = '.\work\venvs\image-study\Scripts\python.exe'
 & $py -m pip install torch==2.9.1 torchvision==0.24.1 --index-url https://download.pytorch.org/whl/cu128
 & $py -m pip install -r image-study/requirements.txt
 $film = (Get-ChildItem training/data/sporthorse_v2/images/test -File | Select-Object -First 1).FullName

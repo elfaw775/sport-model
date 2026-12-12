@@ -1,6 +1,6 @@
 # RTX 4070 Laptop 上的 RF-DETR 对照实验
 
-这项实验在本机比较 RF-DETR Small、修正标签后重训的 YOLO11s，以及仓库归档的 `yolo11s_fresh_v2_best.pt`。后者是网页精确版的 PyTorch 来源，本实验测的是它本身，不是网页 ONNX 的输出或浏览器速度。
+这项实验在本机比较 RF-DETR Small、修正标签后重训的 YOLO11s，以及仓库归档的 `yolo11s_fresh_v2_best.pt`。后者是旧版 Next.js 查看器「精确版」的 PyTorch 来源，本实验测的是它本身，不是网页 ONNX 的输出或浏览器速度。
 
 [2026-11-19 实测报告](../results/comparison-2026-11-19-rfdetr/README.md)：RF-DETR 在验证集领先，但没有超过 YOLO11s 的历史留出表现，未替换网页模型。
 
@@ -13,8 +13,8 @@
 在仓库根目录，用 Python 3.13、支持 BF16 的 NVIDIA 显卡和匹配的 CUDA 版 PyTorch。本机验证过的是 PyTorch 2.9.1 + CUDA 12.8；不需要改动网页依赖。
 
 ```powershell
-python -m venv .venv
-$trainer = '.\.venv\Scripts\python.exe'
+py -3.13 -m venv work/venvs/rfdetr
+$trainer = '.\work\venvs\rfdetr\Scripts\python.exe'
 & $trainer -m pip install torch==2.9.1 torchvision==0.24.1 --index-url https://download.pytorch.org/whl/cu128
 & $trainer -m pip install -r training/requirements-rfdetr.txt
 

@@ -17,6 +17,8 @@ from backend.app import MAX_BYTES, create_app, demo_library
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
+    monkeypatch.delenv("SPORT_MODEL_TEAM_DIR", raising=False)
+    monkeypatch.delenv("SPORT_MODEL_ENABLE_V3", raising=False)
     monkeypatch.setenv("SPORT_MODEL_USERNAME", "demo")
     monkeypatch.setenv("SPORT_MODEL_PASSWORD", "test-password")
     monkeypatch.setenv("SPORT_MODEL_DISPLAY_NAME", "王一伊")
@@ -33,7 +35,8 @@ def login(client, username="demo"):
 
 @pytest.fixture
 def team(tmp_path, monkeypatch):
-    for key in ("SPORT_MODEL_USERNAME", "SPORT_MODEL_PASSWORD", "SPORT_MODEL_DISPLAY_NAME", "SPORT_MODEL_SECURE_COOKIE"):
+    for key in ("SPORT_MODEL_USERNAME", "SPORT_MODEL_PASSWORD", "SPORT_MODEL_DISPLAY_NAME",
+                "SPORT_MODEL_SECURE_COOKIE", "SPORT_MODEL_TEAM_DIR"):
         monkeypatch.delenv(key, raising=False)
     with TestClient(create_app(tmp_path)) as session:
         yield session
@@ -425,6 +428,7 @@ def test_case_edits_and_attachments_require_owner_and_same_origin(client, tmp_pa
 def test_startup_migrates_legacy_database_and_preserves_history(tmp_path, monkeypatch):
     from contextlib import closing
 
+    monkeypatch.delenv("SPORT_MODEL_TEAM_DIR", raising=False)
     monkeypatch.setenv("SPORT_MODEL_USERNAME", "demo")
     monkeypatch.setenv("SPORT_MODEL_PASSWORD", "test-password")
     payload = picture()
@@ -661,7 +665,8 @@ def test_existing_multi_image_database_upgrades_without_guessing_quality_or_chan
         database.execute("ALTER TABLE cases DROP COLUMN screening")
         database.execute("DROP TABLE image_annotations")
         database.execute("ALTER TABLE cases DROP COLUMN annotation_revision")
-        for column in ("metadata_reviewed_at", "metadata_reviewer", "quality"):
+        database.execute("ALTER TABLE cases DROP COLUMN visit_revision")
+        for column in ("metadata_reviewed_at", "metadata_reviewer", "quality", "metadata_revision"):
             database.execute(f"ALTER TABLE case_images DROP COLUMN {column}")
         database.execute("DROP TABLE image_measurements")
         database.execute("DROP TABLE case_reports")
@@ -671,7 +676,7 @@ def test_existing_multi_image_database_upgrades_without_guessing_quality_or_chan
             case = upgraded.get(path).json()
             assert case["empty_review_confirmed"] is False
             assert case["screening"] is None
-            assert case["annotation_revision"] == 0
+            assert case["annotation_revision"] == case["visit_revision"] == 0
             assert case["images"] == images and case["report"]["revision"] == 0
             assert [upgraded.get(image["url"]).content for image in images] == [first, second]
 

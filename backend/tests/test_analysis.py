@@ -4,8 +4,10 @@ import json
 import sqlite3
 
 import pytest
+from fastapi.testclient import TestClient
 
 from backend import detector, screening
+from backend.app import create_app
 from backend.tests.test_api import append_image, client, login, picture, upload
 
 
@@ -22,6 +24,9 @@ def study(client, monkeypatch):
 
 
 def test_server_only_offers_the_registered_v2_pipeline(client, tmp_path):
+    catalog = client.get("/api/model-catalog").json()
+    assert catalog["slots"] == client.get("/api/model-slots").json()
+    assert catalog["default"] == "v2" and catalog["detectors"] == [detector.V2]
     login(client)
     for key in ("v3", "", "unknown", ["v3", "v2"]):
         assert upload(client, detector=key).status_code == 422
@@ -30,6 +35,8 @@ def test_server_only_offers_the_registered_v2_pipeline(client, tmp_path):
     case = upload(client).json()
     path = "/api/cases/" + case["id"]
     assert case["images"][0]["analysis"] is None
+    assert case["pending_detector"] == "v2"
+    assert client.post(path + "/analyze/v3").status_code == 422
     # A stored slot must be honored even if a client omits it.
     with sqlite3.connect(tmp_path / "cases.sqlite3") as db:
         assert db.execute("SELECT slot_id FROM cases").fetchone()[0] == "fetlock-fracture"
@@ -132,3 +139,76 @@ def test_companion_detections_must_fit_that_image(client, monkeypatch, study):
     monkeypatch.setattr(detector, "detect", invalid)
     assert client.post(study + "/analyze").status_code == 503
     assert all(image["analysis"] is None for image in client.get(study).json()["images"])
+
+
+def test_opt_in_v3_uses_real_models_and_retains_signed_provenance(client, tmp_path, monkeypatch):
+    monkeypatch.setenv("SPORT_MODEL_ENABLE_V3", "1")
+    with TestClient(create_app(tmp_path)) as enabled:
+        spec = detector.DETECTORS["v3"]
+        catalog = enabled.get("/api/model-catalog").json()
+        assert catalog["default"] == "v2" and catalog["detectors"] == [detector.V2, spec]
+        login(enabled)
+        primary = enabled.get("/api/demo-images/XR-018.jpg").raise_for_status().content
+        second = enabled.get("/api/demo-images/XR-014.jpg").raise_for_status().content
+        case = upload(enabled, primary, detector="v3", projection="正位").json()
+        path = "/api/cases/" + case["id"]
+        assert append_image(enabled, path, second, projection="侧位").json()["pending_detector"] == "v3"
+        assert enabled.post(path + "/analyze").status_code == 409
+        assert enabled.post(path + "/analyze/unknown").status_code == 422
+        result = enabled.post(path + "/analyze/v3").raise_for_status().json()
+        assert "pending_detector" not in result
+        assert result["model"] == spec["model_id"]
+        for image, count in zip(result["images"], (2, 3), strict=True):
+            evidence = image["analysis"]
+            assert evidence["detector"] == "v3" and evidence["sha256"] == spec["sha256"]
+            assert evidence["threshold"] == spec["threshold"]
+            assert evidence["screening"]["model"].startswith("DINOv2-Small-refit84@")
+            assert len(evidence["detections"]) == count
+        assert result["detections"][0]["score"] == pytest.approx(.42664352, abs=1e-4)
+        assert enabled.post(path + "/analyze/v2").status_code == 409
+        enabled.post(path + "/review", json={"note": "已核对实验权重"}).raise_for_status()
+    # The original server has V3 switched off and still renders the immutable evidence.
+    login(client)
+    snapshot = client.get(path + "?include_signed_evidence=true").json()["signed_evidence"]
+    assert snapshot["images"] == result["images"]
+    assert spec["model_id"] in client.get(path + "/report/download").text
+
+
+def test_pending_v3_never_falls_back_silently(client, tmp_path, monkeypatch):
+    monkeypatch.setenv("SPORT_MODEL_ENABLE_V3", "1")
+    with TestClient(create_app(tmp_path)) as enabled:
+        login(enabled)
+        for key in (["v3", "v3"], "", "V3", "future"):
+            assert upload(enabled, detector=key).status_code == 422
+        assert upload(enabled, detector="v3", slot_id="carpus-osteophyte").status_code == 422
+        case = upload(enabled, detector="v3").json()
+        path = "/api/cases/" + case["id"]
+        changed = enabled.post(path + "/images", files={"image": ("test.png", picture())},
+                               data={"detector": "v2", "quality_confirmed": "true", "projection": "侧位"})
+        assert changed.status_code == 422
+    login(client)
+    assert client.post(path + "/analyze").status_code == 409
+    assert client.post(path + "/analyze/v3").status_code == 422
+    assert client.get(path).json() == case
+    monkeypatch.setattr(detector, "detect", lambda _: [])
+    monkeypatch.setattr(screening, "classify", lambda _: None)
+    explicit = client.post(path + "/analyze/v2").raise_for_status().json()
+    assert explicit["model"] == detector.MODEL_ID and "pending_detector" not in explicit
+
+
+def test_default_route_ignores_query_model_and_v3_failures_preserve_originals(client, tmp_path, monkeypatch):
+    monkeypatch.setenv("SPORT_MODEL_ENABLE_V3", "1")
+    monkeypatch.setattr(screening, "classify", lambda _: None)
+    def detect(image, *, key="v2"):
+        if key == "v3" and image.width == 60:
+            raise ValueError("experimental detector unavailable")
+        return []
+    monkeypatch.setattr(detector, "detect", detect)
+    with TestClient(create_app(tmp_path)) as enabled:
+        login(enabled)
+        path = "/api/cases/" + upload(enabled).json()["id"]
+        before = append_image(enabled, path, picture(60, 80)).json()
+        assert enabled.post(path + "/analyze/v3").status_code == 503
+        assert enabled.get(path).json() == before
+        result = enabled.post(path + "/analyze?key=v3").raise_for_status().json()
+        assert all(image["analysis"]["detector"] == "v2" for image in result["images"])

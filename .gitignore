@@ -17,3 +17,7 @@ __pycache__/
 .pytest_cache/
 work/
 var/
+
+# Local workbench databases, snapshots and sidecars
+*.sqlite3
+*.sqlite3-*

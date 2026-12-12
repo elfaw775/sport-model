@@ -48,10 +48,13 @@ jobs:
         run: pnpm test
 
       - name: Test backend, migrations and model outputs
-        run: pnpm test:backend
+        run: |
+          pnpm test:backend
+          python -m unittest scripts.test_backup_cases scripts.test_evaluate_models training.tests.test_carpus_probe training.tests.test_carpus_data
 
       - name: Build archived viewer and package the workbench
         env:
+          SPORT_MODEL_ENABLE_V3: '1'
           NEXT_PUBLIC_BASE_PATH: /${{ github.event.repository.name }}/legacy
         run: pnpm build:pages
 

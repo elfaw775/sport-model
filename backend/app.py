@@ -9,7 +9,7 @@ import time
 from contextlib import asynccontextmanager, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Literal
+from typing import Literal, NamedTuple
 from uuid import UUID
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
@@ -18,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import analysis, annotations
+from . import analysis, annotations, team
 from .demo_library import demo_library
 from .annotations import ImagePoint
 from .annotation_export import annotated_png
@@ -33,7 +33,7 @@ SESSION_TTL = 8 * 3600
 MAX_BYTES = 10 * 1024 * 1024
 MIMES = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp"}
 TEAM = {"wangyiyi": "王一伊", "zhushijia": "朱诗嘉", "alimire": "阿里米热", "liqihang": "李其杭"}
-CASE_FIELDS = """number, slot_id, owner AS created_by, horse_name, comment, created_at, archived_at, status,
+CASE_FIELDS = """number, slot_id, pending_detector, owner AS created_by, horse_name, comment, visit_revision, created_at, archived_at, status,
     detections, model, threshold, screening, analyzed_at, reviewer, review_note, reviewed_at, empty_review_confirmed, annotation_revision"""
 CASE_SCHEMA = """CREATE TABLE IF NOT EXISTS cases (
     number INTEGER PRIMARY KEY AUTOINCREMENT, owner TEXT NOT NULL,
@@ -52,10 +52,9 @@ IMAGES_SCHEMA = """CREATE TABLE IF NOT EXISTS case_images (
 Projection = Literal["正位", "侧位", "斜位", "正位+侧位", "正位+斜位", "背内侧-掌外侧斜位", "背外侧-掌内侧斜位", "其他"]
 
 
-def prepare_database(database, team_mode):
+def prepare_database(database, default_demo):
     database.execute("BEGIN IMMEDIATE")
-    database.execute("""CREATE TABLE IF NOT EXISTS sessions (
-        token_hash TEXT PRIMARY KEY, username TEXT NOT NULL, expires INTEGER NOT NULL)""")
+    database.execute(team.SESSION_SCHEMA)
     legacy = "original" in {row["name"] for row in database.execute("PRAGMA table_info(cases)")}
     if legacy:
         high_water = database.execute("SELECT seq FROM sqlite_sequence WHERE name='cases'").fetchone()
@@ -64,10 +63,14 @@ def prepare_database(database, team_mode):
     case_columns = {row["name"] for row in database.execute("PRAGMA table_info(cases)")}
     if "slot_id" not in case_columns:
         database.execute(f"ALTER TABLE cases ADD COLUMN slot_id TEXT NOT NULL DEFAULT '{analysis.LEGACY_SLOT_ID}'")
+    if "pending_detector" not in case_columns:
+        database.execute("ALTER TABLE cases ADD COLUMN pending_detector TEXT")
     if "empty_review_confirmed" not in case_columns:
         database.execute("ALTER TABLE cases ADD COLUMN empty_review_confirmed INTEGER NOT NULL DEFAULT 0")
     if "screening" not in case_columns:
         database.execute("ALTER TABLE cases ADD COLUMN screening TEXT")
+    if "visit_revision" not in case_columns:
+        database.execute("ALTER TABLE cases ADD COLUMN visit_revision INTEGER NOT NULL DEFAULT 0")
     if "annotation_revision" not in case_columns:
         database.execute("ALTER TABLE cases ADD COLUMN annotation_revision INTEGER NOT NULL DEFAULT 0")
     database.execute(IMAGES_SCHEMA)
@@ -85,6 +88,8 @@ def prepare_database(database, team_mode):
             database.execute("UPDATE sqlite_sequence SET seq = max(seq, ?) WHERE name='cases'", (high_water["seq"],))
     database.execute("CREATE INDEX IF NOT EXISTS cases_owner ON cases(owner, number)")
     image_columns = {row["name"] for row in database.execute("PRAGMA table_info(case_images)")}
+    if "metadata_revision" not in image_columns:
+        database.execute("ALTER TABLE case_images ADD COLUMN metadata_revision INTEGER NOT NULL DEFAULT 0")
     if "quality" not in image_columns:
         database.execute("ALTER TABLE case_images ADD COLUMN quality TEXT NOT NULL DEFAULT '未确认'")
         database.execute("ALTER TABLE case_images ADD COLUMN metadata_reviewer TEXT")
@@ -102,12 +107,17 @@ def prepare_database(database, team_mode):
     database.execute("""CREATE TABLE IF NOT EXISTS case_reports (
         case_number INTEGER PRIMARY KEY REFERENCES cases(number) ON DELETE CASCADE, findings TEXT NOT NULL,
         conclusion TEXT NOT NULL, author TEXT NOT NULL, updated_at TEXT NOT NULL, revision INTEGER NOT NULL)""")
-    if team_mode and database.execute("PRAGMA user_version").fetchone()[0] == 0:
+    if default_demo and database.execute("PRAGMA user_version").fetchone()[0] == 0:
         database.execute("UPDATE cases SET owner='wangyiyi' WHERE owner='demo'")
         for username, name in TEAM.items():
             database.execute("UPDATE cases SET owner=? WHERE owner=?", (username, name))
         database.execute("DELETE FROM sessions")
         database.execute("PRAGMA user_version=1")
+
+
+class Member(NamedTuple):
+    username: str
+    display_name: str
 
 
 class Credentials(BaseModel):
@@ -137,6 +147,7 @@ class ReportConfirmation(ReportDraft):
 
 
 class ImageReview(BaseModel):
+    metadata_revision: int | None = Field(default=None, ge=0, le=2**63-2, strict=True)
     projection: Projection | Literal["未确认"] | None = None
     quality: Literal["未确认", "良好", "一般", "不适合"] | None = None
 
@@ -168,6 +179,7 @@ class Visit(BaseModel):
 
 
 class VisitUpdate(BaseModel):
+    visit_revision: int | None = Field(default=None, ge=0, le=2**63-2, strict=True)
     horse_name: str | None = Field(default=None, min_length=1, max_length=80)
     comment: str | None = Field(default=None, max_length=4000)
 
@@ -201,8 +213,13 @@ def image_position(image_id):
 def load_cases(database, owners, number=None):
     if not database.in_transaction:
         database.execute("BEGIN")
-    condition = "owner IN (" + ",".join("?" for _ in owners) + ")"
-    params = tuple(owners)
+    if owners is None:
+        # Private members retain access to cases whose original author has since left.
+        condition = "owner IN (SELECT username FROM team_members)"
+        params = ()
+    else:
+        condition = "owner IN (" + ",".join("?" for _ in owners) + ")"
+        params = tuple(owners)
     if number is not None:
         condition += " AND number = ?"
         params += (number,)
@@ -210,6 +227,8 @@ def load_cases(database, owners, number=None):
     for row in database.execute(f"SELECT {CASE_FIELDS} FROM cases WHERE {condition} ORDER BY number DESC", params):
         case = dict(row)
         key = case.pop("number")
+        if case["pending_detector"] is None:
+            del case["pending_detector"]
         case.update(id=f"EV-{key:06d}", detections=json.loads(case["detections"]), images=[],
                     screening=json.loads(case["screening"]) if case["screening"] is not None else None,
                     empty_review_confirmed=bool(case["empty_review_confirmed"]),
@@ -223,7 +242,7 @@ def load_cases(database, owners, number=None):
         records[report.pop("case_number")]["report"] = report
     images = {}
     for row in database.execute(f"""SELECT case_number, position, filename, projection, width, height, quality_confirmed,
-        quality, metadata_reviewer, metadata_reviewed_at, result
+        quality, metadata_reviewer, metadata_reviewed_at, metadata_revision, result
         FROM case_images LEFT JOIN image_analyses USING (case_number, position)
         JOIN cases ON number=case_number WHERE {condition} ORDER BY case_number, position""", params):
         image = dict(row)
@@ -284,7 +303,7 @@ def original(database, number, owner, position=0):
 
 def editable_image(database, number, owner, position):
     database.execute("BEGIN IMMEDIATE")
-    row = database.execute("""SELECT width, height, status FROM case_images JOIN cases ON number=case_number
+    row = database.execute("""SELECT width, height, status, metadata_revision FROM case_images JOIN cases ON number=case_number
         WHERE number=? AND owner=? AND position=?""", (number, owner, position)).fetchone()
     if row is None:
         raise HTTPException(404, "未找到此影像")
@@ -355,20 +374,31 @@ def save_attachment(database, number, owner, values, slot_id):
         WHERE number=? AND owner=? AND status='registered'""", (number, owner))
 
 
-def create_case(database, owner, horse_name, comment, slot_id):
+def create_case(database, owner, horse_name, comment, spec):
     if not horse_name.strip():
         raise HTTPException(422, "请填写马匹名称或编号")
-    return database.execute("INSERT INTO cases(owner, horse_name, comment, created_at, slot_id) VALUES (?, ?, ?, ?, ?)",
-                            (owner, horse_name.strip(), comment.strip(), timestamp(), slot_id)).lastrowid
+    return database.execute("""INSERT INTO cases(owner, horse_name, comment, created_at, slot_id, pending_detector)
+        VALUES (?, ?, ?, ?, ?, ?)""",
+        (owner, horse_name.strip(), comment.strip(), timestamp(), spec["slot_id"], spec["key"])).lastrowid
 
 
 def create_app(data_dir=None):
-    directory = Path(data_dir or os.environ.get("SPORT_MODEL_DATA_DIR", ROOT / "var"))
+    enabled = ("v2", "v3") if os.environ.get("SPORT_MODEL_ENABLE_V3") == "1" else ("v2",)
+    private = "SPORT_MODEL_TEAM_DIR" in os.environ
+    custom = any(key in os.environ for key in
+                 ("SPORT_MODEL_USERNAME", "SPORT_MODEL_PASSWORD", "SPORT_MODEL_DISPLAY_NAME"))
+    if private and custom:
+        raise ValueError("私有团队模式不能同时配置单用户账号")
+    if private:
+        path = team.database_path() if data_dir is None else Path(data_dir) / "team.sqlite3"
+    else:
+        path = Path(data_dir or os.environ.get("SPORT_MODEL_DATA_DIR", ROOT / "var")) / "cases.sqlite3"
     demo_catalog, demo_files = demo_library(ROOT / "training/data/sporthorse_v2")
     demo_urls = {demo_files[item["filename"]]: item["url"] for item in demo_catalog}
-    team_mode = not any(key in os.environ for key in
-                        ("SPORT_MODEL_USERNAME", "SPORT_MODEL_PASSWORD", "SPORT_MODEL_DISPLAY_NAME"))
-    if team_mode:
+    default_demo = not (private or custom)
+    if private:
+        accounts = None
+    elif default_demo:
         accounts = {username: (username + "sportsHorse", name) for username, name in TEAM.items()}
     else:
         username = os.environ.get("SPORT_MODEL_USERNAME", "demo")
@@ -381,7 +411,9 @@ def create_app(data_dir=None):
 
     @contextmanager
     def connect():
-        connection = sqlite3.connect(directory / "cases.sqlite3", timeout=10)
+        # Do not silently create an empty database when a private volume is missing.
+        source = path.resolve().as_uri() + "?mode=rw" if private else path
+        connection = sqlite3.connect(source, timeout=10, uri=private)
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys = ON")
         try:
@@ -392,10 +424,16 @@ def create_app(data_dir=None):
 
     @asynccontextmanager
     async def lifespan(_app):
-        directory.mkdir(parents=True, exist_ok=True)
+        if private:
+            if not path.is_file():
+                raise ValueError("请先执行 python -m backend.team add 初始化私有团队")
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
         with connect() as database:
+            if private != team.is_private(database):
+                raise ValueError("数据库与当前账号模式不符，请核对工作台目录")
             database.execute("PRAGMA journal_mode = WAL")
-            prepare_database(database, team_mode)
+            prepare_database(database, default_demo)
         yield
 
     api = FastAPI(title="EQUIVISION 运动马影像工作台", lifespan=lifespan)
@@ -419,28 +457,41 @@ def create_app(data_dir=None):
         token = request.cookies.get(COOKIE)
         if token:
             with connect() as database:
-                session = database.execute(
-                    "SELECT username FROM sessions WHERE token_hash = ? AND expires > ?",
-                    (token_hash(token), int(time.time())),
-                ).fetchone()
-            if session and session["username"] in accounts:
-                return session["username"]
+                params = (token_hash(token), int(time.time()))
+                if private:
+                    row = database.execute("""SELECT username, display_name FROM sessions
+                        JOIN team_members USING (username)
+                        WHERE token_hash=? AND expires>? AND enabled=1""", params).fetchone()
+                    if row:
+                        return Member(*row)
+                else:
+                    row = database.execute("SELECT username FROM sessions WHERE token_hash=? AND expires>?",
+                                           params).fetchone()
+                    if row and row["username"] in accounts:
+                        return Member(row["username"], accounts[row["username"]][1])
         raise HTTPException(401, "请先登录工作台")
 
-    def record_owner(identifier: str, _user: str = Depends(current_user)):
+    def record_owner(identifier: str, _user: Member = Depends(current_user)):
         with connect() as database:
-            case = database.execute("SELECT owner FROM cases WHERE number=?", (case_number(identifier),)).fetchone()
-        if case is None or case["owner"] not in accounts:
+            query = "SELECT owner FROM cases WHERE number=?"
+            if private:
+                query += " AND owner IN (SELECT username FROM team_members)"
+            case = database.execute(query, (case_number(identifier),)).fetchone()
+        if case is None or (not private and case["owner"] not in accounts):
             raise HTTPException(404, "未找到此病例")
         return case["owner"]
 
     @api.get("/api/login-options")
     def login_options():
-        return TEAM if team_mode else {}
+        return TEAM if default_demo else {}
 
     @api.get("/api/model-slots")
     def model_slots():
         return MODEL_SLOTS
+
+    @api.get("/api/model-catalog")
+    def model_catalog():
+        return analysis.catalog(enabled)
 
     async def check_upload_slot(request: Request, slot_id: str = Form(analysis.DEFAULT_SLOT_ID)):
         # Missing fields are legacy uploads. Empty or repeated values are not.
@@ -448,8 +499,9 @@ def create_app(data_dir=None):
         supplied, keys = form.getlist("slot_id"), form.getlist("detector")
         if (supplied and supplied != [slot_id]) or len(keys) > 1:
             raise HTTPException(422, "请指定一个有效的检查项目。")
-        analysis.resolve(slot_id, keys[0] if keys else None)
-        return slot_id
+        if keys and "identifier" in request.path_params:
+            raise HTTPException(422, "补充影像不能另选定位模型。")
+        return analysis.resolve(slot_id, keys[0] if keys else None, enabled=enabled)
 
     @api.get("/samples/{filename}", include_in_schema=False)
     def public_example_film(filename: str):
@@ -477,21 +529,29 @@ def create_app(data_dir=None):
     @api.post("/api/login")
     def login(credentials: Credentials, request: Request, response: Response):
         username = credentials.username
-        account = accounts.get(username)
-        if not account or not secrets.compare_digest(account[0].encode(), credentials.password.encode()):
-            raise HTTPException(401, "账号或密码不正确")
         now = int(time.time())
         token = secrets.token_urlsafe(32)
         with connect() as database:
+            if private:
+                name = team.authenticate(database, username, credentials.password)
+            else:
+                account = accounts.get(username)
+                name = account[1] if account and secrets.compare_digest(
+                    account[0].encode(), credentials.password.encode()) else None
+            if not name:
+                raise HTTPException(401, "账号或密码不正确")
             database.execute("DELETE FROM sessions WHERE expires <= ? OR token_hash = ?",
                              (now, token_hash(request.cookies.get(COOKIE, ""))))
             database.execute("INSERT INTO sessions VALUES (?, ?, ?)", (token_hash(token), username, now + SESSION_TTL))
         response.set_cookie(COOKIE, token, httponly=True, secure=secure_cookie, samesite="strict", max_age=SESSION_TTL)
-        return {"username": username, "display_name": account[1]}
+        return {"username": username, "display_name": name}
 
     @api.get("/api/me")
-    def me(owner: str = Depends(current_user)):
-        return {"username": owner, "display_name": accounts[owner][1]}
+    def me(user: Member = Depends(current_user)):
+        identity = user._asdict()
+        if private:
+            identity["private_team"] = True
+        return identity
 
     @api.post("/api/logout", status_code=204)
     def logout(request: Request):
@@ -502,20 +562,22 @@ def create_app(data_dir=None):
         return response
 
     @api.post("/api/visits", status_code=201)
-    def visit(visit: Visit, owner: str = Depends(current_user)):
-        analysis.resolve(visit.slot_id, visit.detector)
+    def visit(visit: Visit, user: Member = Depends(current_user)):
+        spec = analysis.resolve(visit.slot_id, visit.detector, enabled=enabled)
+        owner = user.username
         with connect() as database:
-            number = create_case(database, owner, visit.horse_name, visit.comment, visit.slot_id)
+            number = create_case(database, owner, visit.horse_name, visit.comment, spec)
             return read_case(database, number, owner)
 
     @api.post("/api/cases", status_code=201)
     def upload(image: UploadFile = File(), horse_name: str = Form(min_length=1, max_length=80),
                projection: Projection = Form(), quality_confirmed: bool = Form(),
-               slot_id: str = Depends(check_upload_slot), owner: str = Depends(current_user)):
+               spec: dict = Depends(check_upload_slot), user: Member = Depends(current_user)):
         values = attachment(image, projection, quality_confirmed)
+        owner = user.username
         with connect() as database:
-            number = create_case(database, owner, horse_name, "", slot_id)
-            save_attachment(database, number, owner, values, slot_id)
+            number = create_case(database, owner, horse_name, "", spec)
+            save_attachment(database, number, owner, values, spec["slot_id"])
             return read_case(database, number, owner)
 
     @api.get("/api/cases", dependencies=[Depends(current_user)])
@@ -542,10 +604,16 @@ def create_app(data_dir=None):
         if update.horse_name is not None and not update.horse_name.strip():
             raise HTTPException(422, "请填写马匹名称或编号")
         number = case_number(identifier)
+        if private and update.visit_revision is None:
+            raise HTTPException(409, "缺少就诊记录版本，请刷新后重试")
         with connect() as database:
-            database.execute("""UPDATE cases SET horse_name=COALESCE(?, horse_name), comment=COALESCE(?, comment)
-                WHERE number=? AND owner=?""", (update.horse_name.strip() if update.horse_name is not None else None,
-                update.comment.strip() if update.comment is not None else None, number, owner))
+            changed = database.execute("""UPDATE cases SET horse_name=COALESCE(?, horse_name),
+                comment=COALESCE(?, comment), visit_revision=visit_revision+1
+                WHERE number=? AND owner=? AND visit_revision=COALESCE(?, visit_revision)""",
+                (update.horse_name.strip() if update.horse_name is not None else None,
+                 update.comment.strip() if update.comment is not None else None, number, owner, update.visit_revision))
+            if not changed.rowcount:
+                raise HTTPException(409, "就诊记录已变化，请刷新后核对")
             return read_case(database, number, owner)
 
     @api.delete("/api/cases/{identifier}", status_code=204)
@@ -570,12 +638,12 @@ def create_app(data_dir=None):
 
     @api.post("/api/cases/{identifier}/images", status_code=201)
     def add_image(identifier: str, image: UploadFile = File(), projection: Projection = Form(),
-                  quality_confirmed: bool = Form(), slot_id: str = Depends(check_upload_slot),
+                  quality_confirmed: bool = Form(), spec: dict = Depends(check_upload_slot),
                   owner: str = Depends(record_owner)):
         number = case_number(identifier)
         values = attachment(image, projection, quality_confirmed)
         with connect() as database:
-            save_attachment(database, number, owner, values, slot_id)
+            save_attachment(database, number, owner, values, spec["slot_id"])
             return read_case(database, number, owner)
 
     @api.get("/api/cases/{identifier}/images/{image_id}")
@@ -586,27 +654,30 @@ def create_app(data_dir=None):
 
     @api.patch("/api/cases/{identifier}/images/{image_id}")
     def review_image(identifier: str, image_id: str, update: ImageReview, owner: str = Depends(record_owner),
-                     user: str = Depends(current_user)):
+                     user: Member = Depends(current_user)):
         if update.quality is None and update.projection is None:
             raise HTTPException(422, "请选择体位或影像质量")
         number, position = case_number(identifier), image_position(image_id)
         with connect() as database:
-            editable_image(database, number, owner, position)
+            image = editable_image(database, number, owner, position)
+            if (private or update.metadata_revision is not None) and update.metadata_revision != image["metadata_revision"]:
+                raise HTTPException(409, "影像信息已变化，请刷新后核对")
             database.execute("""UPDATE case_images SET projection=COALESCE(?, projection), quality=COALESCE(?, quality),
-                metadata_reviewer=?, metadata_reviewed_at=? WHERE case_number=? AND position=?""",
-                (update.projection, update.quality, accounts[user][1], timestamp(), number, position))
+                metadata_reviewer=?, metadata_reviewed_at=?, metadata_revision=metadata_revision+1
+                WHERE case_number=? AND position=?""",
+                (update.projection, update.quality, user.display_name, timestamp(), number, position))
             return read_case(database, number, owner)
 
     @api.post("/api/cases/{identifier}/images/{image_id}/measurements", status_code=201)
     def add_measurement(identifier: str, image_id: str, measurement: Measurement, owner: str = Depends(record_owner),
-                        user: str = Depends(current_user)):
+                        user: Member = Depends(current_user)):
         number, position = case_number(identifier), image_position(image_id)
         with connect() as database:
             image = editable_image(database, number, owner, position)
             value = measurement.value(image["width"], image["height"])
             points = json.dumps([p.model_dump() for p in measurement.points], allow_nan=False)
             database.execute("""INSERT INTO image_measurements(case_number,position,kind,points,value,created_by,created_at)
-                VALUES (?,?,?,?,?,?,?)""", (number, position, measurement.kind, points, value, accounts[user][1], timestamp()))
+                VALUES (?,?,?,?,?,?,?)""", (number, position, measurement.kind, points, value, user.display_name, timestamp()))
             return read_case(database, number, owner)
 
     @api.delete("/api/cases/{identifier}/images/{image_id}/measurements/{measurement_id}")
@@ -622,20 +693,20 @@ def create_app(data_dir=None):
 
     @api.put("/api/cases/{identifier}/images/{image_id}/annotations/{annotation_id}")
     def save_annotation(identifier: str, image_id: str, annotation_id: UUID, edit: annotations.AnnotationEdit,
-                        owner: str = Depends(record_owner), user: str = Depends(current_user)):
+                        owner: str = Depends(record_owner), user: Member = Depends(current_user)):
         number, position = case_number(identifier), image_position(image_id)
         with connect() as database:
             image = editable_image(database, number, owner, position)
-            annotations.save(database, (number, position, str(annotation_id)), edit, image, accounts[user][1], timestamp())
+            annotations.save(database, (number, position, str(annotation_id)), edit, image, user.display_name, timestamp())
             return read_case(database, number, owner)
 
     @api.delete("/api/cases/{identifier}/images/{image_id}/annotations/{annotation_id}")
     def delete_annotation(identifier: str, image_id: str, annotation_id: UUID, revision: int = Query(ge=1, le=2**63-2),
-                          owner: str = Depends(record_owner), user: str = Depends(current_user)):
+                          owner: str = Depends(record_owner), user: Member = Depends(current_user)):
         number, position = case_number(identifier), image_position(image_id)
         with connect() as database:
             editable_image(database, number, owner, position)
-            annotations.remove(database, (number, position, str(annotation_id)), revision, accounts[user][1], timestamp())
+            annotations.remove(database, (number, position, str(annotation_id)), revision, user.display_name, timestamp())
             return read_case(database, number, owner)
 
     @api.get("/api/cases/{identifier}/image")
@@ -646,6 +717,13 @@ def create_app(data_dir=None):
 
     @api.post("/api/cases/{identifier}/analyze")
     def analyze(identifier: str, owner: str = Depends(record_owner)):
+        return run_analysis(identifier, owner, None)
+
+    @api.post("/api/cases/{identifier}/analyze/{key}")
+    def analyze_with_model(identifier: str, key: str, owner: str = Depends(record_owner)):
+        return run_analysis(identifier, owner, key)
+
+    def run_analysis(identifier, owner, key):
         number = case_number(identifier)
         with connect() as database:
             case = read_case(database, number, owner)
@@ -659,7 +737,7 @@ def create_app(data_dir=None):
                     pixels = original(db, number, owner, position)["original"]
                 yield position, pixels
 
-        results = analysis.analyze_images(case, originals())
+        results = analysis.analyze_images(case, originals(), key, enabled=enabled)
         with connect() as database:
             database.execute("BEGIN IMMEDIATE")
             current = read_case(database, number, owner)
@@ -670,17 +748,17 @@ def create_app(data_dir=None):
 
     @api.put("/api/cases/{identifier}/report")
     def report_draft(identifier: str, draft: ReportDraft, owner: str = Depends(record_owner),
-                     user: str = Depends(current_user)):
+                     user: Member = Depends(current_user)):
         number = case_number(identifier)
         with connect() as database:
             database.execute("BEGIN IMMEDIATE")
             case = read_case(database, number, owner)
-            store_report(database, number, case, draft, accounts[user][1])
+            store_report(database, number, case, draft, user.display_name)
             return read_case(database, number, owner)
 
     @api.post("/api/cases/{identifier}/review")
     def review(identifier: str, review: ReportConfirmation | Review, owner: str = Depends(record_owner),
-               reviewer: str = Depends(current_user)):
+               reviewer: Member = Depends(current_user)):
         number = case_number(identifier)
         with connect() as database:
             database.execute("BEGIN IMMEDIATE")
@@ -689,9 +767,9 @@ def create_app(data_dir=None):
                 raise HTTPException(409, "仅待复核病例可以提交复核")
             if review.annotation_revision != case["annotation_revision"]:
                 raise HTTPException(409, "人工标注已变化，请重新打开报告并核对标注后签署")
-            if review.review_context is not None and review.review_context != review_context(case):
+            if (private or review.review_context is not None) and review.review_context != review_context(case):
                 raise HTTPException(409, "病例或影像资料已有更新，请重新核对后签署")
-            name = accounts[reviewer][1]
+            name = reviewer.display_name
             if isinstance(review, ReportConfirmation):
                 note = review.conclusion.strip()
                 empty = not (review.findings.strip() or note)
