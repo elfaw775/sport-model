@@ -44,7 +44,10 @@ export async function checkColdStart(page, base) {
   const catalog = await (await fetch(new URL("models/detectors.json",base))).json();
   assert.equal(catalog.default,"v2");
   const exp = catalog.detectors.find(d => d.key === "v3");
-  assert.ok(urls.some(url => url.endsWith(catalog.detectors[0].sha256 + ".json")));
+  const filesFor = hash => catalog.pack.files.find(f => f.sha256 === hash).parts.map(p => p.sha256 + ".bin");
+  for (const sha of [catalog.detectors[0].sha256,catalog.screening_sha256,catalog.wasm_sha256]) {
+    for (const part of filesFor(sha)) assert.ok(urls.some(url => url.endsWith(part)), part);
+  }
   if (!exp) {
     assert.equal(await page.$("#detector-key"), null);
     return null;
@@ -55,7 +58,7 @@ export async function checkColdStart(page, base) {
   assert.equal(createHash("sha256").update(bytes).digest("hex"),digest);
   const manifest = await (await fetch(new URL("models/chunks/"+digest+".json",base))).json();
   assert.equal(manifest.sha256,digest);
-  const files = [digest+".json", ...manifest.parts.map(p => p.sha256+".bin")];
+  const files = manifest.parts.map(p => p.sha256+".bin");
   assert.ok(!urls.some(url => files.some(file=>url.endsWith(file)) || /v3[^/]*\.(?:json|onnx)$/.test(new URL(url).pathname)), "Unexpected experimental download");
   console.log("Verified cold V2 preparation without V3 requests");
   return files;
@@ -79,7 +82,7 @@ async function failParts(page, files) {
     const request = self.fetch.bind(self);
     self.fetch = (url,options) => parts.some(file => String(url).endsWith(file))
       ? Promise.resolve(new Response(null,{status:503})) : request(url,options);
-  },files.slice(1));
+  },files);
 }
 
 async function observe(page) {
@@ -108,7 +111,7 @@ export async function checkExperimental(browser, base, files, root) {
     const checkBytes = async () => {
       const urls = await resources(workerOf(page));
       for (const file of files) assert.ok(urls.some(url=>url.endsWith("/"+file)), file);
-      console.log(mode, "verified network manifest and",files.length-1,"parts",digest);
+      console.log(mode, "verified pinned manifest and",files.length,"parts",digest);
     };
     if (mode === "examples") {
       await page.goto(base + "static/examples.html#18");
@@ -182,7 +185,10 @@ export async function checkExperimental(browser, base, files, root) {
         assert.equal(await pick(),key);
       };
       const read = () => page.evaluate(async () => (await fetch("./api/cases/"+location.hash.split("/")[1])).json());
-      const analyze = () => click("#analyze-form button");
+      const analyze = async () => {
+        if (!await page.$eval("#local-inference", field => field.checked)) await click("#local-inference");
+        await click('#analyze-form button[type="submit"]');
+      };
       await upload(16,"v3");
       await warmV2(page, base);
       await failParts(page,files);

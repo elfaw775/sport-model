@@ -154,16 +154,24 @@ test("a hung model worker times out after inactivity and the next request starts
     reply(data) { this.onmessage({data:{id:this.id,...data}}); }
   };
   const first = prepareModels(undefined, "v2");
-  t.mock.timers.tick(200000);
+  t.mock.timers.tick(70000);
   instances[0].reply({stage:"已校验 33%"});
-  t.mock.timers.tick(200000);
+  t.mock.timers.tick(70000);
   assert.equal(instances[0].terminated, undefined);
   t.mock.timers.tick(40000);
   await assert.rejects(first,/没有响应/);
   assert.equal(instances[0].terminated,true);
+  const trickle = prepareModels(undefined,"v2");
+  for (let i = 0; i < 4; i++) {
+    t.mock.timers.tick(70000);
+    instances[1].reply({stage:"仍有少量数据"});
+  }
+  t.mock.timers.tick(20001);
+  await assert.rejects(trickle,/5 分钟/);
+  assert.equal(instances[1].terminated,true);
   const second = prepareModels(undefined,"v2");
-  instances[1].reply({result:true});
+  instances[2].reply({result:true});
   await second;
   t.mock.timers.tick(300000);
-  assert.equal(instances[1].terminated,undefined);
+  assert.equal(instances[2].terminated,undefined);
 });

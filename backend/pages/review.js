@@ -166,10 +166,11 @@ function filmAnalysis(result) {
   }).join("");
   return (film ? field("整片筛查模型",film.model) + field("筛查分数",film.score) + field("提示阈值",film.threshold) +
     field("筛查结果",film.predicted_positive ? "达到提示阈值" : "低于提示阈值") : field("整片筛查",null)) +
+    (result.source === "sample-precomputed" ? field("结果来源","样片预计算结果") + field("原片 SHA-256",result.image_sha256) : "") +
     field("定位模型",result.model) +
     (result.model?.includes("-exp-") ? field("版本说明","研究实验版，未验证马匹级泛化，不替代默认 V2。未证明更准确或临床可用。") : "") +
     field("候选阈值",result.threshold) + field("候选区域",result.detections.length + " 个") + boxes +
-    field("分析时间",result.analyzed_at);
+    field(result.source === "sample-precomputed" ? "结果载入时间" : "分析时间",result.analyzed_at);
 }
 
 function reportDocument(record) {

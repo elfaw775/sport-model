@@ -16,7 +16,11 @@
 | Fetlock projection | Editable frontal or lateral suggestion per upload | Review conflicts and uncertain views manually. Oblique and combined views use explicit filename cues only. |
 | Carpal new bone formation | [Offline research](training/data/README.md), unavailable for clinical review | Five positives, 63 confirmed negatives and one other finding. Independent validation is missing. Fetlock models do not process carpal studies. |
 
-**Try a case.** Sign in with `wangyiyi` and `wangyiyisportsHorse`. Select lateral film **16**, check the projection and image quality, then click **用此样片新建检查** and **开始分析**. V2 returns two candidate boxes. The first browser run downloads about 141 MB. Use **提前准备模型** to preload the models. The header control pauses winter animations.
+**Try a case.** Sign in with `wangyiyi` and `wangyiyisportsHorse`. Select lateral film **16**, check the projection and image quality, then click **用此样片新建检查** and **开始分析**. V2 returns two candidate boxes. The 84 sample films use precomputed outputs by default. Select **样片也在本机实测** to run the models in your browser. The header control pauses winter animations.
+
+**Slow connection**  Keep the original site data and reopen the case under **待分析**. A first live run downloads about 141 MB. Transfers retry after 15 seconds without data. Preparation stops after five minutes. Retry to reuse cached chunks, or choose **导入离线模型包** on the intake or pending case screen and select the original `EQUIVISION-V2-V3.zip` without extracting it. Loading the workbench itself still requires a connection. The pack contains only the models, inference runtime and licenses.
+
+**Sample integrity**  Each original file must match the SHA-256 and dimensions of a published sample for the selected version. Filenames do not affect matching. The viewer and exported reports label precomputed results. Run `python scripts/build_sample_results.py --check` to [replay all sample results](scripts/build_sample_results.py). A V3-enabled Pages build produces the portable ZIP under `work/` outside the published site.
 
 <details>
 <summary><strong>Compare, review and export</strong></summary>

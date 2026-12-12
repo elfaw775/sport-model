@@ -34,6 +34,67 @@ function downloadSize(key) {
   return `首次下载约 ${mb(catalog.screening_bytes + spec.bytes)} 权重，另需 ${mb(catalog.runtime_bytes)} 运行时。`;
 }
 
+// Keep this file shared with FastAPI. Only Pages has a model cache to manage.
+function modelTools() {
+  if (!browserDemo || !catalog.pack) return "";
+  return `<div class="model-tools">
+    <button type="button" class="text-button" data-import title="选择团队提供的 ${escapeHTML(catalog.pack.name)}，无需解压">导入离线模型包</button>
+    <input type="file" accept=".zip" aria-label="选择离线模型包" hidden>
+    <button type="button" class="text-button" data-stop hidden>停止下载</button>
+    <small role="status"></small></div>`;
+}
+
+function bindModelTools(form, host = form) {
+  const tools = host.querySelector(".model-tools");
+  if (!tools) return;
+  const open = tools.querySelector("[data-import]");
+  const file = tools.querySelector("input");
+  const status = tools.querySelector("small");
+  const submit = form.querySelector('[type="submit"]');
+  open.onclick = () => file.click();
+  file.onchange = async () => {
+    const selected = file.files[0];
+    if (!selected) return;
+    file.value = "";
+    const controls = [open,submit,form.querySelector("#prepare-models")].filter(button => button && !button.disabled);
+    for (const button of controls) button.disabled = true;
+    const show = text => { status.textContent = text; };
+    show("正在读取模型包…");
+    try {
+      const {importModelPack} = await import("../model-pack.js");
+      await importModelPack(selected, catalog.pack, show);
+      const error = form.querySelector(".error");
+      if (host !== form && error) error.hidden = true;
+      show("导入完成，模型已保存在此浏览器。");
+    } catch (error) {
+      show(error.name === "QuotaExceededError" ? "浏览器空间不足，请释放磁盘空间后重试。" : error.message);
+    } finally {
+      for (const button of controls) button.disabled = false;
+    }
+  };
+}
+
+async function prepareLocal(form, key, update) {
+  const {prepareModels, stopPreparation} = await import("../model-client.js");
+  const host = form.closest("#analysis-summary") || form;
+  const stop = host.querySelector("[data-stop]");
+  const open = host.querySelector("[data-import]");
+  if (stop) {
+    stop.hidden = false;
+    open.hidden = true;
+    stop.onclick = stopPreparation;
+  }
+  try {
+    await prepareModels(update, key);
+  } finally {
+    if (stop && stop.onclick === stopPreparation) {
+      stop.hidden = true;
+      open.hidden = false;
+      stop.onclick = null;
+    }
+  }
+}
+
 function consumeSelection() {
   const url = new URL(location.href);
   const preferred = url.searchParams.get("detector");
@@ -278,7 +339,7 @@ function createVisit() {
         ${viewFields}
         ${exams.fields()}
         <div data-detectors></div>
-        ${browserDemo ? `<div class="model-preflight"><button type="button" class="text-button" id="prepare-models">提前准备模型</button><small role="status"></small></div>` : ""}
+        ${browserDemo ? `<div class="model-preflight"><button type="button" class="text-button" id="prepare-models">提前准备模型</button><small role="status"></small>${modelTools()}</div>` : ""}
         <label class="check"><input type="checkbox" name="quality_confirmed" value="true" required>已核对马匹和影像清晰度，多张片来自同一次检查</label>
         ${errorBox}<button class="primary wide" type="submit"><span>上传影像</span> ${icon("arrow")}</button>
       </section>
@@ -286,6 +347,7 @@ function createVisit() {
     <footer class="intake-foot"><span>暂时没有影像？ <a id="manual-visit" href="#manual">手动登记就诊</a></span><a href="#dashboard">${icon("book")} 查找历史记录</a></footer>`;
   const form = byId("visit-form");
   const prepare = byId("prepare-models");
+  bindModelTools(form);
   const scope = exams.bind(form, selected, siteChanged => {
     if (siteChanged) {
       if (currentSample || request) input.value = "";
@@ -299,7 +361,7 @@ function createVisit() {
     const status = prepare.nextElementSibling;
     prepare.disabled = !scope.current();
     prepare.textContent = "提前准备模型";
-    status.textContent = scope.current() ? downloadSize(scope.read().key) : "";
+    status.textContent = scope.current() ? "体验样片无需下载模型。上传原片" + downloadSize(scope.read().key) : "";
   }
   refreshModels();
   if (prepare) {
@@ -309,8 +371,7 @@ function createVisit() {
       const current = () => form.isConnected && scope.current() && scope.read().key === key;
       prepare.disabled = true;
       try {
-        const {prepareModels} = await import("../model-client.js");
-        await prepareModels(text => { if (current()) status.textContent = text; }, key);
+        await prepareLocal(form, key, text => { if (current()) status.textContent = text; });
         if (current()) prepare.textContent = "模型已就绪";
       } catch (error) {
         if (!current()) return;
@@ -673,7 +734,8 @@ function analysisSummary(record, analyzed, signed, slot) {
     <div><div class="result-meta"><b>${analyzed ? "阅片提示" : escape(slot.site + " · " + slot.lesion)}</b>
       <span id="analysis-state" role="status">${analyzed ? `分析完成 ${completed}/${count} 张 · ${escape(dateText(record.analyzed_at))}` : "待分析"}</span></div>
     ${analyzed ? resultStrip(record, escapeHTML) + '<div id="current-result" aria-live="polite"></div>'
-      : `<h2 id="analysis-title">${count} 张影像已上传，等待分析</h2><p id="analysis-lead">将逐张筛查并定位候选区域，分析完成后可切换影像查看各自结果。</p>`}</div>${action}</section>`;
+      : `<h2 id="analysis-title">${count} 张影像已上传，等待分析</h2><p id="analysis-lead">${browserDemo ? "体验样片可直接查看预计算结果。其他影像在本机分析，首次需下载模型。" : "将逐张筛查并定位候选区域，分析完成后可切换影像查看各自结果。"}</p>
+        ${browserDemo ? `<div class="analysis-tools"><label class="check"><input type="checkbox" id="local-inference" form="analyze-form">样片也在本机实测</label>${modelTools()}</div>` : ""}`}</div>${action}</section>`;
 }
 
 function detail(record) {
@@ -714,6 +776,7 @@ function detail(record) {
   const form = byId("analyze-form");
   if (form) exams.watchDetector(form);
   const summary = byId("analysis-summary");
+  if (form) bindModelTools(form, summary);
   if (hasImage) unmountViewer = mountViewer(byId("viewer-host"), record, {
     api, site:slot?.site, onUpload:add, reviewButton:byId("go-to-primary"),
     resultsHost:byId("film-results"), onSelect:analyzed ? bindSummary(summary, record, escapeHTML) : null,
@@ -722,27 +785,38 @@ function detail(record) {
   if (form) action(form,"模型分析中…",async active => {
     const {key} = exams.selection(form, slot);
     const explicit = key !== slot.detector || (record.pending_detector && record.pending_detector !== key);
-    const path = base + "/analyze" + (explicit ? "/" + encodeURIComponent(key) : "");
+    const suffix = explicit ? "/" + encodeURIComponent(key) : "";
+    const live = byId("local-inference");
     const progress = ({detail}) => {
       if (active() && detail.caseId === record.id) byId("analysis-title").textContent = `正在分析第 ${detail.index} / ${detail.total} 张影像…`;
     };
     summary.classList.remove("analysis-failed");
     byId("analysis-state").textContent = "分析中";
     byId("analysis-title").textContent = `正在分析 ${record.images.length} 张影像…`;
-    byId("analysis-lead").textContent = browserDemo ? downloadSize(key) + "请保持页面打开。" : "正在进行整片筛查和病灶定位。";
+    const lead = byId("analysis-lead");
+    lead.textContent = browserDemo ? "正在核对影像和模型版本…" : "正在进行整片筛查和病灶定位。";
     let updated;
     window.addEventListener("equivision-analysis-progress", progress);
-    const controls = [form.elements.detector, byId("viewer-upload"), byId("viewer-report"), byId("edit-visit")].filter(Boolean);
+    const controls = [form.elements.detector, live, summary.querySelector("[data-import]"), byId("viewer-upload"), byId("viewer-report"), byId("edit-visit")].filter(Boolean);
     for (const control of controls) control.disabled = true;
     try {
-      if (browserDemo) {
-        const {prepareModels} = await import("../model-client.js");
-        const lead = byId("analysis-lead");
-        await prepareModels(text => { if (active()) lead.textContent = text; }, key);
+      if (browserDemo && !live.checked) {
+        // A 204 means one or more films did not match. No case was changed.
+        updated = await api(base + "/analyze-samples" + suffix, {method:"POST"});
         if (!active()) return;
-        lead.textContent = "正在逐张筛查和定位，请保持页面打开。";
       }
-      updated = await api(path, {method:"POST"});
+      if (!updated) {
+        if (browserDemo) {
+          byId("analysis-state").textContent = "准备模型";
+          byId("analysis-title").textContent = "正在准备本机模型…";
+          lead.textContent = downloadSize(key);
+          await prepareLocal(form, key, text => { if (active()) lead.textContent = text; });
+          if (!active()) return;
+          byId("analysis-state").textContent = "分析中";
+          lead.textContent = "正在逐张筛查和定位，请保持页面打开。";
+        }
+        updated = await api(base + "/analyze" + suffix, {method:"POST"});
+      }
     } catch (error) {
       if (!active()) return;
       // A concurrent analysis or a lost response can leave a completed result on the server.

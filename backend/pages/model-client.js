@@ -18,7 +18,10 @@ function reset(reason) {
   worker?.terminate();
   worker = undefined;
   preparation = preparedKey = undefined;
-  for (const job of jobs.values()) job.reject(reason);
+  for (const job of jobs.values()) {
+    clearTimeout(job.deadline);
+    job.reject(reason);
+  }
   jobs.clear();
   announce(reason.message);
 }
@@ -27,7 +30,7 @@ function reset(reason) {
 // preload) must not strand the whole queue, and downloads can report progress.
 function watchWorker() {
   clearTimeout(idleTimer);
-  if (jobs.size) idleTimer = setTimeout(() => reset(new Error("模型长时间没有响应，请重试。")), 230000);
+  if (jobs.size) idleTimer = setTimeout(() => reset(new Error("模型长时间没有响应，请重试。")), 90000);
 }
 
 function request(type, key, blob) {
@@ -44,6 +47,7 @@ function request(type, key, blob) {
           if (job.key === preparedKey) announce(data.stage);
           return;
         }
+        clearTimeout(job.deadline);
         jobs.delete(data.id);
         watchWorker();
         if (data.error) job.reject(new Error(data.error));
@@ -51,13 +55,21 @@ function request(type, key, blob) {
       };
     }
     const id = crypto.randomUUID();
-    jobs.set(id, {resolve,reject,key});
+    // Progress resets the idle watchdog, never the total preparation budget.
+    const deadline = type === "prepare" ? setTimeout(() => reset(new Error(
+      "模型准备已超过 5 分钟。可从已缓存的分片继续，或导入离线模型包。"
+    )), 300000) : undefined;
+    jobs.set(id, {resolve,reject,key,deadline});
     try {
       worker.postMessage({id,type,key,blob});
       if (jobs.size === 1) watchWorker();
     }
-    catch (error) { jobs.delete(id); reject(error); }
+    catch (error) { clearTimeout(deadline); jobs.delete(id); reject(error); }
   });
+}
+
+export function stopPreparation() {
+  if (jobs.size) reset(new Error("已停止准备模型。下次可以从浏览器保留的分片继续。"));
 }
 
 export async function prepareModels(update, key) {
@@ -73,14 +85,16 @@ export async function prepareModels(update, key) {
     update(stage || "正在准备模型…");
   }
   try {
-    preparation ??= request("prepare", key).then(() => {
+    if (preparation) return await preparation;
+    const current = request("prepare", key).then(() => {
       if (key === preparedKey) announce("两个模型已就绪，可以分析。");
     }).catch(error => {
       // ORT retains a failed WebAssembly initialization within a worker. Retry with a fresh one.
-      reset(error);
+      if (preparation === current) reset(error);
       throw error;
     });
-    await preparation;
+    preparation = current;
+    await current;
   } finally {
     if (update) listeners.delete(update);
   }
