@@ -312,7 +312,9 @@ export function mountRide(host) {
     const bottom=link ? link.offsetTop+link.offsetHeight : h*.4;
     // The poll is to the right of the copy. Leave room for the flying
     // scarf and tail under the report link, including in portrait mode.
-    s=min(w/539,h/479,max(.42,(h*.901-bottom-6)/245));
+    // On very narrow phones the link also reaches across the mane.
+    const clearance=w<320 ? 275 : 245;
+    s=min(w/539,h/479,max(.42,(h*.901-bottom-6)/clearance));
     const ratio=min(window.devicePixelRatio || 1,2);
     for(const ctx of [bg,c]) {
       ctx.canvas.width=Math.round(w*ratio);
