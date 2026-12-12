@@ -20,30 +20,26 @@ let loginOptions = {};
 let unmountViewer;
 
 const catalog = browserDemo ? await (await import("../detectors.js")).getCatalog() : null;
-const experiment = catalog?.detectors.find(d => d.experimental);
-const locator = key => catalog?.detectors.find(d => d.key === key);
-const preview = experiment ? `./static/examples.html?detector=${experiment.key}#18` : "";
+const defaultDetectorKey = catalog?.default || "v2";
+const locator = key => catalog?.detectors.find(d => d.key === (key || defaultDetectorKey));
+const activeSlots = catalog?.slots || [
+  {id:"fetlock-fracture", site:"球节", lesion:"骨折", detector:defaultDetectorKey, status:"active"},
+  {id:"carpus-osteophyte", site:"腕关节", lesion:"新骨增生", detector:null, status:"planned"}
+];
 
-function detectorField(key) {
-  if (!experiment) return "";
-  return `<div class="detector-field"><label>定位模型<select id="detector-key" name="detector">
-    ${catalog.detectors.map(d => `<option value="${d.key}" ${d.key === key ? "selected" : ""}>${escapeHTML(d.label)}</option>`).join("")}
-    </select></label><small>仅更换定位模型，整片筛查仍为 DINOv2。<span>${experiment.key.toUpperCase()} 为${escapeHTML(experiment.note)}</span></small></div>`;
-}
-
-function downloadSize(key) {
+function downloadSize(key = defaultDetectorKey) {
   const mb = bytes => (bytes / 1000000).toFixed(1) + " MB";
-  return `首次下载约 ${mb(catalog.screening_bytes + locator(key).bytes)} 权重，另需 ${mb(catalog.runtime_bytes)} 运行时。`;
+  const spec = locator(key) || catalog.detectors[0];
+  return `首次下载约 ${mb(catalog.screening_bytes + spec.bytes)} 权重，另需 ${mb(catalog.runtime_bytes)} 运行时。`;
 }
 
 function consumeSelection() {
   const url = new URL(location.href);
-  const key = url.searchParams.get("detector");
-  if (key === null) return "v2";
-  url.searchParams.delete("detector");
-  history.replaceState(null, "", url);
-  if (key !== "v2" && !locator(key)) notify("当前构建未启用所选版本，已选用现役 V2。");
-  return locator(key)?.key || "v2";
+  if (url.searchParams.has("detector")) {
+    url.searchParams.delete("detector");
+    history.replaceState(null, "", url);
+  }
+  return defaultDetectorKey;
 }
 
 function notify(message) {
@@ -110,19 +106,33 @@ function login() {
     : '<input name="username" autocomplete="username" required placeholder="请输入账号">';
   page.innerHTML = `<div class="login-grid">
     <section class="login-film">
-      <header><h1>运动马球节影像</h1><span>${browserDemo ? "公开样片 · 正位" : "研究工作台"}</span></header>
-      ${browserDemo ? `<figure><img src="./samples/XR-018.jpg" alt="18 号运动马球节正位 X 线片">
-        <figcaption>XR-018.jpg　257 × 462 px</figcaption></figure>` :
-      '<div class="login-panel"><h2>从主图到复核报告</h2><p>登记马匹与投照方向，上传主图并核对影像质量。可补充其他投照方向的影像，进行双片对照、标注和测量。</p><p>分析后请复核整张原片，记录人工所见与结论。</p></div>'}
-      <footer><p>DINOv2 整片筛查 · 现役 V2 定位${experiment ? "（默认）" : ""} · 仅供研究</p>
-        <div><a href="./static/examples.html">免登录查看只读示例 →</a>
-        ${experiment ? `<a class="preview-entry" href="${preview}">直达实验版 ${experiment.key.toUpperCase()} 预览 →</a>` : ""}</div>
+      <header class="login-film-head">
+        <div class="login-film-title"><svg class="winter-ornament" aria-hidden="true"><use href="#winter-star"/></svg><h1>运动马球节影像</h1></div>
+        <span class="login-film-tag">${browserDemo ? "公开样片 · 正位" : "临床研究工作台"}</span>
+      </header>
+      ${browserDemo ? `<figure class="login-film-stage">
+        <div class="film-corners" aria-hidden="true"></div>
+        <img src="./samples/XR-018.jpg" alt="18 号运动马球节正位 X 线片">
+        <figcaption>XR-018.jpg · 257 × 462 px · 球节正位</figcaption>
+      </figure>` :
+      `<div class="login-panel">
+        <h2>从主图到复核报告</h2>
+        <p>登记马匹与投照方向，上传球节 X 线主图并核对影像质量。可补充其他投照位影像，进行双片对照、标注与像素测量。</p>
+        <ol class="login-steps">
+          <li><b>01</b><span>上传球节原片并核对清晰度</span></li>
+          <li><b>02</b><span>自动整片筛查与病灶候选定位</span></li>
+          <li><b>03</b><span>人工复核原片并签署归档报告</span></li>
+        </ol>
+      </div>`}
+      <footer class="login-film-foot">
+        <p>DINOv2 整片筛查 · 球节骨折定位 · 仅供研究</p>
+        <a class="login-example-link" href="./static/examples.html">免登录查看只读示例 →</a>
       </footer>
     </section>
-    <section class="login-card"><h2>登录工作台</h2><p class="sub">${browserDemo ? "病例保存在本机浏览器，演示账号共享记录。" : "复核报告将使用登录成员姓名签署。"}</p>
-      ${experiment ? new URL(location.href).searchParams.get("detector") === experiment.key
-        ? `<p class="experimental">已预选 ${experiment.label}。${experiment.note}</p>`
-        : `<a class="casebook-entry" href="./?detector=${experiment.key}#new">登录并预选 ${experiment.key.toUpperCase()} →</a>` : ""}
+    <section class="card login-card">
+      <div class="login-card-brand"><span class="tile-icon">${icon("mark")}</span><div><strong>运动马研究中心</strong><small>影像辅助诊疗工作台</small></div></div>
+      <h2>登录工作台</h2>
+      <p class="sub">${browserDemo ? "病例保存在本机浏览器，演示账号共享记录。" : "复核报告将使用登录成员姓名签署。"}</p>
       <form id="login-form"><label>账号${usernameField}</label><label>密码<input name="password" type="password" autocomplete="current-password" required placeholder="请输入密码"></label><p class="error" role="alert" hidden></p><button class="primary wide" type="submit">登录工作台 ${icon("arrow")}</button></form>
       ${members.length ? '<p class="credentials">团队试用密码：小写拼音账号后加 <code>sportsHorse</code>，注意大写 H。<br>' + (browserDemo ? '<a href="./legacy/">查看旧版检测记录</a>' : '四位成员共享就诊记录，复核按登录姓名署名。') + '</p>' : ''}
     </section></div>`;
@@ -160,8 +170,18 @@ let previewURL = "";
 
 function progressBar(current) {
   const next = stages[current + 1];
-  return `<div class="flow-progress" aria-label="影像检查流程"><strong aria-current="step">${stages[current] ? (current + 1) + " / " + stages.length + "　" + stages[current] : "已归档"}</strong>
-    ${next ? `<span>→　下一步　${next}</span>` : ""}</div>`;
+  const dots = stages.map((label, index) => {
+    const state = index < current ? "done" : index === current ? "current" : "todo";
+    return `<span class="flow-pip ${state}" title="${index + 1}. ${label}"></span>`;
+  }).join("");
+  return `<div class="flow-progress" aria-label="影像检查流程">
+    <div class="flow-meta">
+      <span class="flow-badge">${stages[current] ? (current + 1) + " / " + stages.length : "完成"}</span>
+      <strong aria-current="step">${stages[current] ? stages[current] : "已归档"}</strong>
+      ${next ? `<span class="flow-next">下一步 · ${next}</span>` : ""}
+    </div>
+    <div class="flow-track" aria-hidden="true">${dots}</div>
+  </div>`;
 }
 
 function clearPreview() {
@@ -260,10 +280,14 @@ function createVisit() {
       <section class="intake-settings"><h2>检查信息</h2>
         <label>马匹名称 / 编号<input id="horse-name" name="horse_name" maxlength="80" required placeholder="例如：追风 或 H-001"></label>
         <label>投照方向<select name="projection" required>${projectionOptions}</select></label>
-        <dl class="model-scope"><dt>检查部位</dt><dd>球节</dd>
+        <dl class="model-scope">
+          <dt><label for="anatomical-site">检查部位</label></dt>
+          <dd><select id="anatomical-site" name="anatomical_site">${activeSlots.map(slot =>
+            `<option value="${escape(slot.site)}"${slot.status !== "active" ? " disabled" : ""}>${escape(slot.status === "active" ? slot.site : `${slot.site} · ${slot.lesion}（筹备中）`)}</option>`
+          ).join("")}</select></dd>
           <dt><label for="lesion-focus">关注病变</label></dt>
-          <dd><select id="lesion-focus" name="lesion_focus"><option value="骨折">骨折</option></select></dd></dl>
-        ${detectorField(selected)}
+          <dd><select id="lesion-focus" name="lesion_focus"><option value="骨折">骨折</option></select></dd>
+        </dl>
         ${browserDemo ? `<div class="model-preflight"><button type="button" class="text-button" id="prepare-models">提前准备模型</button><small role="status">${downloadSize(selected)}</small></div>` : ""}
         <label class="check"><input type="checkbox" name="quality_confirmed" value="true" required>已核对马匹、方向和影像清晰度</label>
         ${errorBox}<button class="primary wide" type="submit"><span>上传影像</span> ${icon("arrow")}</button>
@@ -274,26 +298,16 @@ function createVisit() {
   const prepare = byId("prepare-models");
   if (prepare) {
     const status = prepare.nextElementSibling;
-    const picker = byId("detector-key");
-    const key = () => picker?.value || "v2";
-    if (picker) picker.onchange = () => {
-      prepare.disabled = false;
-      prepare.textContent = "提前准备模型";
-      status.textContent = downloadSize(key());
-    };
     prepare.onclick = async () => {
       prepare.disabled = true;
-      if (picker) picker.disabled = true;
       try {
         const {prepareModels} = await import("../model-client.js");
-        await prepareModels(text => { status.textContent = text; }, key());
+        await prepareModels(text => { status.textContent = text; }, selected);
         prepare.textContent = "模型已就绪";
       } catch (error) {
         status.textContent = error.message;
         prepare.textContent = "重试准备模型";
         prepare.disabled = false;
-      } finally {
-        if (picker) picker.disabled = false;
       }
     };
   }
@@ -392,7 +406,6 @@ function createVisit() {
     const quality = form.elements.quality_confirmed.checked;
     const payload = imagePayload(mainImage, projection, quality);
     payload.set("horse_name", horseName);
-    if (experiment) payload.set("detector", form.elements.detector.value);
     const record = await api("./api/cases", {method:"POST", body:payload});
     const message = await attachFiles(record.id, additional, projection, quality);
     if (active()) {
@@ -556,9 +569,11 @@ function archive(records) {
   const description = browserDemo ? "本浏览器保存的检查与归档报告，同一浏览器内的四位成员可共同查看。" :
     Object.keys(loginOptions).length ? "连接本服务的团队成员共享就诊记录、检查影像和归档报告。" : "集中管理就诊记录、检查影像和归档报告。";
   page.innerHTML = heading("历史记录",description,newLink) + `
-    <aside class="casebook-shelf" aria-label="公开只读报告"><strong>公开示例报告 · 现役 V2</strong><a href="./static/examples.html#18">18 号 · 球节正位片 →</a><a href="./static/examples.html#75">75 号 · 球节正位片 →</a>
-      ${experiment ? `<a class="experimental" href="${preview}">${experiment.label}预览 →</a>` : ""}</aside>
-    <dl class="ledger-counts">${stats.map(([title,count])=>`<div><dt>${title}</dt><dd>${count}</dd></div>`).join("")}</dl>
+    <dl class="ledger-counts" aria-label="工作台概览">${stats.map(([title,count])=>`<div><dt>${title}</dt><dd>${count}</dd></div>`).join("")}</dl>
+    <aside class="casebook-shelf" aria-label="公开只读报告">
+      <span class="shelf-title"><svg class="winter-ornament" aria-hidden="true"><use href="#winter-star"/></svg><strong>公开示例报告</strong></span>
+      <div class="shelf-links"><a href="./static/examples.html#18">18 号 · 球节正位片 →</a><a href="./static/examples.html#75">75 号 · 球节正位片 →</a></div>
+    </aside>
     <section class="card ledger"><header class="ledger-head"><div><h2>就诊记录 <span class="count-tag">${records.length}</span></h2></div><div class="tools"><label class="search-field">${icon("search")}<input type="search" id="case-search" placeholder="搜索马匹、编号或备注" aria-label="搜索就诊记录"></label><select id="status-filter" aria-label="筛选记录状态">${Object.entries(stateNames).map(([key,label])=>`<option value="${key}">${label}</option>`).join("")}</select></div></header>
     <div class="selection-bar"><span id="match-count"></span><div class="row-actions"><button type="button" class="text-button" id="refresh-records">刷新记录</button><button type="button" class="text-danger" id="batch-delete" disabled>${icon("trash")} 批量删除</button></div></div>
     <p id="batch-feedback" role="status" hidden></p><div id="case-list"></div><footer class="pager" id="pager"></footer></section>`;
@@ -640,7 +655,7 @@ function analysisSummary(record, analyzed, signed) {
   const action = analyzed
     ? `<nav class="reading-actions" aria-label="阅片操作">${signed ? "" : `<button type="button" id="go-to-primary" class="primary">${boxes.length ? "查看候选框" : "核对主图"}</button>`}
        <a href="${reportLink(record.id)}" id="open-report" class="${signed ? "primary" : "secondary"}">${icon("book")} ${signed ? "查看复核报告" : record.report?.revision ? "继续复核报告" : "编写复核报告"}</a></nav>`
-    : `<form id="analyze-form">${detectorField(record.pending_detector)}<button class="primary" type="submit">${icon("scan")} 开始分析</button>${errorBox}</form>`;
+    : `<form id="analyze-form"><button class="primary" type="submit">${icon("scan")} 开始分析</button>${errorBox}</form>`;
   return `<section class="case-result-strip ${analyzed ? boxes.length ? "has-detections" : "no-detections" : "awaiting-analysis"} ${needsReview ? "review-prompt" : ""}" id="analysis-summary" aria-label="主图阅片提示">
     <div><div class="result-meta"><b>主图阅片提示</b><span id="analysis-state">${analyzed ? "分析完成 · "+escape(dateText(record.analyzed_at)) : "待分析"}</span></div>
     ${analyzed ? readingGuide(record, escapeHTML) : '<h2 id="analysis-title">主图已上传，等待分析</h2><p id="analysis-lead">分析后可查看整片是否提示可疑，以及主图上的候选区域。</p>'}</div>${action}</section>`;
@@ -681,9 +696,7 @@ function detail(record) {
     onReport:() => { if (analyzed) location.hash = reportLink(record.id); else byId("analyze-form").requestSubmit(); }});
   if (byId("analyze-form")) action(byId("analyze-form"),"模型分析中…",async active => {
     const summary = byId("analysis-summary");
-    const picker = byId("detector-key");
-    const key = picker?.value || "v2";
-    if (picker) picker.disabled = true;
+    const key = defaultDetectorKey;
     summary.classList.remove("analysis-failed");
     byId("analysis-state").textContent = "分析中";
     byId("analysis-title").textContent = "正在分析主图…";
@@ -697,14 +710,13 @@ function detail(record) {
         if (!active()) return;
         lead.textContent = "正在对主图进行整片筛查和病灶定位。";
       }
-      updated = await api(base+"/analyze" + (key === "v2" ? "" : "/" + key), {method:"POST"});
+      updated = await api(base+"/analyze", {method:"POST"});
     } catch (error) {
       if (!active()) return;
       // A concurrent analysis or a lost response can leave a completed result on the server.
       updated = await api(base).catch(() => null);
       if (!active()) return;
       if (!updated || !["analyzed","reviewed"].includes(updated.status)) {
-        if (picker) picker.disabled = false;
         summary.classList.add("analysis-failed");
         byId("analysis-state").textContent = "可重试";
         byId("analysis-title").textContent = "暂未取得分析结果";
@@ -715,8 +727,7 @@ function detail(record) {
     if (active()) {
       detail(updated);
       window.scrollTo(0,0);
-      notify(browserDemo && updated.model !== locator(key).model_id
-        ? "其他页面已完成分析，当前显示先保存的模型结果。" : "分析完成，请核对原片与模型结果。");
+      notify("分析完成，请核对原片与模型结果。");
     }
   });
 }
@@ -846,6 +857,7 @@ async function render() {
   unmountViewer?.();
   unmountViewer = undefined;
   if(dialog.open) dialog.close();
+  document.body.dataset.auth = user ? "in" : "out";
   byId("navigation").hidden = byId("identity").hidden = !user;
   byId("display-name").textContent = user?.display_name || "";
   page.setAttribute("aria-busy","false");

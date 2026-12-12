@@ -22,14 +22,11 @@ function interpretation(screening, count) {
 
 function modelSummary(record, escapeHTML, showScreening) {
   if (!record.model) return "";
-  const experiment = /-exp-/.test(record.model);
-  const name = experiment ? "实验版 " + record.model.split("-exp-")[0].split("-").pop().toUpperCase()
-    : record.model === "YOLO11s-fetlock-640@61286f939c6a" ? "现役 V2" : "历史定位模型";
-  return `<div class="model-version${experiment ? " experimental" : ""}">
+  const name = record.model === "YOLO11s-fetlock-640@61286f939c6a" ? "球节定位" : "定位模型";
+  return `<div class="model-version">
     <b>${escapeHTML(name)}</b> <code>${escapeHTML(record.model)}</code>
     ${Number.isFinite(record.threshold) ? " <span>· 定位阈值 " + record.threshold.toFixed(2) + "</span>" : ""}
     ${showScreening && record.screening ? `<span class="screening-version"><code>${escapeHTML(record.screening.model)}</code> <span>· 筛查阈值 ${Number(record.screening.threshold).toPrecision(5)}</span></span>` : ""}
-    ${experiment ? "<small>研究实验版，未验证马匹级泛化，不替代默认 V2。未证明更准确或临床可用。</small>" : ""}
   </div>`;
 }
 

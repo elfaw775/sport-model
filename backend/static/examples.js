@@ -11,15 +11,9 @@ const findings = record => {
 };
 
 const browserDemo = document.documentElement.dataset.storage === "browser";
-const key = new URL(location.href).searchParams.get("detector") || "v2";
 let catalog, spec;
-const newVisit = () => spec?.experimental ? `../?detector=${spec.key}#new` : "../#new";
-function versions(id = "") {
-  if (!catalog || catalog.detectors.length < 2) return "";
-  return `<nav class="version-links" aria-label="定位模型">${catalog.detectors.map(d =>
-    `<a class="${d.experimental ? "experimental" : ""}" href="?detector=${d.key}#${id}"
-      ${d.key === key ? 'aria-current="page"' : ""}>${escape(d.label)}</a>`).join("")}</nav>`;
-}
+const key = "v2";
+const newVisit = () => "../#new";
 
 function aligned(record, result) {
   const film = result.screening, expected = record.screening;
@@ -67,7 +61,7 @@ async function runExample(record, button, status) {
 function index(records) {
   document.title = "只读示例病例 · EQUIVISION";
   book.innerHTML = `<header class="examples-heading"><h1>只读示例病例</h1>
-    <p>选择一张运动马球节 X 线片，直接查看已生成的模型报告，或将模型候选框与研究数据集的原有标注对照。</p>${versions()}</header>
+    <p>选择一张运动马球节 X 线片，直接查看已生成的模型报告，或将模型候选框与研究数据集的原有标注对照。</p></header>
     <div class="example-grid">${records.map(record => `<a class="example-card" href="#${encodeURIComponent(record.id)}">
       <img src="${imageURL(record)}" alt="${escape(title(record))}">
       <div><h2>${escape(title(record))}</h2><p>${findings(record)}</p><span>查看示例报告 →</span></div></a>`).join("")}</div>
@@ -87,7 +81,7 @@ function report(record) {
     ? `研究数据集标注了 ${referenceCount} 处区域。` + (aiCount ? "开启参考框，对照候选框的位置与范围。" : "本次定位未标出这些区域，请打开参考框核对原片。")
     : "研究数据集在这张片上没有区域标注。"} 结果仅供研究参考。</p></div>`;
   book.innerHTML = `<header class="examples-heading"><a href="#">← 全部示例病例</a>
-    <h1>${escape(title(record))}</h1><p>只读示例报告 · 研究样片 ${escape(record.public_filename)} · ${record.width} × ${record.height} px</p>${versions(record.id)}</header>
+    <h1>${escape(title(record))}</h1><p>只读示例报告 · 研究样片 ${escape(record.public_filename)} · ${record.width} × ${record.height} px</p></header>
     <div class="example-report"><section class="example-film"><figure class="example-figure">
       <svg class="radiograph" viewBox="0 0 ${record.width} ${record.height}" role="img" aria-label="${escape(title(record))}及所选区域">
         <image href="${imageURL(record)}" width="${record.width}" height="${record.height}"/>
@@ -111,9 +105,9 @@ try {
   if (browserDemo) {
     const registry = await import("../detectors.js");
     catalog = await registry.getCatalog();
-    spec = await registry.detector(key);
-  } else if (key !== "v2") throw new Error("当前服务仅提供现役 V2。");
-  const response = await fetch(spec?.experimental ? `./example-reports-${spec.key}.json` : "./example-reports.json");
+    spec = await registry.detector(catalog.default || key);
+  }
+  const response = await fetch("./example-reports.json");
   if (!response.ok) throw new Error();
   const records = await response.json();
   if (spec && records.some(r => r.model !== spec.model_id || r.threshold !== spec.threshold)) {

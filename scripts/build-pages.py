@@ -45,8 +45,15 @@ def package_models(output, enabled, runtime_bytes):
     for name in ["dinov2-fetlock-84.json", "DINOv2-LICENSE.txt"] + [name for name, _ in weights]:
         shutil.copy2(source / name, models / name)
     write_model_chunks(models, [(models / name, sha) for name, sha in weights])
+    slots = [
+        {"id": "fetlock-fracture", "site": "球节", "lesion": "骨折", "detector": "v2",
+         "screening": dino["file"], "status": "active"},
+        {"id": "carpus-osteophyte", "site": "腕关节", "lesion": "新骨增生", "detector": None,
+         "screening": None, "status": "planned"},
+    ]
     catalog = dict(default="v2", runtime_bytes=runtime_bytes, screening_sha256=DINO_SHA256,
                    screening_bytes=(models / dino["file"]).stat().st_size,
+                   slots=slots,
                    detectors=[dict(spec, bytes=(models / spec["filename"]).stat().st_size) for spec in specs])
     data = json.dumps(catalog, ensure_ascii=False, indent=2).encode()
     (models / "detectors.json").write_bytes(data)
@@ -62,7 +69,7 @@ def package_models(output, enabled, runtime_bytes):
             raise SystemExit(f"Unexpected example report metadata: {name}")
 
 
-def build(enable_v3=True):
+def build(enable_v3=False):
     output = ROOT / "work/pages-build/sport-model"
     legacy = ROOT / "out"
     if not (legacy / "index.html").is_file():
@@ -114,6 +121,8 @@ def build(enable_v3=True):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--without-v3", action="store_true", help="Package only the default locator")
+    parser.add_argument("--with-v3", action="store_true", help="Also package the experimental V3 locator")
+    parser.add_argument("--without-v3", action="store_true", help="Package only the active V2 locator (default)")
     args = parser.parse_args()
-    build(not args.without_v3 and os.environ.get("SPORT_MODEL_ENABLE_V3") != "0")
+    enable_v3 = (args.with_v3 or os.environ.get("SPORT_MODEL_ENABLE_V3") == "1") and not args.without_v3
+    build(enable_v3)

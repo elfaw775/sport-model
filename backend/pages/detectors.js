@@ -19,8 +19,20 @@ export function getCatalog() {
   return catalog ??= readCatalog().catch(error => { catalog = undefined; throw error; });
 }
 
+export async function getSlots() {
+  const data = await getCatalog();
+  return data.slots || [{id:"fetlock-fracture", site:"球节", lesion:"骨折", detector:data.default, status:"active"}];
+}
+
+export async function detectorForSlot(slotId) {
+  const data = await getCatalog();
+  const slot = (data.slots || []).find(item => item.id === slotId && item.status === "active");
+  return detector(slot?.detector || data.default);
+}
+
 export async function detector(key) {
-  const spec = (await getCatalog()).detectors.find(item => item.key === key);
+  const data = await getCatalog();
+  const spec = data.detectors.find(item => item.key === (key || data.default));
   if (!spec) throw new Error("当前构建未启用所选定位模型。");
   return spec;
 }
