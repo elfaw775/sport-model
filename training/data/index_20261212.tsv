@@ -1,0 +1,237 @@
+dataset	split	status	image	yolo_boxes	finding	confidence	coco_lesion_boxes	task	coco_image_id	source_name	width	height	sha256
+sporthorse_v3	train	reviewed_fracture	images/train/100-RH-侧位.jpg	1	骨折	明确	1	2709606	1	100-RH-侧位.jpg	1300	1625	2a904d8411f5915f161faf895e81b01a0fc31026d9b0ac5bdf13591052485ab0
+sporthorse_v3	train	reviewed_fracture	images/train/102-RF-正位.jpg	1	骨折	明确	1	2709606	2	102-RF-正位.jpg	425	595	7d267bd794af6f1f1a8ae83e6a2fa49cff689207edfa7a982cc100529a37c95d
+sporthorse_v3	train	reviewed_fracture	images/train/103-LF-正位.jpg	1	骨折	明确	1	2709606	3	103-LF-正位.jpg	425	624	4e2236066e3e95578063691200dbdd267e1dc7cf2cc6798787db60e6d9ce8ad4
+sporthorse_v3	train	reviewed_fracture	images/train/104-RF-正位.jpg	1	骨折	明确	1	2709606	4	104-RF-正位.jpg	425	624	85c5277cfa49512ab385f2676ecadbb11c725100af59e11fe8d5ffbcf5b62dda
+sporthorse_v3	train	reviewed_fracture	images/train/105-RF-正位.jpg	1	骨折	明确	1	2709606	5	105-RF-正位.jpg	1770	2370	9aac63cabe66b523453b718bb8a5c145d00154ed4994787edf19635f30c2a569
+sporthorse_v3	train	reviewed_fracture	images/train/106-正位.jpg	1	骨折	明确	1	2709606	6	106-正位.jpg	518	826	36e052012cbc10cba75b8e76bd61e9b8312dc28ba6d2d1aa09d4fd8da8aa1ac6
+sporthorse_v3	train	reviewed_fracture	images/train/107-LF-正位.jpg	1	骨折	明确	1	2709606	7	107-LF-正位.jpg	383	600	33cd60489860f081094855874010eddb166299f3627c5108b86ffa746e9b2f36
+sporthorse_v3	train	reviewed_fracture	images/train/108-RF-正位.jpg	1	骨折	明确	1	2709606	8	108-RF-正位.jpg	449	938	063a61acf5850246d916634203b2d3c40cafa85a7f82884d8b07be44a6379498
+sporthorse_v3	train	reviewed_fracture	images/train/109-正位.jpg	1	骨折	明确	1	2709606	9	109-正位.jpg	200	280	8ecba63ed0aef74cd75f9f2b0afaeed8559f7b0b0c3c96216633a940410160a4
+sporthorse_v3	train	reviewed_fracture	images/train/110-正位.jpg	1	骨折	明确	1	2709606	10	110-正位.jpg	182	348	d673ea61a65ecfd180a93127483f99e54ccf48be9d6120a0ad646a42da126b61
+sporthorse_v3	train	reviewed_fracture	images/train/111-正位.jpg	1	骨折	明确	1	2709606	11	111-正位.jpg	182	347	e692084390696f7b3b7bdfb3bc33c03e094ce50ed23c8e50b42eec8eacb865ce
+sporthorse_v3	train	reviewed_fracture	images/train/112-正位.jpg	1	骨折	明确	1	2709606	12	112-正位.jpg	182	347	5ec52fefaed152345a1903bce23464810fb26b47b3cb08360ccdb116fbeb4526
+sporthorse_v3	train	reviewed_fracture	images/train/114-RF-正位.jpg	1	骨折	明确	1	2709606	13	114-RF-正位.jpg	688	879	1c97a9edbff020fd862f0558f526220af80938665040ce3a5f30a3cd989080a6
+sporthorse_v3	train	reviewed_fracture	images/train/118-LF-侧位.jpg	1	骨折	明确	1	2709606	14	118-LF-侧位.jpg	552	999	cd92d9836c347f7144449efaabc85ed3e0b1ce8e362cb64fc24b43c09a409502
+sporthorse_v3	train	reviewed_fracture	images/train/118-LF-正位.jpg	1	骨折	明确	1	2709606	15	118-LF-正位.jpg	457	999	9cda397e48ff2e45add61c5b779697a2f850a571a0061f190be4025cb3f99779
+sporthorse_v3	train	reviewed_fracture	images/train/119-正位.jpg	1	骨折	明确	1	2709606	16	119-正位.jpg	557	1116	95b621059232918ea729095ad39fc8e20afe5d62152edb091511e43e9e6bec94
+sporthorse_v3	train	reviewed_fracture	images/train/121-正位.jpg	1	骨折	明确	1	2709606	17	121-正位.jpg	702	1622	c3ee6c2dd1838dce916970898484ab2112ac1ce07efb7850fd38be8eff283051
+sporthorse_v3	train	reviewed_fracture	images/train/123-侧位.jpg	1	骨折	明确	1	2709606	18	123-侧位.jpg	341	433	33f39ff9987367fc73776a82b543b37d5076c54160489803f116f5ce42c8d5ec
+sporthorse_v3	train	reviewed_fracture	images/train/124-侧位.jpg	1	骨折	明确	1	2709606	19	124-侧位.jpg	272	375	14b734239d3493ab33c5c81db7c9052d9ce687846158e308d20311d83f7d2b1e
+sporthorse_v3	train	reviewed_fracture	images/train/125-正位 p1不完全矢状骨折.jpg	1	骨折	明确	1	2709606	20	125-正位 p1不完全矢状骨折.jpg	630	1208	4649d2f1760795f2fc628f115710215a68c3879b2d1f50622b9de91ea74424bd
+sporthorse_v3	train	reviewed_fracture	images/train/126-正位 p1不完全矢状骨折.jpg	1	骨折	明确	1	2709606	21	126-正位 p1不完全矢状骨折.jpg	581	1208	bae13e3245c1267b4b9586b9e1c9df61480325569b3646b34c7f9a257a79d272
+sporthorse_v3	train	reviewed_fracture	images/train/127-正位 p1极短型不完全矢状骨折.jpg	1	骨折	明确	1	2709606	22	127-正位 p1极短型不完全矢状骨折.jpg	773	1208	5237b21f0b81857a5a9bfadb405b94f40065a9471e8e83f64b0c1fd1de21f91d
+sporthorse_v3	train	reviewed_fracture	images/train/128-正位 P1 完全矢状骨折.jpg	1	骨折	明确	1	2709606	23	128-正位 P1 完全矢状骨折.jpg	571	1135	e244dcd4c1783ebd47986e9e8fc2c888fbdadfa9712cc4e51c6462f1e26fbea9
+sporthorse_v3	train	reviewed_fracture	images/train/129-正位 P1 完全矢状骨折.jpg	1	骨折	明确	1	2709606	24	129-正位 P1 完全矢状骨折.jpg	575	1135	396a4cc498a22da5da708d46777dd703d29ec289cfbc8103f04e2d97e11f9a4b
+sporthorse_v3	train	reviewed_fracture	images/train/130-正位 粉碎性骨折.jpg	1	骨折	明确	1	2709606	25	130-正位 粉碎性骨折.jpg	639	1208	6842d7d8abff0da6bf19973f24fc06c244c1ff4282531266094995d35328d68e
+sporthorse_v3	train	reviewed_fracture	images/train/131-侧位 P1 额状面骨折.jpg	2	骨折	明确	2	2709606	26	131-侧位 P1 额状面骨折.jpg	1022	887	bad27b0debfa5e234c5c831b022f01b320114345ac187b57d7716a9a29ed61bb
+sporthorse_v3	train	reviewed_fracture	images/train/132-侧位 P1 额状面骨折.jpg	1	骨折	明确	1	2709606	27	132-侧位 P1 额状面骨折.jpg	883	876	a6ddfe926bd6de4b8e7fab14831576ed212c18d724f9c57926c2b29cd6a65eea
+sporthorse_v3	train	reviewed_fracture	images/train/133-正位 P1 极短不完全矢状骨折.jpg	1	骨折	明确	1	2709606	28	133-正位 P1 极短不完全矢状骨折.jpg	895	1007	016ac1fc41a5eb014e019ff178d2868b1c3f6a4f3f0ecf6d1e1409b4a0c15179
+sporthorse_v3	train	reviewed_fracture	images/train/134-正位 P1 极短不完全矢状骨折.jpg	1	骨折	明确	1	2709606	29	134-正位 P1 极短不完全矢状骨折.jpg	848	1007	26c82af2dcb97a83330f814553d7780c20fd62c95445c5dbd7f04c82df866bc2
+sporthorse_v3	train	reviewed_fracture	images/train/135-侧位 P1 极短不完全矢状骨折.jpg	1	骨折	明确	1	2709606	30	135-侧位 P1 极短不完全矢状骨折.jpg	1026	880	74f8578c855c2db2f98c3fe479657580eb0c00c667cd758b032fed8bf58dddda
+sporthorse_v3	train	reviewed_fracture	images/train/136-正位 掌骨外侧髁不完全骨折.jpg	1	骨折	明确	1	2709606	31	136-正位 掌骨外侧髁不完全骨折.jpg	547	978	95463a85155c1a7d510e4aa5d5fb2875bb0429f54b982170115d2584bc289a81
+sporthorse_v3	train	reviewed_fracture	images/train/137-正位 跖骨外侧髁完全骨折.jpg	3	骨折	明确	3	2709606	32	137-正位 跖骨外侧髁完全骨折.jpg	462	978	9678151014dbd19585487c9368f1442823be2fa5a1180c0763f397fb4441aeed
+sporthorse_v3	train	reviewed_fracture	images/train/138-正位 髁中部延伸的不完全骨折.jpg	1	骨折	明确	1	2709606	33	138-正位 髁中部延伸的不完全骨折.jpg	857	906	e3777d2b132f8001abb5f65d155a1da48f32597ccc2e4b46de22dbbe8671aabf
+sporthorse_v3	train	reviewed_fracture	images/train/139-正位 内侧髁骨折.jpg	2	骨折	明确	2	2709606	34	139-正位 内侧髁骨折.jpg	340	982	8a751b1c116fc8f211ea93b8cf6a5fc3528480e95cf940a864cc4acc5c084209
+sporthorse_v3	train	reviewed_fracture	images/train/141-正位 P1 矢状裂隙骨折.jpg	1	骨折	明确	1	2709606	36	141-正位 P1 矢状裂隙骨折.jpg	722	689	11031a0489de42234a390a6cc489a8983b670edcc4a29109a3966d573ddfa4fd
+sporthorse_v3	train	reviewed_fracture	images/train/142-正位 P1 矢状裂隙骨折.jpg	1	骨折	明确	1	2709606	37	142-正位 P1 矢状裂隙骨折.jpg	699	689	71ede1924662a0868c922618d1a5593de7e267290f6aeef01b82344910151baf
+sporthorse_v3	train	reviewed_fracture	images/train/144-正位 P1 矢状裂隙骨折.jpg	1	骨折	明确	1	2709606	39	144-正位 P1 矢状裂隙骨折.jpg	693	689	55d6fb4ceba82f3515fb88d9477e6273c938eddceddb5a7347a27fbb17c4720c
+sporthorse_v3	train	reviewed_fracture	images/train/145-正位 球节前驱性裂隙骨折.jpg	1	骨折	明确	1	2709606	40	145-正位 球节前驱性裂隙骨折.jpg	760	806	b756e24d6c4d542b65c90e58fa6868e113ad1f5306216b3ac1b3758078791d61
+sporthorse_v3	train	reviewed_fracture	images/train/146-正位 球节前驱性裂隙骨折.jpg	1	骨折	明确	1	2709606	41	146-正位 球节前驱性裂隙骨折.jpg	713	689	c9a3aac358d9799b870d341164a29b8cd87e973650d872dc95c6427fb76e5283
+sporthorse_v3	train	reviewed_fracture	images/train/147-正位 球节前驱性裂隙骨折.jpg	1	骨折	明确	1	2709606	42	147-正位 球节前驱性裂隙骨折.jpg	705	689	48aba875c7a8818076a5d4c2bf051f1b0e69d7d92b1f13906865fea8cb448365
+sporthorse_v3	train	reviewed_fracture	images/train/148-正位 球节前驱性裂隙骨折.jpg	1	骨折	明确	1	2709606	43	148-正位 球节前驱性裂隙骨折.jpg	642	689	a09b4b1a1f4eef51952dff2b9b34cea40fdba60563d4f8c1e3a23bb99ca27e19
+sporthorse_v3	train	reviewed_fracture	images/train/149-正位 裂隙骨折.jpg	1	骨折	明确	1	2709606	44	149-正位 裂隙骨折.jpg	745	811	b76faab4fd9873be91e7c851a63b7e5c57a1a26ab67907ee8e522f6f0fc2e12e
+sporthorse_v3	train	reviewed_fracture	images/train/151-正位 管骨远端旁矢状沟区裂隙骨折.jpg	2	骨折	明确	2	2709606	46	151-正位 管骨远端旁矢状沟区裂隙骨折.jpg	764	799	e840d063a10c1dc865b60d7c650802afc02f2ee9715f9f256405fc9ffd5491e3
+sporthorse_v3	train	reviewed_fracture	images/train/152-正位 籽骨尖部骨折.jpg	1	骨折	明确	1	2709606	47	152-正位 籽骨尖部骨折.jpg	710	711	c9b1b00ae9f184d2773fe6f1799d67a0271822c8f5dc079640e8c89dfade723c
+sporthorse_v3	train	reviewed_fracture	images/train/153-正位 籽骨体中部骨折.jpg	1	骨折	明确	1	2709606	48	153-正位 籽骨体中部骨折.jpg	767	905	304ddf1a2aaf4aeb779a817a167e5af938b6882e07763c630087a365ab8c5875
+sporthorse_v3	train	reviewed_fracture	images/train/154-正位 单轴粉碎性籽骨骨折.jpg	1	骨折	明确	1	2709606	49	154-正位 单轴粉碎性籽骨骨折.jpg	616	760	a4e25737e9cd4c3d2943bf4af1838ebd161658236710f3c48e8ece36fb9826ac
+sporthorse_v3	train	reviewed_fracture	images/train/155-侧位 双轴籽骨骨折.jpg	1	骨折	明确	1	2709606	50	155-侧位 双轴籽骨骨折.jpg	734	760	46f0e4f01993dac10dcce1a1222f807faac617860f2e4dcde9907a65833eb33d
+sporthorse_v3	train	reviewed_fracture	images/train/156-正位 近籽骨远轴侧撕脱骨折.jpg	1	骨折	明确	1	2709606	51	156-正位 近籽骨远轴侧撕脱骨折.jpg	617	760	ec9d4c78cca7fab3dfbd53420086f28efe407439ead646afcb4f0341a37a03ba
+sporthorse_v3	train	reviewed_fracture	images/train/157-正位 粉碎型籽骨基底骨折.jpg	1	骨折	明确	1	2709606	52	157-正位 粉碎型籽骨基底骨折.jpg	759	825	a86d22ad5f3b6b3ed504c979afb65560dce61e86f04b8105474a375f4564c0cc
+sporthorse_v3	train	reviewed_fracture	images/train/158-侧位 近籽骨陈旧性骨折.jpg	1	骨折	明确	1	2709606	53	158-侧位 近籽骨陈旧性骨折.jpg	754	768	323cbddeac5f844c8c54804eb2f2e79435901fea422a8405a43ff18047dcf91d
+sporthorse_v3	train	reviewed_fracture	images/train/159-侧位 P1 背侧碎片骨折.jpg	1	骨折	明确	1	2709606	54	159-侧位 P1 背侧碎片骨折.jpg	988	1041	f2d7b5794e75ba3352ddb28fd4e34178bcc52b067cac7bd122c2ad1d891b8274
+sporthorse_v3	train	reviewed_fracture	images/train/81-正位.jpg	1	骨折	明确	1	2709606	55	81-正位.jpg	652	1015	b7d801d555ab596a64af24ffccb86588949a48fe55fd0d00c3a1dbc58020afb7
+sporthorse_v3	train	reviewed_fracture	images/train/82-正位.jpg	1	骨折	明确	1	2709606	56	82-正位.jpg	338	475	4456e1208ed3e5d91179d2d91a5e55b93297d0969e49496dbbdc0a865814241e
+sporthorse_v3	train	reviewed_fracture	images/train/83-RH-正位.jpg	1	骨折	明确	1	2709606	57	83-RH-正位.jpg	473	632	14861f598086951179dd5fbb845cc4b7f55a51d4d166f225c339e0f0e533fd09
+sporthorse_v3	train	reviewed_fracture	images/train/85-RF-侧位.jpg	1	骨折	明确	1	2709606	58	85-RF-侧位.jpg	496	704	2216ae3cd360ca872b9d4d87aa92689239e8f0a13a06286576551d6653fec666
+sporthorse_v3	train	reviewed_fracture	images/train/85-RF-正位.jpg	1	骨折	明确	1	2709606	59	85-RF-正位.jpg	374	702	adc4547a2a4f72d79e74f33298f5276975e5adcbd4491e9f111aadab0d4816d3
+sporthorse_v3	train	reviewed_fracture	images/train/86-正位.jpg	1	骨折	明确	1	2709606	60	86-正位.jpg	322	544	7a9676048581e585e81300ddbc794b635c18c7b2e9a0ec0958d8b0ef00b843e2
+sporthorse_v3	train	reviewed_fracture	images/train/87-正位.jpg	1	骨折	明确	1	2709606	61	87-正位.jpg	214	291	dbce4e33e93b9494c3cc7e81cb3fa202e0cc88db45fbab4c0dad76dd0875a25d
+sporthorse_v3	train	reviewed_fracture	images/train/88-侧位.jpg	1	骨折	明确	1	2709606	62	88-侧位.jpg	395	289	e7c5dfd5ffd95cc32e56891fa350e0f75f1f7d53f963562fcf4abb7deefab47a
+sporthorse_v3	train	reviewed_fracture	images/train/89-侧位.jpg	2	骨折	明确	2	2709606	63	89-侧位.jpg	395	305	d4ca226c3e6eafb306e40c9015144e4c8e4ee21c3d5490c21185d7fb3accb256
+sporthorse_v3	train	reviewed_fracture	images/train/90-侧位.jpg	1	骨折	明确	1	2709606	64	90-侧位.jpg	395	305	421c914e90263ba49812c8f758f54750eafa45924d4f51e98de79d39b1c10eae
+sporthorse_v3	train	reviewed_fracture	images/train/91-侧位.jpg	1	骨折	明确	1	2709606	65	91-侧位.jpg	395	317	cbe92144207ff38199c334939d2d4ffe0a7c83466339e13e3b894920003d1b45
+sporthorse_v3	train	reviewed_fracture	images/train/92-侧位.jpg	1	骨折	明确	1	2709606	66	92-侧位.jpg	395	341	81ef904f2279f4c5ae98da1b02bda0078d761e7d3a3050d7dca716a17d6e7ab8
+sporthorse_v3	train	reviewed_fracture	images/train/93-正位.jpg	2	骨折	明确	2	2709606	67	93-正位.jpg	263	447	b1de0d7cc0a1d71d0fdb4b15619b2c05688131669591fe11a00f8efe86e94f8d
+sporthorse_v3	train	reviewed_fracture	images/train/94-侧位.jpg	1	骨折	明确	1	2709606	68	94-侧位.jpg	480	575	d823f551addb361c46375a4b63c11383f1b5eb55ccfcf5dbe995f6894d1f250b
+sporthorse_v3	train	reviewed_fracture	images/train/96-侧位.jpg	1	骨折	明确	1	2709606	69	96-侧位.jpg	1100	1375	c373779b309fd7cf1fd4c1642ac1523fc130a5ef8bef0bc4e3103f51007e7165
+sporthorse_v3	train	reviewed_fracture	images/train/97-正位.jpg	1	骨折	明确	1	2709606	70	97-正位.jpg	684	927	f6a06456767099e56970862de89698c8354a28f0d08a1a12424ff7a7213e91c7
+sporthorse_v3	train	reviewed_fracture	images/train/98-正位.jpg	1	骨折	明确	1	2709606	71	98-正位.jpg	684	900	40d4d2ad8993ffadef5f8d8f5985681e71411b96565e1c77bc39d816f65a7ab1
+sporthorse_v3	train	reviewed_fracture	images/train/99-正位.jpg	1	骨折	明确	1	2709606	72	99-正位.jpg	1000	1250	15d7e0cef4895459b2237a28951ef4093490b6496305a5c360c0902303c7db6b
+sporthorse_v3	train	v2_negative	images/train/11-RH-正位.jpg	0				v2_healthy		11-RH-正位.jpg	388	768	535ec78415c0e325456095e5bd45d6daa2cfd290f97a6a8bab34d2c43d38096f
+sporthorse_v3	train	v2_negative	images/train/12-RH-侧位.jpg	0				v2_healthy		12-RH-侧位.jpg	611	768	2bddcea1bcfbd6d24050d1ebfe6dccfeae4cdf81015ed463d265b7abba34fbb4
+sporthorse_v3	train	v2_negative	images/train/13-LF-侧位.jpg	0				v2_healthy		13-LF-侧位.jpg	637	768	ecc2005691a6bd4221f1eb561a112a1ec7968d49869ad4d35df10cadff38197a
+sporthorse_v3	train	v2_negative	images/train/15-RF-侧位.jpg	0				v2_healthy		15-RF-侧位.jpg	527	768	178f20a15b228159d2c33a7c24c32f51ec1ebac24aa7d106521484a71578fb1f
+sporthorse_v3	train	v2_negative	images/train/18-LH-正位.jpg	0				v2_healthy		18-LH-正位.jpg	637	768	2f4a7fb9a9bdbd89cd157b0050aaaf0c8f4e8c1e765220559c29c7cbcefcb09f
+sporthorse_v3	train	v2_negative	images/train/19-RH-侧位.jpg	0				v2_healthy		19-RH-侧位.jpg	506	768	16b11705188c24ca2692bacd7964c43e92da7a6b2ed75513161e2b4d45900c50
+sporthorse_v3	train	v2_negative	images/train/2-正位.png	0				v2_healthy		2-正位.png	540	743	84f6a3a78ffe68bcc7043454c4a46b71e7b78b7d2805e54fe75d57948c87f8f9
+sporthorse_v3	train	v2_negative	images/train/20-RH-正位.jpg	0				v2_healthy		20-RH-正位.jpg	637	768	3d6c6710edc1b9134061c60cc2bfd88e030753df8d936ee124de9b58e2a5db53
+sporthorse_v3	train	v2_negative	images/train/5-LF-正位.jpg	0				v2_healthy		5-LF-正位.jpg	491	768	5841f73a9bd1dbbaa3e3147d4cc4e00e4fc8d6060c1f87c98af07362d838c021
+sporthorse_v3	train	v2_negative	images/train/6-LF-侧位.jpg	0				v2_healthy		6-LF-侧位.jpg	637	768	3ad02df60b1812677915e0a7dc989b354685e47507da6b7ec62f0623fd9ceb2c
+sporthorse_v3	train	v2_negative	images/train/9-LH-正位.jpg	0				v2_healthy		9-LH-正位.jpg	637	768	1550bc50033c19165687a58289d092c49542e005a57ff5eebe7090502fd5a9a8
+sporthorse_v3	train	v2_positive	images/train/1-RF-正位.jpg	1	骨折	明确	1	2692865	1	1-RF-正位.jpg	377	672	f343cfe1e365ad954b802569d3b4e584524b9f271ebb203506f4763ddfade9bd
+sporthorse_v3	train	v2_positive	images/train/10-LF-侧位.jpg	1	骨折	明确	1	2692865	2	10-LF-侧位.jpg	490	524	94da7a3e2c83b4853271fd7b0d95f450a22820a08378b1d28e9d6f7ed5d05819
+sporthorse_v3	train	v2_positive	images/train/11-LF-正位.jpg	1	骨折	明确	1	2692865	3	11-LF-正位.jpg	408	524	a7dac865292dece9f331ab2080736abca75baff96fcf1cb00f3c00163ddcc0b8
+sporthorse_v3	train	v2_positive	images/train/12-LF-侧位.jpg	1	骨折	明确	1	2692865	4	12-LF-侧位.jpg	970	1141	e8974cd945fba2c6cc1ad70f0d75861b579c9eaab12968439d8d089355ee4de9
+sporthorse_v3	train	v2_positive	images/train/13-RF-侧位.jpg	1	骨折	明确	1	2692865	5	13-RF-侧位.jpg	473	652	ed0130a313c84b6cf049149cd15454073d294782fc1fe9d277461fd5cfebada9
+sporthorse_v3	train	v2_positive	images/train/14-LH-侧位+正位.jpg	1	骨折	明确	1	2692865	6	14-LH-侧位+正位.jpg	1837	1498	edcaada369c8798b960e4c52e842089dae30a8af6f7d56070b35a082dc7b5ab2
+sporthorse_v3	train	v2_positive	images/train/15-正位.jpg	1	骨折	明确	1	2692865	7	15-正位.jpg	225	431	af187a2884be66e676ff51840256f25958c94eaecd18182af3bceb7e4580255f
+sporthorse_v3	train	v2_positive	images/train/17-正位.jpg	1	骨折	明确	1	2692865	9	17-正位.jpg	257	417	ba34b900108bea92e80dfdf878893caa9cb3c0155de4fe23e1e357f0e8af755f
+sporthorse_v3	train	v2_positive	images/train/19-正位.jpg	1	骨折	明确	1	2692865	11	19-正位.jpg	233	420	25835d9f807ba112e86ab9bdd6e711015c2cda3013d2dd54464c7f279434c6e2
+sporthorse_v3	train	v2_positive	images/train/2-LF-侧位.jpg	1	骨折	明确	1	2692865	12	2-LF-侧位.jpg	473	632	45aa3591fddbe8618e830b6d6b42197baf7f368010fa2b70eed054ae0df84160
+sporthorse_v3	train	v2_positive	images/train/20-侧位.jpg	1	骨折	明确	1	2692865	13	20-侧位.jpg	237	457	a31b2aafa8acdf14dfa65d93f3fd8e61439c7e86f4f7cb2c4a2a1835547a0379
+sporthorse_v3	train	v2_positive	images/train/21-RF-正位.jpg	2	骨折	明确	2	2692865	14	21-RF-正位.jpg	808	1169	4bba96b961fdf6d3698ea0dcfc4a6dcd148214b53042b1df731ada25a5418575
+sporthorse_v3	train	v2_positive	images/train/22-LF-正位.jpg	1	骨折	明确	1	2692865	15	22-LF-正位.jpg	1317	1362	02b90664fd29a64b6f1c47572a0c1e3ddb05bec76ed8c5f8dfda6d5dc270a69d
+sporthorse_v3	train	v2_positive	images/train/25-前肢-正位.jpg	1	骨折	明确	1	2692865	18	25-前肢-正位.jpg	234	401	e9e64854b5ec489186d1bd853470024e2218eaa982c0514e974bb4c1a7b90f99
+sporthorse_v3	train	v2_positive	images/train/28-LF-正位.jpg	1	骨折	明确	1	2692865	20	28-LF-正位.jpg	141	293	f2172e12a16eacb34a79b1e8e14f848635d94f743fd8437af734b9040ca07040
+sporthorse_v3	train	v2_positive	images/train/30-LF-正位.jpg	1	骨折	明确	1	2692865	22	30-LF-正位.jpg	223	401	0b06bb17925a1ad97f37ed579a8c5e7d194dd0c5b7c0ad0c661f204c862a6eb7
+sporthorse_v3	train	v2_positive	images/train/31-LF-正位.jpg	1	骨折	明确	1	2692865	23	31-LF-正位.jpg	211	419	d4e5d1d1f9f89a3ff29ab79cbf5bc951e9548c7a39ff6cbf69d0d0ea91c68c3b
+sporthorse_v3	train	v2_positive	images/train/33-正位.jpg	1	骨折	明确	1	2692865	25	33-正位.jpg	350	570	50d0400c9eb987d13db162cae99b9e2638513061e28feb55542be5b05ca79bb0
+sporthorse_v3	train	v2_positive	images/train/35-正位.jpg	1	骨折	明确	1	2692865	27	35-正位.jpg	204	401	3df714651e16f94b2e8687d451eeb13491b525c87b17b074b407dfba6ae5b3dd
+sporthorse_v3	train	v2_positive	images/train/36-RH-正+侧，P1骨折.jpg	2	骨折	明确	2	2692865	28	36-RH-正+侧，P1骨折.jpg	1649	954	09ff10035ec99a8e58d40820187c9f6c7b30c792593680862cf006fcab3bef72
+sporthorse_v3	train	v2_positive	images/train/37-侧位.jpg	1	骨折	明确	1	2692865	29	37-侧位.jpg	379	526	c038f4463038919082d188116589a0d7e8a815dc78e993ffd5550bfa7cb4b290
+sporthorse_v3	train	v2_positive	images/train/4-RH-侧位 .jpg	1	骨折	明确	1	2692865	32	4-RH-侧位 .jpg	1260	1536	297621c5dc877d80d2611347014b6157c97147989ac92fb4e3d10d473176caf4
+sporthorse_v3	train	v2_positive	images/train/40-正位.jpg	1	骨折	明确	1	2692865	33	40-正位.jpg	229	366	ba5f3d307d30d8ff99513801e6a2f8aa2e09b9916cc247023821d1db67babffa
+sporthorse_v3	train	v2_positive	images/train/44-正位.jpg	1	骨折	明确	1	2692865	35	44-正位.jpg	257	327	5632fc35715e8d9ea610ff891b5f9a6ae6dcc6f3bddbd58137dc37dc58396b7b
+sporthorse_v3	train	v2_positive	images/train/45-正位.jpg	1	骨折	明确	1	2692865	36	45-正位.jpg	163	336	7b29d3949bb83bd3f8a057c0007e73947d5e3da8f9994a9bcd5d6d7ce8dd9b8c
+sporthorse_v3	train	v2_positive	images/train/47-正位.jpg	1	骨折	明确	1	2692865	37	47-正位.jpg	235	453	fe0974017c5ce2ddf95b53ffde16aa854f88bb72a8039a1b23d151b16f3d72b5
+sporthorse_v3	train	v2_positive	images/train/48-正位.jpg	1	骨折	明确	1	2692865	38	48-正位.jpg	213	456	019799a786c5d2bc2fe250b9c2182ec7975075b2e4a2fd4f98f3b3f890476522
+sporthorse_v3	train	v2_positive	images/train/5-LH-正位.jpg	1	骨折	明确	1	2692865	39	5-LH-正位.jpg	666	768	f913a859877a52499726cbeb943543a645512e206b2f0b79c7f53e7bd641936c
+sporthorse_v3	train	v2_positive	images/train/51-正位.jpg	1	骨折	明确	1	2692865	41	51-正位.jpg	175	324	2aff413956b7ce2ebf8e260608e3d77a67ce7609aaa5ead5e1ff1d1a7d7eec3c
+sporthorse_v3	train	v2_positive	images/train/52-正位.jpg	1	骨折	明确	1	2692865	42	52-正位.jpg	269	441	7ec253e6a38ff6e56abde9809ca1b17b50826c5d9eccbdd09287cb4c9cd388e3
+sporthorse_v3	train	v2_positive	images/train/54-正+侧，P1 复杂骨折.jpg	2	骨折	明确	2	2692865	43	54-正+侧，P1 复杂骨折.jpg	1266	1104	c42262f9f539419dee81c536f02294f73fdb41e1fb4171330e29424fa6b7f6a9
+sporthorse_v3	train	v2_positive	images/train/55-正位.jpg	1	骨折	明确	1	2692865	44	55-正位.jpg	226	245	c3bfb186001a04cb185668d5565dc8a7da9ecad5291ff391a22f0f8cdd0ea9b3
+sporthorse_v3	train	v2_positive	images/train/59-侧位+正位.jpg	3	骨折	明确	3	2692865	48	59-侧位+正位.jpg	701	627	4054acd41482136df86fed33413c34e47829fdab6c34fda3b1f02fa1e77af2cf
+sporthorse_v3	train	v2_positive	images/train/6-正位.jpg	1	骨折	明确	1	2692865	49	6-正位.jpg	334	816	cbcc87138b91feeefc04de7f0aef2d61b486c277cc5b50f66b8825ca9ca3244f
+sporthorse_v3	train	v2_positive	images/train/63-LH-正位+斜位.jpg	2	骨折	明确	2	2692865	52	63-LH-正位+斜位.jpg	1153	1015	d2e3c23271dd2ff9f64b60f49fc45a37b0f1cc9fb81e043239f032d18894f45e
+sporthorse_v3	train	v2_positive	images/train/64-RF-正位+斜位.jpg	2	骨折	明确	2	2692865	53	64-RF-正位+斜位.jpg	1120	910	97dbbe1c236a4025d11aa04234ba8d6f711b6937f386140da052ab38b53203a8
+sporthorse_v3	train	v2_positive	images/train/65-LF-正位+斜位.jpg	2	骨折	明确	2	2692865	54	65-LF-正位+斜位.jpg	1366	1180	968ffa6ca1b32d3553212a0695cc943ba53c975efb40751d126e756dea37922a
+sporthorse_v3	train	v2_positive	images/train/66-侧位 p1骨折.jpg	2	骨折	明确	2	2692865	55	66-侧位 p1骨折.jpg	482	667	bf7d11621bd1234267ed480467f866a0b0802d23eb2f9332077eabae0a4fa524
+sporthorse_v3	train	v2_positive	images/train/67-正位 p1骨折.jpg	1	骨折	明确	1	2692865	56	67-正位 p1骨折.jpg	655	667	003cb6c5dd503ed786c9b7ab8f1fcc311d7005339ef82e7f2881ed8144f10f13
+sporthorse_v3	train	v2_positive	images/train/68-侧位 籽骨基底部骨折.jpg	1	骨折	明确	1	2692865	57	68-侧位 籽骨基底部骨折.jpg	578	560	bd36dfa0013d8bbcced8b75f2c71e865b32291c52b8bc4090d0c115f321e2c1a
+sporthorse_v3	train	v2_positive	images/train/69-侧位 籽骨基底部骨折.jpg	1	骨折	明确	1	2692865	58	69-侧位 籽骨基底部骨折.jpg	685	705	dfe98682d2a862f920cce24707e6738b72abaaa367a50d0b882f98b2ab2ba7b3
+sporthorse_v3	train	v2_positive	images/train/70-侧位 p1骨折.jpg	1	骨折	明确	1	2692865	60	70-侧位 p1骨折.jpg	496	697	292aec469abda9a39dd94d7ae88e75dbe000ee07727525ae10960093c8124921
+sporthorse_v3	train	v2_positive	images/train/71-侧位 P1近端跖外侧撕脱骨折.jpg	1	骨折	明确	1	2692865	61	71-侧位 P1近端跖外侧撕脱骨折.jpg	534	577	01a785439dbc3d11097698d1067808ec88e4de4df7e5758de3bb292330294b4d
+sporthorse_v3	train	v2_positive	images/train/72-侧位 p1近端背内侧软骨碎片骨折.jpg	1	骨折	明确	1	2692865	62	72-侧位 p1近端背内侧软骨碎片骨折.jpg	501	580	04c13903c55e371771692a0c4baf644e9ee79bc0c5cb66d14a34bce1f28f8421
+sporthorse_v3	train	v2_positive	images/train/74-正位 外侧髁骨折.jpg	1	骨折	明确	1	2692865	64	74-正位 外侧髁骨折.jpg	589	501	bbbb6ae982442af8fd07a5b701aeeebf165c495703c906468bd0d247a73c16fa
+sporthorse_v3	train	v2_positive	images/train/76-正位  p1骨折.jpg	1	骨折	明确	1	2692865	66	76-正位  p1骨折.jpg	704	946	defb6494c56be313144c027b68a19e24d671563c14bd56fad2a215f8ecbb175e
+sporthorse_v3	train	v2_positive	images/train/78-侧位.jpg	1	骨折	明确	1	2692865	67	78-侧位.jpg	301	724	1c1eb24eb112b75ed8f02644fb6883b448362063a0fe42eb36f3a788e4228f93
+sporthorse_v3	train	v2_positive	images/train/79-正位 外侧籽骨粉碎性横骨折.jpg	1	骨折	明确	1	2692865	68	79-正位 外侧籽骨粉碎性横骨折.jpg	568	1128	5147ee37e7e9c6a826eb4cd1019b59b2c24447062e6931670c42749f0a4341b1
+sporthorse_v3	val	v2_negative	images/val/1-侧位.png	0				v2_healthy		1-侧位.png	566	731	451ff62f8fe474b89021967445e7e46c3e5447a21ed9dfc03b65e10710e7ab87
+sporthorse_v3	val	v2_negative	images/val/10-LH-侧位.jpg	0				v2_healthy		10-LH-侧位.jpg	586	768	5599d1c9eaebdb3a154d2c55dfa5a9f61d9b7688a6cc005f51f31762dfa8388c
+sporthorse_v3	val	v2_negative	images/val/17-LH-侧位.jpg	0				v2_healthy		17-LH-侧位.jpg	637	768	3b60e26eb9feb91732df9d8da3ff1e9e76a2e8090356373db228470492f4011b
+sporthorse_v3	val	v2_positive	images/val/18-正位.jpg	1	骨折	明确	1	2692865	10	18-正位.jpg	257	462	84213e27e8b3e2c36d42afde1d1dbd5404370e0f2ecee427f45f3a9d797146dd
+sporthorse_v3	val	v2_positive	images/val/26-LF-正位.jpg	1	骨折	明确	1	2692865	19	26-LF-正位.jpg	193	293	38f31e74cb9230808fb950054bcc02cd9ab8f0e7968264ca65c4f7b1eb76bebe
+sporthorse_v3	val	v2_positive	images/val/29-RF-正位.jpg	1	骨折	明确	1	2692865	21	29-RF-正位.jpg	259	293	4cc98449f76f5ff4ec0bd0b97107ed8e98cb23d6afef155cfb216ecba498473b
+sporthorse_v3	val	v2_positive	images/val/32-RF-正位.jpg	1	骨折	明确	1	2692865	24	32-RF-正位.jpg	187	419	321d17a4c38a48a9f0f779438175f9db769f6841f748dbf08fb7b53728d0e3e6
+sporthorse_v3	val	v2_positive	images/val/39-正位.jpg	1	骨折	明确	1	2692865	31	39-正位.jpg	238	401	595a5a37f469fff9b4b31b0433104be7e8df27931a7e4e97e2c9d7c1416f40b9
+sporthorse_v3	val	v2_positive	images/val/41-侧位.jpg	1	骨折	明确	1	2692865	34	41-侧位.jpg	259	364	06574b4e9749076f4aca12d787a558faec8c70f3756b7d3793535706cf3a8e8b
+sporthorse_v3	val	v2_positive	images/val/50-正位.jpg	1	骨折	明确	1	2692865	40	50-正位.jpg	182	348	a4da244ba0831ac012ff4454d2f1c221c2a0c5e2520b6247ce748ee1d86670fb
+sporthorse_v3	val	v2_positive	images/val/57-LF-正+侧，近端籽骨顶端骨折.jpg	2	骨折	明确	2	2692865	46	57-LF-正+侧，近端籽骨顶端骨折.jpg	1761	893	327b617922dea3bf82d8bdadf7c71bbd733716ef80767226eb53f130371f5f90
+sporthorse_v3	val	v2_positive	images/val/58-正位.jpg	1	骨折	明确	1	2692865	47	58-正位.jpg	270	408	dee0bd7ab66a740ef4d6c26970769185bc2df24f43865a1a2b4c5c7aa67a3036
+sporthorse_v3	val	v2_positive	images/val/73-侧位 p1骨折.jpg	2	骨折	明确	2	2692865	63	73-侧位 p1骨折.jpg	591	946	7f4696f7d1783db1128ef524d634d78a7a85011a8aa308d4623d25734a1877d2
+sporthorse_v3	test	v2_negative	images/test/7-RF-正位.jpg	0				v2_healthy		7-RF-正位.jpg	637	768	cdaddcf82b6ae2763c0f8cfb2bb61a330165dc5d1d9c93e571969f047a72a232
+sporthorse_v3	test	v2_negative	images/test/8-RF-侧位.jpg	0				v2_healthy		8-RF-侧位.jpg	637	768	4db702e810ef9f8575e95a7d9762449c2430ad26769351b162a1da74304abac9
+sporthorse_v3	test	v2_positive	images/test/16-侧位.jpg	1	骨折	明确	1	2692865	8	16-侧位.jpg	220	449	73467a39e9d8f6b567b00b4d035b2cdbfc799c20b83bff1786e87e61c063a47c
+sporthorse_v3	test	v2_positive	images/test/23-LF-正位.jpg	1	骨折	明确	1	2692865	16	23-LF-正位.jpg	1317	1401	5fd6eee81a38c8f399e413bcdeae326a1ff990ec849b0d082dfa33c0379acce5
+sporthorse_v3	test	v2_positive	images/test/24-LH-侧位.jpg	1	骨折	明确	1	2692865	17	24-LH-侧位.jpg	678	739	1b2cb270a7f29cae755a68e8331760b22ee783d61f12e46d066bae9fc29db1f5
+sporthorse_v3	test	v2_positive	images/test/34-LF-正+侧，P1骨折.jpg	2	骨折	明确	2	2692865	26	34-LF-正+侧，P1骨折.jpg	1832	858	0abf1047952eb3a82fa0c18192b8e1f9ab263583834acabe88ad7f0c5326f820
+sporthorse_v3	test	v2_positive	images/test/38-正位.jpg	1	骨折	明确	1	2692865	30	38-正位.jpg	194	341	7ea43fac35a8b8909f30a1625e1c006c03051f7a9d712075db47dbea9849320e
+sporthorse_v3	test	v2_positive	images/test/56-正位.jpg	1	骨折	明确	1	2692865	45	56-正位.jpg	208	289	a9c7756384ca1f8b7419d6890b7953ee6a4ad90f0c3c52dca1a3030585ca9067
+sporthorse_v3	test	v2_positive	images/test/61-LF-正位+斜位.jpg	1	骨折	明确	1	2692865	50	61-LF-正位+斜位.jpg	1219	1015	eeab84651ab5156005598f8ef5a0773f7473aa34701bda966a71d312e348cb8a
+sporthorse_v3	test	v2_positive	images/test/62-RF-正位+侧位.jpg	1	骨折	明确	1	2692865	51	62-RF-正位+侧位.jpg	1129	1015	bf417d6e81528b7186e6b2610e82957ad9695027de8428bccfe8fdaacc17087d
+sporthorse_v3	test	v2_positive	images/test/7-LF-正位.jpg	1	骨折	明确	1	2692865	59	7-LF-正位.jpg	351	503	822f21e0971827e70b3767a3f7fa494227d216f5f1e7201682984a9029eb5f21
+sporthorse_v3	test	v2_positive	images/test/75-正位 p1骨折.jpg	2	骨折	明确	2	2692865	65	75-正位 p1骨折.jpg	632	946	a85ca23dd1b3cd40bf4def711702469a5aea773ce8cb4208bed8d571ced0855d
+sporthorse_v3	review	uncertain	review/uncertain/140-正位 P1 矢状裂隙骨折.jpg		骨折	疑似	2	2709606	35	140-正位 P1 矢状裂隙骨折.jpg	656	689	cf1ecf3536f075ad7682f1b30c24d19ecd64c937450a0ce3aafd1165b707f070
+sporthorse_v3	review	uncertain	review/uncertain/143-正位 P1 矢状裂隙骨折.jpg		骨折	疑似	2	2709606	38	143-正位 P1 矢状裂隙骨折.jpg	642	689	052db592219202f15049d98e08e8cab90e6de91a4648612538253c64b3f48e24
+sporthorse_v3	review	uncertain	review/uncertain/150-正位 管骨远端旁矢状沟区裂隙骨折.jpg		骨折	疑似	1	2709606	45	150-正位 管骨远端旁矢状沟区裂隙骨折.jpg	758	799	cfef9946e39ec905713f312a854bef27d9aca9a9222b3ada39135c1359c35876
+sporthorse_v3	withheld	not_exported								113-正位.jpg	884	1280	b4ad1cbf325443f5491a14cf917940b37012798fb9372817fc528ca95e7d3b21
+sporthorse_v3	withheld	not_exported								115-正位.jpg	243	600	92ee77f9dce980506a0444b302e64fd8aed709f11b3ccedb25dd3494ce1ec2a5
+sporthorse_v3	withheld	not_exported								116-正位.jpg	297	573	cb19d3934d1ee05fd0a0e20829a5f8d1c33b69ac1817935943c18c2ebe5cbd01
+sporthorse_v3	withheld	not_exported								117-正位.jpg	346	600	7111032beffa3271c7a3fd190f1de16d3fb201eb1f41470bab8534de5f7b7474
+sporthorse_v3	withheld	not_exported								120-RF-侧位.jpg	215	360	36c4e50328164c7a45832b38c499fad475d15f23a5a47f01421c5be6274185e6
+sporthorse_v3	withheld	not_exported								120-RF-正位.jpg	204	360	2d25b10aa99dcd68130b7854c93b61d7647c16319a7a84a2fd839feba86bda89
+sporthorse_v3	withheld	not_exported								122-正位.jpg	1770	2231	0547543842c7d35417446402567f54ac8b78c2489edec17b521b5a00e4c61653
+sporthorse_v3	withheld	not_exported								80-RF-正位.jpg	800	694	c8293a5c44a7bcb604705eaacc8645f04c003d2b64c66f43f6285c73c2bcd91e
+sporthorse_v3	withheld	not_exported								80-侧位.jpg	679	1015	abc0d7ee784b10e101a145125d9c00656d470b1abb92ca2367ca1cbe2f233a53
+sporthorse_v3	withheld	not_exported								84-LF-侧位.jpg	242	309	5078d60e81bd7177a656b9c8491d9aec7f5ef63ee820ae61e5538b9705aae9bc
+sporthorse_v3	withheld	not_exported								84-LF-正位.jpg	266	309	f27f4d2dbcc0bdb5a9b3672a0a8f59b25080a200cc61c0fba9de73f16dae3e6c
+carpus_v1	train	new_bone_formation	images/train/14-LF-LM.jpg	1	新骨生成	明确	1	2815800	9	腕关节1（无病例报告）/14-LF-LM.jpg	1920	1560	e88483797f2998200b9f8628d62a28b1cfd970fa9556f1c6fb23a853bd70d536
+carpus_v1	train	new_bone_formation	images/train/16-RF-DP.jpg	1	新骨生成	明确	1	2815800	11	腕关节1（无病例报告）/16-RF-DP.jpg	1920	1560	c2ada6f59ba7ba2fc39babf4af90ce5b6882b2b3d0adb057ec0ef5c88a613129
+carpus_v1	train	new_bone_formation	images/train/26-LF-DP.jpg	1	新骨生成	明确	1	2815800	19	腕关节1（无病例报告）/26-LF-DP.jpg	1920	1560	0afdaa2932b1e6b270304373457c7f04a67dd5717e9f295f03c90882cf95d140
+carpus_v1	train	new_bone_formation	images/train/44-LF-DP.jpg	1	新骨生成	明确	1	2815800	33	腕关节1（无病例报告）/44-LF-DP.jpg	1920	1560	119353c6bd9b36bf1c1da456a0f4d80a9bf9b04804da098a9922e2042b2f51c4
+carpus_v1	train	new_bone_formation	images/train/48-LF-DMPLO.jpg	1	新骨生成	明确	1	2815800	37	腕关节1（无病例报告）/48-LF-DMPLO.jpg	1920	1560	5de46a233129f634938fb34fd88619417f72b5556ca5db982dd1cf025896d6fc
+carpus_v1	review	other	review/other/17-LF-DP.jpg		其他	明确	1	2815800	12	腕关节1（无病例报告）/17-LF-DP.jpg	1920	1560	9aebbbb9ae70ac2faa0b0ae191242ba414aa904fe66492f73ffda50c682fa121
+carpus_v1	review	unlabeled	review/unlabeled/1-LF-DP.jpg				0	2815800	1	1-LF-DP.jpg	1536	1920	bfff845b6d2d88b599cef3a00501b74c4fbb7acfa1b9f15713f1455124f53839
+carpus_v1	review	unlabeled	review/unlabeled/2-LF-DP.jpg				0	2815800	2	2-LF-DP.jpg	1535	1919	b5623a4a451ce068508185c19a4595987f9de2f6488dcdff37ff85023438f994
+carpus_v1	review	unlabeled	review/unlabeled/3-LF-DP.jpg				0	2815800	3	3-LF-DP.jpg	1535	1919	430557b2337efdfabf6bef503f48e222c1dead93a139a8ed69bbf8725bad88dc
+carpus_v1	review	unlabeled	review/unlabeled/4-LF-DLPMO.jpg				0	2815800	4	4-LF-DLPMO.jpg	1535	1919	067c8188e6a9f1bfc3d4feaf60facd38647849d9be56fad4d0be11ab59678bc2
+carpus_v1	review	unlabeled	review/unlabeled/5-LF-DMPLO.jpg				0	2815800	5	5-LF-DMPLO.jpg	1535	1919	4ca79e6aca5cbf92245a0dbc40f2a2569f44f97451f1cb9af4c79d5228fe249f
+carpus_v1	review	unlabeled	review/unlabeled/10-LF-ML.jpg				0	2815800	6	腕关节1（无病例报告）/10-LF-ML.jpg	1920	1560	23896555c7b36d4bf7cd26dbe51b10f8fe8023b6548acfabe2ddfb15c3e54e90
+carpus_v1	review	unlabeled	review/unlabeled/12-RH-DLPMO.jpg				0	2815800	7	腕关节1（无病例报告）/12-RH-DLPMO.jpg	1920	1560	5740e7bc5045fe7e86613573a1d25b4e610cd8bb60bb96f283078a2aeafa338f
+carpus_v1	review	unlabeled	review/unlabeled/13-RF-LM.jpg				0	2815800	8	腕关节1（无病例报告）/13-RF-LM.jpg	1920	1560	ee993a6a7deda1f85ca4c9c00866ca6da69ef6804738be6a4b1566ec578dc614
+carpus_v1	review	unlabeled	review/unlabeled/15-RH-DLPMO.jpg				0	2815800	10	腕关节1（无病例报告）/15-RH-DLPMO.jpg	1920	1560	29eebfa7138a3db60abf68bd1726eedadbc0a6b7f567b9d25c067e6bb0d73c3b
+carpus_v1	review	unlabeled	review/unlabeled/18-RF-DMPLO.jpg				0	2815800	13	腕关节1（无病例报告）/18-RF-DMPLO.jpg	1920	1560	4dd2d35b63ec19135eb57490973cc248f2c4b0b476aff19014d356451eb3da2c
+carpus_v1	review	unlabeled	review/unlabeled/19-LF-DP.jpg				0	2815800	14	腕关节1（无病例报告）/19-LF-DP.jpg	1920	1560	e7f4f8afc93618041ed547d4484d1547f7df83da9aea584bb000ba78ba7e5cb7
+carpus_v1	review	unlabeled	review/unlabeled/21-LF-LM.jpg				0	2815800	15	腕关节1（无病例报告）/21-LF-LM.jpg	1920	1560	da614a2010374a54b2e5179901e82c8c372defbb9cd5875909b17c8c3f114d26
+carpus_v1	review	unlabeled	review/unlabeled/22-LF-LM.jpg				0	2815800	16	腕关节1（无病例报告）/22-LF-LM.jpg	1920	1560	68a959b7395c65428f6916878bb733dd78128fe9cb44d2998b8fd5faa39e1a07
+carpus_v1	review	unlabeled	review/unlabeled/24-LF-DP.jpg				0	2815800	17	腕关节1（无病例报告）/24-LF-DP.jpg	1920	1560	b348d88c7f7553341cdf67e171cd079edc9707b5e6a67b519c2bbb511b5ff7ac
+carpus_v1	review	unlabeled	review/unlabeled/25-LF-DLPMO.jpg				0	2815800	18	腕关节1（无病例报告）/25-LF-DLPMO.jpg	1920	1560	3a4ce0a718fd919e02dba64d733d6ef8a64e3dcb22985605096356afc648dc2f
+carpus_v1	review	unlabeled	review/unlabeled/28-RF-LM.jpg				0	2815800	20	腕关节1（无病例报告）/28-RF-LM.jpg	1920	1560	f4f6f234e16c67a06bc0e90d7278f44a5c5602a4a195eee95996ebac67b35d7c
+carpus_v1	review	unlabeled	review/unlabeled/29-LF-DP.jpg				0	2815800	21	腕关节1（无病例报告）/29-LF-DP.jpg	1920	1560	e171b480adfdca2bb1d9207f6dca3c0e1727dad2a12fb64eee0c6a77bf861ad3
+carpus_v1	review	unlabeled	review/unlabeled/30-RF-LM.jpg				0	2815800	22	腕关节1（无病例报告）/30-RF-LM.jpg	1920	1560	67cedbc68177eefb5cfa55098dd6b4f20284d4cbc66d96034869ae35574548f8
+carpus_v1	review	unlabeled	review/unlabeled/31-LF-DLPMO.jpg				0	2815800	23	腕关节1（无病例报告）/31-LF-DLPMO.jpg	1920	1560	23406e814838a45c075abac7ff07403d6d555cf14817049902d0158393a3c68c
+carpus_v1	review	unlabeled	review/unlabeled/33-RF-DLPMO.jpg				0	2815800	24	腕关节1（无病例报告）/33-RF-DLPMO.jpg	1920	1560	e7010d600817ba249874cfc79354014ecf9ab154c28f74e62b92326e83142a2e
+carpus_v1	review	unlabeled	review/unlabeled/34-RF-LM.jpg				0	2815800	25	腕关节1（无病例报告）/34-RF-LM.jpg	1920	1560	1933638500f70cec368a17370c01dfc53c4c578b5eab60ef17a8c79a5c6a807e
+carpus_v1	review	unlabeled	review/unlabeled/37-RF-DP.jpg				0	2815800	26	腕关节1（无病例报告）/37-RF-DP.jpg	1920	1560	b3dc2afb5a6dab113a9293a7aebc2f414dae4c0662d867e19dacae0c6e01f6df
+carpus_v1	review	unlabeled	review/unlabeled/38-LF-DLPMO.jpg				0	2815800	27	腕关节1（无病例报告）/38-LF-DLPMO.jpg	1920	1560	a097895db48b0f981d56ab6f3a05f96e181b56c1e2bb5958633bbb17b1816553
+carpus_v1	review	unlabeled	review/unlabeled/39-LF-LM.jpg				0	2815800	28	腕关节1（无病例报告）/39-LF-LM.jpg	1920	1560	08addc704360a1e8a9797f1c1532aea8cff19546a68d4c66f7df71f1afb40d67
+carpus_v1	review	unlabeled	review/unlabeled/40-LF-DP.jpg				0	2815800	29	腕关节1（无病例报告）/40-LF-DP.jpg	1920	1560	5c8dfdcaf68ed1c387d5dc8256cebb4532b21d528156b5d63119c87d59a650fc
+carpus_v1	review	unlabeled	review/unlabeled/41-LF-DLPMO.jpg				0	2815800	30	腕关节1（无病例报告）/41-LF-DLPMO.jpg	1920	1560	015d1c62ed4704aca5e50086eeccd8c6523b57f55a581787e4ef65d8f6194212
+carpus_v1	review	unlabeled	review/unlabeled/42-LF-LM.jpg				0	2815800	31	腕关节1（无病例报告）/42-LF-LM.jpg	1920	1560	1de8d2a46216929cd8a1a319d970e0a10647a3a2b87262816a28a85bc5f6d2c1
+carpus_v1	review	unlabeled	review/unlabeled/43-LF-LM.jpg				0	2815800	32	腕关节1（无病例报告）/43-LF-LM.jpg	1920	1560	658db9fad1e9c79290f1b5adfd947e73e25bc76ef6a77d3d0e07f1da99b22fe5
+carpus_v1	review	unlabeled	review/unlabeled/45-RF-DLPMO.jpg				0	2815800	34	腕关节1（无病例报告）/45-RF-DLPMO.jpg	1920	1560	62ae8c04cbaadbc1ae82f61ef25dd91f79ba49eac12e8305dbf2b09dfc92ad7a
+carpus_v1	review	unlabeled	review/unlabeled/46-RF-LM.jpg				0	2815800	35	腕关节1（无病例报告）/46-RF-LM.jpg	1920	1560	4a81111ba47114631b81882a4b7af47e5985f5a4b7101c4b117153430f2099d6
+carpus_v1	review	unlabeled	review/unlabeled/47-LF-DP.jpg				0	2815800	36	腕关节1（无病例报告）/47-LF-DP.jpg	1920	1560	4ce8ce35d93e85ad2adc28a67a507021228cfd30551f18459aa8a898d2722e69
+carpus_v1	review	unlabeled	review/unlabeled/49-RF-ML.jpg				0	2815800	38	腕关节1（无病例报告）/49-RF-ML.jpg	1920	1560	2c227af3bca27a559aca91faf54fc3e64db11548fc75f01f40989680f4bc098b
+carpus_v1	review	unlabeled	review/unlabeled/50-RF-LM.jpg				0	2815800	39	腕关节1（无病例报告）/50-RF-LM.jpg	1920	1560	67fcc8e2753d28b7d33f1b980684a8378d05b631d28f7e656ee0a03b81b679d0
+carpus_v1	review	unlabeled	review/unlabeled/51-RF-LM.jpg				0	2815800	40	腕关节1（无病例报告）/51-RF-LM.jpg	1920	1560	72733d328f63c2b0dee835fd745b95d6130f180bd8e0aa4278ca0e524c2fcb27
+carpus_v1	review	unlabeled	review/unlabeled/52-LF-LM.jpg				0	2815800	41	腕关节1（无病例报告）/52-LF-LM.jpg	1920	1560	bf8be502aadae7bb370a8560dcf6a646611d03f746f66032ed0cdeb907407857
+carpus_v1	review	unlabeled	review/unlabeled/53-RF-DLPMO.jpg				0	2815800	42	腕关节1（无病例报告）/53-RF-DLPMO.jpg	1920	1560	f27c06f4945b6c68cf1b57ab5a1765bb3535deddcfc1d4fc6e96cad9672d2c54
+carpus_v1	review	unlabeled	review/unlabeled/54-LF-DLPMO.jpg				0	2815800	43	腕关节1（无病例报告）/54-LF-DLPMO.jpg	1920	1560	0fcab3aca561f4fb77f1e92b08ae181cf65a6a2950868244de259e396f391a6b
+carpus_v1	review	unlabeled	review/unlabeled/55-LF-LM.jpg				0	2815800	44	腕关节1（无病例报告）/55-LF-LM.jpg	1920	1560	f5584a803bdc415d6e09db12d64c4cf37d88baba0f878774257322e1c20444d8
+carpus_v1	review	unlabeled	review/unlabeled/57-RF-DMPLO.jpg				0	2815800	45	腕关节1（无病例报告）/57-RF-DMPLO.jpg	1920	1560	81eb0f16c4c1613aafbaea6ee95ac6e39bdaf53fd511d983af25df0f157eaf9f
+carpus_v1	review	unlabeled	review/unlabeled/58-LF-DLPMO.jpg				0	2815800	46	腕关节1（无病例报告）/58-LF-DLPMO.jpg	1920	1560	1b1b6aa6e4c6423dead42cc8aec1607970506a01d47042894c378006193bbb01
+carpus_v1	review	unlabeled	review/unlabeled/59-RF-DLPMO.jpg				0	2815800	47	腕关节1（无病例报告）/59-RF-DLPMO.jpg	1920	1560	e7e867d2fecde3c88052f9dbdbe16da9ce7c22ba5ed59efa48222f49bf2e5afb
+carpus_v1	review	unlabeled	review/unlabeled/6-RF-DMPLO.jpg				0	2815800	48	腕关节1（无病例报告）/6-RF-DMPLO.jpg	1920	1560	fdbda5fed2601447289043d50e0c4d21af23cb05e359e83aa8fc8e2b45832a53
+carpus_v1	review	unlabeled	review/unlabeled/60-RF-LM.jpg				0	2815800	49	腕关节1（无病例报告）/60-RF-LM.jpg	1920	1560	59843ee044cd74f5f27d325dfb3d355ec00b716b0ca157ca199e1d5c6e957367
+carpus_v1	review	unlabeled	review/unlabeled/61-RF-LM.jpg				0	2815800	50	腕关节1（无病例报告）/61-RF-LM.jpg	1920	1560	fa88e233e363e2767905e008bf1fb12d0eb3f3b4fe1898d85c2e040214415d52
+carpus_v1	review	unlabeled	review/unlabeled/62-LF-DMPLO.jpg				0	2815800	51	腕关节1（无病例报告）/62-LF-DMPLO.jpg	1920	1560	0624d2342a87489325d545e551f9e4c24d1474362976c498dff3316b64f63823
+carpus_v1	review	unlabeled	review/unlabeled/63-LF-LM.jpg				0	2815800	52	腕关节1（无病例报告）/63-LF-LM.jpg	1920	1560	b1bba3a1fc373f1e471d489daf7d5cd5b56b048d51db7206d84780b3562c954f
+carpus_v1	review	unlabeled	review/unlabeled/64-LF-DLPMO.jpg				0	2815800	53	腕关节1（无病例报告）/64-LF-DLPMO.jpg	1920	1560	d70cfa872992e2be18ef4736074920ede7c7e6724ef44445546ca96a67b9ed6c
+carpus_v1	review	unlabeled	review/unlabeled/65-LF-LM.jpg				0	2815800	54	腕关节1（无病例报告）/65-LF-LM.jpg	1920	1560	bd00ace69478938b138bd67c937d68e563ef99e9e62c79120435af2176681859
+carpus_v1	review	unlabeled	review/unlabeled/66-LF-DLPMO.jpg				0	2815800	55	腕关节1（无病例报告）/66-LF-DLPMO.jpg	1920	1560	0be676d72db509d3e6ddd6c88704746a935b8a800f8bd8f187b2858422dad11b
+carpus_v1	review	unlabeled	review/unlabeled/67-LF-DP.jpg				0	2815800	56	腕关节1（无病例报告）/67-LF-DP.jpg	1920	1560	b92fcfaa74f8631a654a8fa5eae3e1243bd5f51ace1396e38dd7546e2894c5ce
+carpus_v1	review	unlabeled	review/unlabeled/68-LF-LM.jpg				0	2815800	57	腕关节1（无病例报告）/68-LF-LM.jpg	1920	1560	f4ffda6fe31ad766684c99145f20661c83e934e4288c22b38019557a2207eb8a
+carpus_v1	review	unlabeled	review/unlabeled/69-LF-DP.jpg				0	2815800	58	腕关节1（无病例报告）/69-LF-DP.jpg	1920	1560	e293600a89a743cbe955a128dd548eacdf40311155963a74448b924b02dd47f8
+carpus_v1	review	unlabeled	review/unlabeled/7-RH-DLPMO.jpg				0	2815800	59	腕关节1（无病例报告）/7-RH-DLPMO.jpg	1920	1560	9fb3eb7c47bcfc44dfa52909d21820c6bfa6d8dc55cacb9185bb6c1d2dc9c3bb
+carpus_v1	review	unlabeled	review/unlabeled/70-LF-DLPMO.jpg				0	2815800	60	腕关节1（无病例报告）/70-LF-DLPMO.jpg	1920	1560	352b10850126cda3e3c70d41a801856cb527838a9e9a1efcaeb0abf571bb17a2
+carpus_v1	review	unlabeled	review/unlabeled/71-LF-DLPMO.jpg				0	2815800	61	腕关节1（无病例报告）/71-LF-DLPMO.jpg	1920	1560	d4a63beeba56165143307f4bf2c3dd9c455f3cae2c6416228252a44bb1c19819
+carpus_v1	review	unlabeled	review/unlabeled/72-LF-DMPLO.jpg				0	2815800	62	腕关节1（无病例报告）/72-LF-DMPLO.jpg	1920	1560	00371a5e27eebd00dd1c944a280ed3045f494085c1f400fc67c6aea5ad9c3ac3
+carpus_v1	review	unlabeled	review/unlabeled/73-LF-DLPMO.jpg				0	2815800	63	腕关节1（无病例报告）/73-LF-DLPMO.jpg	1920	1560	ab2bd01aa9beb8f11861722dfa7582ffe2c9f00d467f18d9492c133a36e5a6f3
+carpus_v1	review	unlabeled	review/unlabeled/74-RF-LM.jpg				0	2815800	64	腕关节1（无病例报告）/74-RF-LM.jpg	1920	1560	11f4ec0b6036028874e54cf18d387645d8d53c1c6843325acbe09489b6e46392
+carpus_v1	review	unlabeled	review/unlabeled/75-LF-DLPMO.jpg				0	2815800	65	腕关节1（无病例报告）/75-LF-DLPMO.jpg	1920	1560	2fa358aa2f60947813c8ef5ff742816aa69489c6c0881202c8756fdac9795265
+carpus_v1	review	unlabeled	review/unlabeled/76-LF-LM.jpg				0	2815800	66	腕关节1（无病例报告）/76-LF-LM.jpg	1920	1560	b498ba273207d221ffa9509279647d6caf18eaf6416750809331006fb95efdc5
+carpus_v1	review	unlabeled	review/unlabeled/77-LF-DLPMO.jpg				0	2815800	67	腕关节1（无病例报告）/77-LF-DLPMO.jpg	1920	1560	f2be13dd123d0974cb3957774ea5e7246fe0cc902cd173d2f8ac3ed634d55c1b
+carpus_v1	review	unlabeled	review/unlabeled/8-RF-LM.jpg				0	2815800	68	腕关节1（无病例报告）/8-RF-LM.jpg	1920	1560	44b0a48eea29d93e0e827b755a65b45b96276c80b2e1886ec7fdf4e741f0b723
+carpus_v1	review	unlabeled	review/unlabeled/9-RF-DP.jpg				0	2815800	69	腕关节1（无病例报告）/9-RF-DP.jpg	1920	1560	d35417dc73f04f23e411940e06552c600e7619d526ded2b5d23e23359d5eca94
