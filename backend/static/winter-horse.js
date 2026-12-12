@@ -1,59 +1,7 @@
-// Side-on gallop. Lengths, footfalls, snow and rails share one world unit.
-// The origin travels with the barrel, at snow level. One tick is one stride.
-export const stride = 400;
-const tau = Math.PI * 2, {sin, cos, hypot} = Math;
-const mix = (a,b,t) => a + (b-a)*t;
-const smooth = (a,b,t) => {
-  const x = Math.min(1, Math.max(0, (t-a)/(b-a)));
-  return x*x*(3-2*x);
-};
-const footfalls = [0, .36, .15, .515]; // off hind, off fore, near hind, near fore
-const hind = [
-  // phase, hoof reach, clearance, pastern angle, femur angle
-  [0,48,0,.43,1.15], [.12,0,0,.32,.73], [.24,-48,0,.02,.14],
-  [.33,-76,15,-.59,-.19], [.415,-85,34,-1.19,-.32],
-  [.53,-68,53,-1.24,.06], [.66,-23,54,-.9,.72],
-  [.78,28,39,-.37,1.14], [.89,59,17,.24,1.34], [.95,61,6,.46,1.28], [1,48,0,.43,1.15]
-];
-const fore = [
-  // phase, hoof reach, clearance, pastern angle, elbow advance
-  [0,48,0,.49,15], [.12,0,0,.3,0], [.24,-48,0,-.2,-13],
-  [.31,-66,12,-.97,-16], [.4,-64,33,-1.71,-14],
-  [.49,-42,51,-2.24,-6], [.59,-15,62,-2.44,4],
-  [.685,14,57,-2.16,15], [.78,48,43,-1.03,23],
-  [.875,70,24,.15,24], [.945,65,8,.52,21], [1,48,0,.49,15]
-];
+import { horsePose } from "./winter-gait.js";
 
-// Periodic Hermite splines for the swing phase. Planted hooves travel at
-// exactly the snow's velocity until breakover, even when the torso pitches.
-function sample(keys, t) {
-  const end = keys.length-1, i = keys.findIndex(row=>row[0]>t)-1;
-  const a=keys[i], b=keys[i+1], before=keys[i-1] || keys[end-1], after=keys[i+2] || keys[1];
-  const dt=b[0]-a[0], u=(t-a[0])/dt;
-  const result = a.slice(1).map((value,k)=>{
-    const j=k+1;
-    let m=(b[j]-before[j])/(b[0]-before[0]+(i===0?1:0));
-    let n=(after[j]-value)/(after[0]-a[0]+(i===end-1?1:0));
-    if (j===1 && i===0) m=-stride;
-    if (j===1 && i===end-1) n=-stride;
-    if (j===2 && value===0) m=0;
-    if (j===2 && b[j]===0) n=0;
-    return mix(value,b[j],u*u*(3-2*u)) + dt*u*(1-u)*((1-u)*m-u*n);
-  });
-  if (t<=.24) { result[0]=48-stride*t; result[1]=0; }
-  return result;
-}
-
-// Solve the carpus / hock from the ends of the two long bones. The two
-// joints fold in opposite directions. Ease into extension near full reach.
-function joint([x,y], [u,v], a, b, sign) {
-  const dx=u-x, dy=v-y, d=Math.max(1,hypot(dx,dy));
-  const k=Math.min(.91,Math.max(.09,(a*a-b*b+d*d)/(2*d*d)));
-  const h2=a*a-k*k*d*d;
-  const lift=Math.sqrt((h2+Math.sqrt(h2*h2+400))/2)*sign/d;
-  return [x+k*dx+lift*dy,y+k*dy-lift*dx];
-}
-
+const tau=Math.PI*2, {sin,cos,hypot}=Math;
+const mix=(a,b,t)=>a+(b-a)*t;
 const paths = new Map();
 function paint(c,color,d,stroke=0) {
   if (!paths.has(d)) paths.set(d,new Path2D(d));
@@ -90,33 +38,7 @@ function bone(c,a,b,wide,narrow,color,lit=false) {
   c.restore();
 }
 
-function leg(c,pose,index) {
-  const {tick,project,air,fraction} = pose;
-  const near = index>=2, front = index%2===1;
-  const cycle = tick-footfalls[index];
-  const [reach,lift,angle,drive] = sample(front?fore:hind,cycle-Math.floor(cycle));
-  // During a bascule the knees fold up first, then the hocks tuck and
-  // the forelegs open for landing. Offset left and right for the lead.
-  const u=fraction+(near?-.043:.043);
-  const gather=front ? smooth(.12,.79,u) : smooth(.16,.85,u);
-  const tuck=front ? [mix(-22,16,gather),66,-2.34,18] :
-    [mix(-79,13,gather),mix(22,63,gather),-1.04,mix(-.31,1.16,gather)];
-  const f=front ? smooth(-.13,.15,u)*(1-smooth(.58,1.01,u)) :
-    smooth(.03,.34,u)*(1-smooth(.79,1.13,u));
-  const x=(front?65:-62) + mix(reach,tuck[0],f);
-  const y=-mix(lift,tuck[1],f)-air-(near?0:3);
-  const pastern=mix(angle,tuck[2],f), advance=mix(drive,tuck[3],f);
-  const hoof=[x-3*cos(pastern),y-6], ankle=[hoof[0]-14*sin(pastern),hoof[1]-14*cos(pastern)];
-  const origin=front ? project(67+advance*.58,-4) : project(-63,-9);
-  const upper=front ? project(51+advance,23+Math.abs(advance)*.17) :
-    [origin[0]+40*sin(advance),origin[1]+40*cos(advance)];
-  const knee=joint(upper,ankle,front?40:43,front?33:37,front?1:-1);
-  // A loaded forelimb locks almost straight. As the hoof lifts the
-  // carpus is free to flex forward again.
-  if (front) {
-    const load=(1-smooth(0,32,lift))*(1-f);
-    for (let i=0;i<2;i++) knee[i]=mix(knee[i],mix(upper[i],ankle[i],.55),.94*load);
-  }
+function leg(c,{near,front,origin,upper,knee,ankle,hoof,pastern}) {
   const coat=near?"#18353f":"#0b202d", black=near?"#0e2732":"#0b1c28";
   const sock=(near!==front);
   bone(c,origin,upper,front?18:24,front?9:12,coat);
@@ -137,9 +59,9 @@ function leg(c,pose,index) {
   c.restore();
 }
 
-function tail(c,t,breeze) {
-  c.save(); c.translate(-86,-17); c.rotate(.04*sin(t*2)-.05*breeze);
-  const flow=(x,i)=>x*(.24+.16*sin(3*x-1.3*t+i*.31))+.23*Math.sin(i*.73)*x*x;
+function tail(c,t,breeze,pitch) {
+  c.save(); c.translate(-86,-17); c.rotate(.086*sin(t-.62)-.14*breeze-.68*pitch);
+  const flow=(x,i)=>x*(.235+.21*sin(4*x-1.03*t+i*.105))+.16*Math.sin(i*.73)*x*x;
   // Each lock lags the root by its distance down the tail.
   for (let i=0;i<17;i++) {
     const w= i<6?8:1.65, len=80+19*sin(i*4.32)+i*.62;
@@ -166,16 +88,16 @@ function torso(c,t) {
   c.restore();
 }
 function muscles(c,pose) {
-  const {tick} = pose;
-  const twist=sin(tau*(tick-.15));
-  c.save(); c.translate(-63,-7); c.rotate(twist*.16);
+  const {legs} = pose;
+  const twist=(legs[2].upper[0]-legs[2].origin[0])/40;
+  c.save(); c.translate(-63,-7); c.rotate(-twist*.36);
   paint(c,shade(c,2,-27,0,32,"#4d7280","#2d5363","#18353f"),
     "M-28 10 C-38-14-18-28 0-26 Q25-27 30-12 C12-14 20 9 3 18 Q-21 37-28 10");
   paint(c,"#87adb274","M-27-7 Q-12-34 15-21 C3-22-3-14-7-8 Q-15-16-27-7");
   paint(c,"#173441","M15-13 Q23 4 1 24 Q13 10 15-13");
   paint(c,"#547282","M-22 11 Q-26-2-15-7 Q-19-1-22 11");
   c.restore();
-  c.save(); c.translate(61,-5); c.rotate(-.24*cos(tau*(tick-.51)));
+  c.save(); c.translate(61,-5); c.rotate((legs[3].origin[0]-legs[3].upper[0])*.016-.26);
   paint(c,shade(c,-16,-24,11,23,"#355867","#2b5261","#18353f"),"M-15 16 Q-25 1-15-27 Q-4-31 10-15 C23-9 21 9 12 21 Q-5 35-15 16");
   paint(c,"#74969b80","M-9-22 Q15-12 11 6 Q10-2 0-3Z");
   paint(c,"#102c38","M-17-11 Q-19 15-3 24 Q-23 16-17-11");
@@ -214,7 +136,7 @@ function scarf(c,t,angle) {
   // Red wool, two unequal ends, a gold selvedge and a swinging sleigh bell.
   for (let j=0;j<2;j++) {
     const len=j?92:67;
-    const at=(u,h)=>[28-u*len,-30+u*(j?-6:5)+u*6*sin(6*u-t*1.12+2*j)
+    const at=(u,h)=>[28-u*len,-30+u*(j?-6:5)+u*9*sin(6*u-t*1.12+2*j)+u*angle*len*.8
       +u*2*sin(12*u-t*1.7)+h*(j?11:9)];
     c.fillStyle=j?"#e34e38":"#a4272a";
     c.beginPath();
@@ -239,9 +161,10 @@ function scarf(c,t,angle) {
   c.restore();
 }
 function neck(c,pose) {
-  const {tick,fraction}=pose, t=tick*tau;
-  const arch=sin(Math.PI*Math.max(0,Math.min(1,fraction)));
-  const nod=-.035*cos(t)+.25*arch;
+  const {tick,arc,pitch}=pose, t=tick*tau;
+  // Poll trails the withers as the forelegs reach, then rocks back
+  // through support. The muzzle counter-rotates to hold the gaze.
+  const nod=.039-.089*cos(t-.38)-pitch*.42+.19*arc;
   c.save(); c.translate(34,-9); c.rotate(nod);
   paint(c,shade(c,25,-54,59,-13,"#628891","#305868","#173643","#0f2835"),
     "M-16-23 C21-28 26-69 70-73 Q90-78 94-59 C58-45 75 4 45 30 Q47-1-16-23");
@@ -250,7 +173,7 @@ function neck(c,pose) {
   paint(c,"#132f3e","M64-51 Q49-16 34-12 Q58-16 64-51");
   for(let i=0;i<16;i++) {
     const u=i/16, x=80-63*u, y=-71+46*u*u;
-    const wave=sin(t*1.33+i*.46)*6;
+    const wave=sin(t*1.19-i*.35)*5.5 + cos(.62*t-i*.47)*2.5;
     c.save(); c.translate(x,y); c.rotate(-.04+sin(t+u*4)*.06); c.scale(.65+.41*u+.12*cos(1.64*i),1);
     c.fillStyle=i%3?"#0d2632":"#193847"; c.beginPath();
     c.moveTo(5,-2); c.bezierCurveTo(-17,-12,-24,3+wave,-58,3+wave);
@@ -259,7 +182,7 @@ function neck(c,pose) {
     c.moveTo(0,-2); c.bezierCurveTo(-15,-9,-25,5+wave,-49,3+wave); c.stroke();
     c.restore();
   }
-  c.save(); c.translate(79,-69); c.rotate(.03+.066*sin(t+.44)-.2*arch);
+  c.save(); c.translate(79,-69); c.rotate(.015-.62*nod-.36*pitch+.065*sin(t+.85));
   // Short breath clouds start at the nostril in local head space.
   for(let j=0;j<5;j++) {
     const p=(tick*.54-j*.044+2)%1;
@@ -275,24 +198,23 @@ function neck(c,pose) {
   c.restore();
 }
 
+
 export function drawHorse(c,tick,jumpStart) {
-  const fraction=(tick-jumpStart-.32)/1.04;
-  const u=Math.max(0,Math.min(1,fraction));
-  const air=4*u*(1-u)*84;
-  const t=tau*tick;
-  const pitch=mix(-.081*sin(t+.48),-.27+.5*smooth(.08,.99,u),
-    smooth(-.18,.09,fraction)*(1-smooth(.89,1.2,fraction)));
-  const y=-110+5.3*sin(t-.82)-3.6*cos(2*t+.6)-air;
-  const project=(x,v)=>[x*cos(pitch)-v*sin(pitch), y+x*sin(pitch)+v*cos(pitch)];
-  const pose={tick,project,pitch,air,fraction};
+  const pose=horsePose(tick,jumpStart);
+  const {air,y,pitch,stretch,legs}=pose, t=tau*tick;
   c.save(); c.lineJoin="round"; c.lineCap="round";
-  oval(c,0,0,123+air*.34,7+air*.05,`rgba(39,88,101,${.25-air*.002})`);
-  leg(c,pose,0); leg(c,pose,1);
-  c.save(); c.translate(0,y); c.rotate(pitch);
-  tail(c,t,air/84); torso(c,t);
+  const depth=Math.max(0,(-y-103)/98);
+  oval(c,0,0,112*stretch+air*.2,8+air*.05,`rgba(39,88,101,${.25-.18*depth})`);
+  for(const {hoof:[x,h]} of legs) {
+    const pressure=Math.max(0,1+(h+6)/22);
+    if(pressure) oval(c,x,0,19,2.2,`rgba(37,78,93,${.29*pressure})`);
+  }
+  leg(c,legs[0]); leg(c,legs[1]);
+  c.save(); c.translate(0,y); c.rotate(pitch); c.scale(stretch,1);
+  tail(c,t,air/82,pitch); torso(c,t);
   c.restore();
-  leg(c,pose,2); leg(c,pose,3);
-  c.translate(0,y); c.rotate(pitch);
+  leg(c,legs[2]); leg(c,legs[3]);
+  c.translate(0,y); c.rotate(pitch); c.scale(stretch,1);
   muscles(c,pose); neck(c,pose);
   c.restore();
 }

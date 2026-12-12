@@ -1,3 +1,4 @@
+import {analysisFor, caseSlot} from "./analysis.js";
 import {largestQuadrilateral} from "./static/polygon.js";
 // Synchronous edits run inside the case store's IndexedDB write transaction.
 function fail(status, message) {
@@ -108,7 +109,7 @@ function writeReport(record, body, sign, actor, now, publicCase) {
   if (sign) {
     Object.assign(record, {status:"reviewed", review_note:conclusion, reviewed_at:now, reviewer:actor, empty_review_confirmed:empty});
     const source = publicCase(record);
-    const keys = ["id","horse_name","comment","created_by","created_at","images","report","screening","detections",
+    const keys = ["id","slot_id","horse_name","comment","created_by","created_at","images","report","screening","detections",
       "model","threshold","analyzed_at","reviewer","reviewed_at","empty_review_confirmed"];
     record.signed_evidence = structuredClone(Object.fromEntries(keys.map(key => [key,source[key]])));
     for (const image of record.signed_evidence.images) delete image.url;
@@ -155,18 +156,32 @@ function field(label, value) {
 
 const coords = points => points.map(p => "(" + p.x + ", " + p.y + ")").join("、");
 
+function filmAnalysis(result) {
+  if (!result) return "<p>此片未进行模型分析，仅供对照。</p>";
+  const film = result.screening;
+  const boxes = result.detections.map((box,i) => {
+    const location = [box.x1,box.y1,box.x2,box.y2].every(Number.isFinite)
+      ? coords([{x:box.x1,y:box.y1},{x:box.x2,y:box.y2}]) + " px" : "未记录坐标";
+    return field("候选 " + (i+1), "分数 " + box.score + " · " + location);
+  }).join("");
+  return (film ? field("整片筛查模型",film.model) + field("筛查分数",film.score) + field("提示阈值",film.threshold) +
+    field("筛查结果",film.predicted_positive ? "达到提示阈值" : "低于提示阈值") : field("整片筛查",null)) +
+    field("定位模型",result.model) +
+    (result.model?.includes("-exp-") ? field("版本说明","研究实验版，未验证马匹级泛化，不替代默认 V2。未证明更准确或临床可用。") : "") +
+    field("候选阈值",result.threshold) + field("候选区域",result.detections.length + " 个") + boxes +
+    field("分析时间",result.analyzed_at);
+}
+
 function reportDocument(record) {
   const data = record.signed_evidence || record;
-  const film = data.screening;
   const images = data.images.map((im,i) => '<section><h3>' + (i ? "附图 " + i : "主图") + ' · ' + escape(im.filename) + '</h3>' +
     field("投照与尺寸", im.projection + " · " + im.width + " × " + im.height + " px") + field("影像质量",im.quality) +
+    filmAnalysis(analysisFor(data, im)) +
     im.annotations.map((mark,n) => field("人工标注 " + (n+1), mark.label + " · " +
       (mark.kind === "rectangle" ? "矩形" : mark.points.length === 4 ? "四边形" : "多边形") +
       " · " + coords(mark.points) + " px · " + mark.updated_by)).join("") +
     im.measurements.map((m,n) => field("人工测量 " + (n+1), (m.kind === "angle" ? "角度" : "距离") + " · " + m.value.toFixed(2) +
       " " + m.unit + " · " + coords(m.points) + " px · " + m.created_by)).join("") + '</section>').join("");
-  const boxes = data.detections.map((box,i) => field("候选 " + (i+1), "分数 " + box.score + " · " +
-    coords([{x:box.x1,y:box.y1},{x:box.x2,y:box.y2}]) + " px")).join("");
   return '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<meta http-equiv="Content-Security-Policy" content="default-src \'none\';style-src \'unsafe-inline\'">' +
     '<title>' + escape(data.id) + ' 影像复核报告</title><style>body{max-width:800px;margin:auto;padding:28px;font:16px/1.6 system-ui,sans-serif;color:#203b31;overflow-wrap:anywhere}header{border-bottom:2px solid #265b46}p{white-space:pre-wrap;margin:.45em 0}h2,h3{break-after:avoid}section{margin-bottom:1.2em}@media print{body{padding:0;font-size:10.5pt}}</style>' +
@@ -176,13 +191,8 @@ function reportDocument(record) {
     field("登记时间",data.created_at) + field("就诊备注",data.comment) + '<h2>人工复核</h2>' +
     field("影像所见",data.report.findings) + field("复核结论",data.report.conclusion) +
     (data.empty_review_confirmed ? '<p>复核人已二次确认两项留空。</p>' : '') +
-    field("复核人",data.reviewer) + field("签署时间",data.reviewed_at) + '<h2>模型辅助分析（主图）</h2>' +
-    (film ? field("整片筛查模型",film.model) + field("筛查分数",film.score) + field("提示阈值",film.threshold) +
-      field("筛查结果",film.predicted_positive ? "达到提示阈值" : "低于提示阈值") : field("整片筛查",null)) +
-    field("定位模型",data.model) +
-    (data.model?.includes("-exp-") ? field("版本说明","研究实验版，未验证马匹级泛化，不替代默认 V2。未证明更准确或临床可用。") : "") +
-    field("候选阈值",data.threshold) + field("候选区域",data.detections.length + " 个") + boxes +
-    field("分析时间",data.analyzed_at) + '<p>模型输出仅供人工阅片参考。</p><h2>检查影像与阅片记录</h2>' + images + '</main></html>';
+    field("复核人",data.reviewer) + field("签署时间",data.reviewed_at) + '<h2>检查影像与阅片记录</h2>' +
+    field("检查项目",caseSlot(data)) + '<p>模型输出仅供人工阅片参考。</p>' + images + '</main></html>';
 }
 
 // Canvas preserves the raster. Insert the same UTF-8 annotation legend as the Python PNG export.

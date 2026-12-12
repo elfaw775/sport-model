@@ -34,6 +34,7 @@ def test_signed_report_freezes_evidence_and_downloads_offline(team, tmp_path, mo
     for value in ("追风 &lt;HF&gt;", "DINO-ref", ".1788", detector.MODEL_ID, "0.34", "朱诗嘉",
                   "附图 1", "5.00 px", "疑似区域 &lt;1&gt;", "主图可见 &lt;候选&gt;", "建议复查"):
         assert value in result.text
+    assert result.text.count("DINO-ref") == 2
     assert "签署时保存" in result.text and "<候选>" not in result.text
     assert team.patch(path, json={"horse_name": "补录名"}).status_code == 200
     assert append_image(team, path, picture(75, 90)).status_code == 201
@@ -46,6 +47,8 @@ def test_signed_report_freezes_evidence_and_downloads_offline(team, tmp_path, mo
         assert detail["horse_name"] == "补录名"
         assert len(detail["images"]) == 3 and len(detail["signed_evidence"]["images"]) == 2
         assert detail["signed_evidence"]["horse_name"] == "追风 <HF>"
+        assert detail["signed_evidence"]["slot_id"] == case["slot_id"]
+        assert detail["images"][2]["analysis"] is None
         assert detail["signed_evidence"]["images"] == signed.json()["images"]
         assert other.get(download).content == result.content
     monkeypatch.setenv("SPORT_MODEL_USERNAME", "other")
@@ -71,6 +74,7 @@ def test_blank_and_legacy_reports(team, tmp_path, monkeypatch):
     # Older workbenches kept the review and score without a signature snapshot or box coordinates.
     with sqlite3.connect(tmp_path / "cases.sqlite3") as db:
         db.execute("DELETE FROM signed_reports")
+        db.execute("DELETE FROM image_analyses")
         db.execute("""UPDATE cases SET screening=NULL, detections='[{"score":0.45}]'""")
     assert team.get(path + "?include_signed_evidence=true").json()["signed_evidence"] is None
     legacy = team.get(path + "/report/download")

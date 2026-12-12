@@ -1,5 +1,5 @@
 import * as ort from "./ort/ort.wasm.min.mjs";
-import {detector, getCatalog, sha256} from "./detectors.js";
+import {detector, detectorForSlot, getCatalog, sha256} from "./detectors.js";
 
 ort.env.wasm.numThreads = 1;
 ort.env.wasm.proxy = false;
@@ -145,16 +145,19 @@ async function loadSession(filename, digest, label) {
 
 async function loadScreening() {
   self.postMessage({id:jobId, stage:"正在读取筛查模型配置…"});
-  let manifest;
-  try {
+  const catalog = await getCatalog();
+  let manifest = catalog.screening;
+  if (!manifest) {
+    // Compatibility with the original single-screening-model catalog.
     const response = await fetch(new URL("./models/dinov2-fetlock-84.json", import.meta.url), {signal:AbortSignal.timeout(30000)});
-    if (!response.ok) throw new Error("HTTP " + response.status);
+    if (!response.ok) throw new Error("筛查模型配置读取失败，HTTP " + response.status);
     manifest = await response.json();
-  } catch (error) {
-    throw new Error("筛查模型配置读取失败，请检查网络后重试。（" + error.message + "）");
+    if (manifest.file !== "dinov2-fetlock-84.onnx" ||
+        manifest.model_id !== "DINOv2-Small-refit84@" + catalog.screening_sha256.slice(0,12)) {
+      throw new Error("历史筛查模型配置无效");
+    }
   }
-  if (manifest.file !== "dinov2-fetlock-84.onnx" || manifest.sha256 !== (await getCatalog()).screening_sha256 ||
-      manifest.model_id !== "DINOv2-Small-refit84@" + manifest.sha256.slice(0,12) ||
+  if (!manifest.model_id || !manifest.file || manifest.sha256 !== catalog.screening_sha256 ||
       !(manifest.threshold > 0 && manifest.threshold < 1)) throw new Error("整片筛查配置无效");
   const dino = await loadSession(manifest.file, manifest.sha256, "DINOv2 筛查模型");
   return {dino, manifest};
@@ -298,8 +301,9 @@ function decode(output, image, box, threshold) {
 // All requests run through the serial chain below. Never release a session during run().
 async function prepare(key) {
   const spec = await detector(key);
+  await detectorForSlot(spec.slot_id, spec.key);
   screening ??= await loadScreening();
-  if (active?.spec.key !== key) {
+  if (active?.spec.key !== spec.key) {
     if (active) {
       const previous = active;
       active = undefined;
@@ -334,7 +338,7 @@ async function infer(blob, key) {
 }
 
 let pending = Promise.resolve();
-self.onmessage = ({data:{id,type,blob,key="v2"}}) => {
+self.onmessage = ({data:{id,type,blob,key}}) => {
   pending = pending.then(async () => {
     jobId = id;
     try {

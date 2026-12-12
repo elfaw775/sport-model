@@ -1,3 +1,4 @@
+import { filmAnalysis, filmName, signalText } from "./study-results.js";
 import {largestQuadrilateral} from "./polygon.js";
 
 const escape = value => String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"}[char]));
@@ -41,7 +42,7 @@ function toolButton(name, label, attribute, text = false) {
   return `<button type="button" data-${attribute}="${name}" aria-label="${label}" title="${label}">${icon(name)}${text ? `<span>${label}</span>` : ""}</button>`;
 }
 
-export function mountViewer(container, record, {api, onUpload, onReport, reviewButton}) {
+export function mountViewer(container, record, {api, onUpload, onReport, reviewButton, resultsHost, onSelect, site}) {
   const signals = new AbortController();
   const listen = (event, fn) => container.addEventListener(event, fn, {signal:signals.signal});
   const find = sel => container.querySelector(sel);
@@ -104,7 +105,7 @@ export function mountViewer(container, record, {api, onUpload, onReport, reviewB
     find(".film-list").innerHTML = images().map((image, index) => `<button type="button" class="film-card" data-image-id="${escape(image.id)}"
       aria-pressed="${image.id === panes[active]}" aria-label="查看第 ${index + 1} 张 ${escape(image.filename)}">
       <span class="film-thumb"><img src="${escape(image.url)}" alt=""><b>${sequence(index)}</b></span>
-      <strong>${image.id === "primary" ? "主图" : "附图"} · ${escape(image.projection)}</strong><small title="${escape(image.filename)}">${escape(image.filename)}</small></button>`).join("");
+      <strong>${escape(filmName(image))} · ${escape(image.projection)}</strong><small title="${escape(image.filename)}">${escape(image.filename)}</small></button>`).join("");
     const button = find("#viewer-compare");
     button.disabled = images().length < 2;
     button.title = button.disabled ? "至少需要两张影像才能对照" : "双片对照";
@@ -125,7 +126,7 @@ export function mountViewer(container, record, {api, onUpload, onReport, reviewB
   function drawCanvases() {
     find(".view-panes").innerHTML = (compare ? ["left","right"] : ["left"]).map(pane => {
       const image = imageById(panes[pane]);
-      const sourceTag = image.id === "primary" ? "主图" : "附图";
+      const sourceTag = escape(filmName(image));
       return `<div class="film-stage" data-pane="${pane}" data-image-id="${escape(image.id)}" tabindex="0" aria-label="${sourceTag} ${escape(image.filename)}">
         <svg class="radiograph" aria-label="影像与阅片标记" role="img"><g class="image-space">
           <image href="${escape(image.url)}" width="${Number(image.width)}" height="${Number(image.height)}"/>
@@ -161,7 +162,7 @@ export function mountViewer(container, record, {api, onUpload, onReport, reviewB
   }
   function drawOverlays(pane) {
     const stage = paneNode(pane), image = imageById(panes[pane]);
-    const boxes = image.id === "primary" ? (record.detections || []) : [];
+    const boxes = filmAnalysis(record, image)?.detections || [];
     const boxLayer = stage.querySelector(".detection-boxes");
     boxLayer.style.display = showBoxes ? "" : "none";
     boxLayer.innerHTML = boxes.map((box,i) => `<rect x="${Number(box.x1)}" y="${Number(box.y1)}" width="${Number(box.x2)-Number(box.x1)}" height="${Number(box.y2)-Number(box.y1)}"><title>AI 候选 ${sequence(i)} · 定位分数 ${Number(box.score).toFixed(3)}</title></rect>`).join("");
@@ -190,15 +191,19 @@ export function mountViewer(container, record, {api, onUpload, onReport, reviewB
   }
   function inspector() {
     const image = currentImage();
+    onSelect?.(image);
+    const result = filmAnalysis(record, image);
+    const boxesVisible = result?.detections?.length || (compare && ["left","right"].some(pane =>
+      filmAnalysis(record, imageById(panes[pane]))?.detections?.length));
     const projection = image.projection || "未确认", quality = image.quality || "未确认";
     const locked = readonly() ? " disabled" : "";
-    find(".inspector-info").innerHTML = `<div class="viewer-section-title"><h2>影像信息</h2><small>${image.id === "primary" ? "分析主图" : "对照附图"}</small></div>
-      <p class="inspector-file" title="${escape(image.filename)}">${escape(image.filename)}<small>${Number(image.width)} × ${Number(image.height)} px · ${escape(record.body_part || "球节")}</small></p>
+    find(".inspector-info").innerHTML = `<div class="viewer-section-title"><h2>影像信息</h2><small>${escape(filmName(image))}</small></div>
+      <p class="inspector-file" title="${escape(image.filename)}">${escape(image.filename)}<small>${Number(image.width)} × ${Number(image.height)} px · ${escape(site || record.body_part)}${onSelect ? "<br>" + signalText(result) : ""}</small></p>
       <form id="viewer-metadata"><label>投照方向<select name="projection"${locked}>${choices(projections,projection)}</select></label>
       <label>影像质量<select name="quality"${locked}>${choices(qualities,quality)}</select></label>
       ${readonly() ? "" : '<button type="submit" class="metadata-save">保存影像信息</button>'}</form>
       ${image.metadata_reviewer ? `<small class="metadata-by">核对人 · ${escape(image.metadata_reviewer)}</small>` : ""}
-      ${image.id === "primary" && record.detections?.length ? `<label class="overlay-switch"><input type="checkbox" id="viewer-boxes" ${showBoxes ? "checked" : ""}> 显示 AI 候选框</label>` : ""}`;
+      ${boxesVisible ? `<label class="overlay-switch"><input type="checkbox" id="viewer-boxes" ${showBoxes ? "checked" : ""}> 显示 AI 候选框${compare ? "（双片）" : ""}</label>` : ""}`;
     const saved = image.measurements || [];
     const annotations = image.annotations || [];
     find(".inspector-annotations").innerHTML = `<div class="viewer-section-title"><h2>人工标注</h2><span class="film-count">${annotations.length}</span></div>
@@ -216,7 +221,9 @@ export function mountViewer(container, record, {api, onUpload, onReport, reviewB
   function syncTools() {
     const view = state(active);
     const drawing = annotationTool(tool), draftActive = drawing && (points.length || editRevision || find("#viewer-annotation-form").elements.label.value.trim());
-    if (reviewButton) reviewButton.disabled = Boolean(pending || draftActive || points.length);
+    const busy = Boolean(pending || draftActive || points.length);
+    if (reviewButton) reviewButton.disabled = busy;
+    if (resultsHost) for (const button of resultsHost.children) button.disabled = busy;
     const form = find("#viewer-annotation-form");
     form.hidden = !drawing;
     form.elements.label.disabled = pending;
@@ -317,12 +324,22 @@ export function mountViewer(container, record, {api, onUpload, onReport, reviewB
     if (key === "reset") Object.assign(view, newView());
     applyView(active);syncTools();
   }
+  resultsHost?.addEventListener("click", event => {
+    const button = event.target.closest("[data-result-image]");
+    if (!button || button.disabled) return;
+    const id = button.dataset.resultImage;
+    const pane = compare && panes.right === id ? "right" : panes.left === id ? "left" : active;
+    tool = "pan";
+    originalOnly = false;
+    showBoxes = true;
+    choose(pane, id);
+  }, {signal:signals.signal});
   reviewButton?.addEventListener("click", () => {
     if (reviewButton.disabled) return;
     const pane = compare && panes.right === "primary" ? "right" : "left";
     tool = "pan";
-    showBoxes = Boolean(record.detections?.length);
-    originalOnly = !showBoxes;
+    showBoxes = true;
+    originalOnly = images().length === 1 && !filmAnalysis(record, imageById("primary"))?.detections?.length;
     views.set("primary", newView());
     choose(pane, "primary");
     const stage = paneNode(pane);

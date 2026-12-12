@@ -4,7 +4,7 @@
 
 [简体中文](README.md)
 
-Take a sport horse fetlock radiograph from upload to signed review. **DINOv2** screens the primary film, **YOLO11s** marks candidate regions, and the reviewer checks the image and can add annotations before signing. Both models run in the browser.
+Take a sport horse fetlock radiograph from upload to signed review. **DINOv2** screens each film, **YOLO11s** marks candidate regions, and the reviewer checks the image and can add annotations before signing. Both models run in the browser.
 
 **Run a case** Sign in with `wangyiyi` / `wangyiyisportsHorse`. Choose **film 16**, confirm the projection and image quality, then click **用此样片新建检查** and **开始分析**. This lateral view produces two candidate boxes. The first run downloads about 141 MB of weights and runtime.
 
@@ -37,7 +37,7 @@ Both detectors were scored at a 0.15 confidence threshold and IoU ≥ 0.50. Imag
 
 | Component | Input and output |
 | --- | --- |
-| **DINOv2 Small · whole-film screening** | A frozen visual encoder and a fitted classifier score the primary radiograph on a 336 × 336 canvas. A score at or above the operating threshold flags the image for review. |
+| **DINOv2 Small · whole-film screening** | A frozen visual encoder and a fitted classifier score each radiograph on a 336 × 336 canvas. A score at or above the operating threshold flags the image for review. |
 | **YOLO11s · localization** | The detector runs at 640 × 640 and returns box coordinates and scores. During retraining, 66 rotated annotations were converted to enclosing rectangles using their recorded angles. The deployed box threshold is 0.20. |
 
 Each case keeps both model versions, thresholds and outputs alongside the review. The same ONNX weights run in the browser on GitHub Pages and on CPU in the Python service. [Screening model and preprocessing](backend/models/dinov2-fetlock-84.json) · [Detection code](backend/detector.py) · [Label conversion and training](training/README.md)
@@ -54,9 +54,9 @@ Each case keeps both model versions, thresholds and outputs alongside the review
 <summary><strong>Case workflow, annotations and exports</strong></summary>
 
 1. **Sign in.** In the Chinese-language workbench, select `wangyiyi` and enter `wangyiyisportsHorse` (capital **H**). The other demo accounts are `zhushijia`, `alimire` and `liqihang`, each with its username followed by `sportsHorse` as its password.
-2. **Choose a radiograph.** The new examination page offers practice films **16, 23, 56 and 8**. Select a thumbnail, check the projection and confirm image quality, then click **用此样片新建检查** to create a numbered case. You can also draw from the 84-film library or upload a PNG, JPEG or WebP. The first image is the primary view. Additional views can be compared side by side.
-3. **Run the analysis.** Check the primary image and run both models. Start with **16** for a film with two candidate boxes. Then try **23** for a positive whole-film screen with no boxes. The first browser run downloads about **141 MB** of weights and runtime. **提前准备模型** preloads them before a presentation.
-4. **Review and archive.** Inspect the original, measure distances or angles, and optionally add a rectangle or four-point region. Sign the report, then archive the case. A blank review requires a second confirmation. Search the case history by its EV number to reopen the signed report.
+2. **Choose a radiograph.** The new examination page offers practice films **16, 23, 56 and 8**. Select a thumbnail, check the projection and confirm image quality, then click **用此样片新建检查** to create a numbered case. You can also draw from the 84-film library or upload a PNG, JPEG or WebP. Upload all views for this examination before running the models. You can compare two films side by side.
+3. **Run the analysis.** Both models run on each image. Results are saved together once the whole batch succeeds. Images added later and historical attachments without results are marked for comparison only. Start with **16** for a film with two candidate boxes. Then try **23** for a positive whole-film screen with no boxes. The first browser run downloads about **141 MB** of weights and runtime. **提前准备模型** preloads them before a presentation.
+4. **Review and archive.** Inspect the results for each original, measure distances or angles, and optionally add a rectangle or four-point region. Sign the report, then archive the case. A blank review requires a second confirmation. Search the case history by its EV number to reopen the signed report.
 
 The viewer can export an offline printable report. For a reviewed image with both AI and manual regions, download a combined, AI-only or manual-only overlay as a PNG or as a CVAT COCO 1.0 dataset with the source image and annotations.
 
@@ -103,7 +103,7 @@ py -3.12 -m venv .venv
 | Training and reproducibility | [Whole-film experiments](image-study/README.md) · [Detection experiments](training/README.md) |
 | Pages release | [Build script](scripts/build-pages.py) · [Deploy workflow](.github/workflows/deploy.yml) · [Legacy YOLO viewer](https://elfaw775.github.io/sport-model/legacy/) |
 
-With the Python environment active, run `python -m pip install pytest httpx` and `python -m pytest -q backend/tests`. To exercise the full case workflow in Chrome, install the JavaScript dependencies with `pnpm install --frozen-lockfile` and run `node scripts/smoke-visits.mjs`. Set `CHROME_BIN` and `PYTHON` if needed. The Pages workflow builds and packages the clinical workbench, both models, samples and legacy viewer on pushes to `main`.
+With the Python environment active, run `python -m pip install pytest httpx` and `python -m pytest -q backend/tests`. To exercise the full case workflow in Chrome, install the JavaScript dependencies with `pnpm install --frozen-lockfile` and run `node scripts/smoke-visits.mjs`. Set `CHROME_BIN` and `PYTHON` if needed. Run `pnpm test` for browser module tests. Pull requests and pushes to `main` run both test suites and the Pages build. Only `main` deploys the workbench, model chunks, samples and legacy viewer.
 
 [Open an issue](https://github.com/elfaw775/sport-model/issues) to report a bug or propose a change. A sample film number, browser or Python version, and steps to reproduce help maintainers investigate.
 

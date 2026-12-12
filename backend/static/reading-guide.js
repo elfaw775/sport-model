@@ -1,44 +1,44 @@
-function interpretation(screening, count) {
+function interpretation(screening, count, film) {
+  const onFilm = film === "主图" ? "主图上" : film + " 上";
   const locations = count ? `定位到 ${count} 处候选区域` : "未定位到候选区域";
   if (!screening) {
     return {
       title: `历史记录：${locations}`,
-      next: count ? "本次仅保存了定位结果。请核对主图上的 AI 候选框，并复核整张片。" : "本次仅保存了定位结果。请查看整张原片。"
+      next: count ? `本次仅保存了定位结果。请核对${onFilm}的 AI 候选框，并复核整张片。` : "本次仅保存了定位结果。请查看整张原片。"
     };
   }
   const finding = screening.predicted_positive ? "整片提示可疑" : "整片未触发提示";
   let next;
   if (count) {
     next = screening.predicted_positive
-      ? "先核对主图上编号的 AI 候选框，再查看其余区域。"
-      : "定位模型单独给出了提示。请逐一核对主图上编号的 AI 候选框，再查看其余区域。";
+      ? `先核对${onFilm}编号的 AI 候选框，再查看其余区域。`
+      : `定位模型单独给出了提示。请逐一核对${onFilm}编号的 AI 候选框，再查看其余区域。`;
   } else {
     next = screening.predicted_positive
-      ? "筛查模型提示了整张片，具体位置需要人工查找。请通览主图，可用矩形或四点四边形标出可疑处。"
-      : "请按常规复核整张主图，并记录人工所见。";
+      ? `筛查模型提示了整张片，具体位置需要人工查找。请通览${film}，可用矩形或四点四边形标出可疑处。`
+      : `请按常规复核整张${film}，并记录人工所见。`;
   }
   return {title: `${finding}，${locations}`, next};
 }
 
 function modelSummary(record, escapeHTML, showScreening) {
   if (!record.model) return "";
-  const name = record.model === "YOLO11s-fetlock-640@61286f939c6a" ? "球节定位" : "定位模型";
   return `<div class="model-version">
-    <b>${escapeHTML(name)}</b> <code>${escapeHTML(record.model)}</code>
+    <b>定位模型</b> <code>${escapeHTML(record.model)}</code>
     ${Number.isFinite(record.threshold) ? " <span>· 定位阈值 " + record.threshold.toFixed(2) + "</span>" : ""}
     ${showScreening && record.screening ? `<span class="screening-version"><code>${escapeHTML(record.screening.model)}</code> <span>· 筛查阈值 ${Number(record.screening.threshold).toPrecision(5)}</span></span>` : ""}
   </div>`;
 }
 
 /** The same stored evidence is shown in the viewer and in the review report. */
-export function readingGuide(record, escapeHTML, showNext = true, comparison = "") {
+export function readingGuide(record, escapeHTML, showNext = true, comparison = "", film = "主图") {
   const boxes = record.detections || [];
   const screening = record.screening;
-  const {title, next} = interpretation(screening, boxes.length);
+  const {title, next} = interpretation(screening, boxes.length, film);
   const scores = boxes.map((box, i) => `AI 候选 ${String(i+1).padStart(2,"0")}：${Number(box.score).toFixed(3)}`);
   return `<div class="reading-guide">
     <h3 class="reading-title">${title}</h3>
-    ${showNext ? `<p class="reading-next">${record.status === "reviewed" ? (record.empty_review_confirmed ? "报告已签署，复核人已确认本次人工所见与结论留空。" : "报告已签署，请查阅复核人填写的内容。") : next}</p>` : ""}
+    ${showNext ? `<p class="reading-next">${record.status === "reviewed" ? (record.empty_review_confirmed ? "报告已签署，复核人已确认本次人工所见与结论留空。" : "报告已签署，请查阅复核人填写的内容。") : escapeHTML(next)}</p>` : ""}
     ${modelSummary(record, escapeHTML, !showNext)}${comparison}
     <details class="model-evidence"><summary>查看模型分数与判断依据</summary>
       <dl>

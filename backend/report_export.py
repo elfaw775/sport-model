@@ -4,7 +4,7 @@ from html import escape
 
 
 def signed_evidence(case):
-    fields = ("id", "horse_name", "comment", "created_by", "created_at", "images", "report",
+    fields = ("id", "slot_id", "horse_name", "comment", "created_by", "created_at", "images", "report",
               "screening", "detections", "model", "threshold", "analyzed_at", "reviewer",
               "reviewed_at", "empty_review_confirmed")
     return {field: case[field] for field in fields}
@@ -24,11 +24,34 @@ def point_list(points):
     return "、".join(f"({p['x']:g}, {p['y']:g})" for p in points)
 
 
+def film_analysis(result):
+    if not result:
+        return "<p>此片未进行模型分析，仅供对照。</p>"
+    parts = []
+    film = result["screening"]
+    if film:
+        verdict = "达到提示阈值" if film["predicted_positive"] else "低于提示阈值"
+        parts.append(table(("整片筛查模型", "筛查分数", "提示阈值", "结果"),
+                           [(film["model"], film["score"], film["threshold"], verdict)]))
+    else:
+        parts.append("<p>此记录未保存整片筛查结果。</p>")
+    boxes = result["detections"]
+    parts.append(f"<p>定位模型　{text(result['model'])}<br>候选阈值　{text(result['threshold'])}"
+                 f"<br>候选区域　{len(boxes)} 个</p>")
+    if boxes:
+        parts.append(table(("候选框", "分数", "左 X", "上 Y", "右 X", "下 Y"),
+                           ((i, b.get("score"), *(round(b[k], 2) if k in b else None for k in ("x1", "y1", "x2", "y2")))
+                            for i, b in enumerate(boxes, 1))))
+    parts.append(f"<p>分析时间　{text(result['analyzed_at'])}</p>")
+    return "".join(parts)
+
+
 def image_record(image, position):
     role = "主图" if position == 0 else f"附图 {position}"
     parts = [f"<h3>{role} · {text(image['filename'])}</h3>",
              f"<p>{text(image['projection'])} · {image['width']} × {image['height']} px · "
              f"质量核对 {text(image['quality'])}</p>"]
+    parts.append(film_analysis(image["analysis"]))
     marks, measures = image["annotations"], image["measurements"]
     if marks:
         parts.append(table(("人工区域", "形状", "原图顶点（px）", "最后编辑人"),
@@ -57,23 +80,8 @@ def report_html(case, *, historical):
     if case["empty_review_confirmed"]:
         parts.append("<p>复核人已二次确认两项留空。</p>")
     parts.append(f"<p class='signature'>复核人　{text(case['reviewer'])}<br>签署时间　{text(case['reviewed_at'])}</p>"
-                 "<h2>模型辅助分析（主图）</h2>")
-    film = case["screening"]
-    if film:
-        result = "达到提示阈值" if film["predicted_positive"] else "低于提示阈值"
-        parts.append(table(("整片筛查模型", "筛查分数", "提示阈值", "结果"),
-                           [(film["model"], film["score"], film["threshold"], result)]))
-    else:
-        parts.append("<p>此记录未保存整片筛查结果。</p>")
-    boxes = case["detections"]
-    parts.append(f"<p>定位模型　{text(case['model'])}<br>候选阈值　{text(case['threshold'])}"
-                 f"<br>候选区域　{len(boxes)} 个</p>")
-    if boxes:
-        parts.append(table(("候选框", "分数", "左 X", "上 Y", "右 X", "下 Y"),
-                           ((i, b.get("score"), *(round(b[k], 2) if k in b else None for k in ("x1", "y1", "x2", "y2")))
-                            for i, b in enumerate(boxes, 1))))
-    parts.append(f"<p>分析时间　{text(case['analyzed_at'])}。模型输出仅供人工阅片参考。</p>"
-                 "<h2>检查影像与阅片记录</h2>")
+                 "<h2>检查影像与阅片记录</h2>"
+                 f"<p>检查项目　{text(case['slot_id'])}。模型输出仅供人工阅片参考。</p>")
     parts.extend(image_record(image, i) for i, image in enumerate(case["images"]))
     return f"""<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">

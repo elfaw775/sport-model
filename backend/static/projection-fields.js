@@ -23,7 +23,7 @@ export function reconcileView(named, predicted) {
   return named ? [named, "按文件名填写，模型未确认"] : ["", "方向不确定，请手动选择"];
 }
 
-export function bindViews(form) {
+export function bindViews(form, allowModel = () => true) {
   const list = form.querySelector(".view-list");
   const template = list.querySelector(".view-row").cloneNode(true);
   let version = 0;
@@ -64,7 +64,7 @@ export function bindViews(form) {
         const row = rows[index];
         const named = namedProjection(file.name);
         let predicted = "", reason = "";
-        if (!row.dataset.manual && (!named || named === "正位" || named === "侧位") &&
+        if (allowModel() && !row.dataset.manual && (!named || named === "正位" || named === "侧位") &&
             file.size <= 10 * 1024 * 1024) {
           try {
             const {suggestProjection} = await import("./projection.js");

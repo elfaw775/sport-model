@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageOps
 
+from .models.registry import DINO_SHA256
 from .onnx_models import verified_session
 
 
@@ -20,7 +21,8 @@ STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
 def _model():
     manifest = json.loads(WEIGHTS.with_suffix(".json").read_text(encoding="utf-8"))
     model_id, digest, threshold = manifest["model_id"], manifest["sha256"], float(manifest["threshold"])
-    if (manifest["file"] != WEIGHTS.name or model_id != "DINOv2-Small-refit84@" + digest[:12]
+    if (manifest["file"] != WEIGHTS.name or digest != DINO_SHA256
+            or model_id != "DINOv2-Small-refit84@" + digest[:12]
             or not 0 < threshold < 1):
         raise ValueError("整片筛查模型登记信息无效")
     return verified_session(WEIGHTS, digest), model_id, threshold

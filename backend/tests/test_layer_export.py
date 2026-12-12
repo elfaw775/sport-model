@@ -31,7 +31,9 @@ def test_archived_layer_exports(client, monkeypatch):
         "kind": "polygon", "label": "人工可疑区域", "points": points, "revision": 0})
     assert saved.is_success, saved.text
     assert append_image(client, case, picture(80, 60)).is_success
-    monkeypatch.setattr(detector, "detect", lambda _: [{"x1": 20, "y1": 50, "x2": 40, "y2": 90, "score": 0.7}])
+    monkeypatch.setattr(detector, "detect", lambda image:
+                        [{"x1": 20, "y1": 50, "x2": 40, "y2": 90, "score": 0.7}] if image.width == 240 else
+                        [{"x1": 10, "y1": 15, "x2": 25, "y2": 45, "score": 0.6}])
     monkeypatch.setattr(screening, "classify", lambda _: {"model": "demo", "score": .4, "threshold": .2, "predicted_positive": True})
     assert client.post(case + "/analyze").is_success
     context = client.get(case + "?include_signed_evidence=true").json()
@@ -61,7 +63,15 @@ def test_archived_layer_exports(client, monkeypatch):
             assert (pixels.getpixel((40, 70)) == (255, 189, 88)) == ("ai" in expected_sources)
             assert (pixels.getpixel((150, 170)) == (84, 239, 172)) == ("manual" in expected_sources)
     companion, _ = unpack(client.get(case + "/images/1/layers/combined.zip"))
-    assert companion["annotations"] == []
+    assert companion["info"]["slot_id"] == "fetlock-fracture"
+    assert companion["info"]["detector_sha256"] == detector.WEIGHTS_SHA256
+    assert [a["bbox"] for a in companion["annotations"]] == [[10, 15, 15, 30]]
+    assert companion["annotations"][0]["attributes"]["score"] == 0.6
+    manual, _ = unpack(client.get(case + "/images/1/layers/manual.zip"))
+    assert manual["annotations"] == []
+    with Image.open(BytesIO(client.get(case + "/images/1/layers/ai.png").content)) as pixels:
+        assert pixels.size == (80, 60)
+        assert pixels.getpixel((10, 30)) == (255, 189, 88)
     assert append_image(client, case, picture(70, 55)).is_success
     assert client.get(case + "/images/2/layers/manual.zip").status_code == 404
     assert client.get(primary + "/layers/unknown.zip").status_code == 404

@@ -1,11 +1,11 @@
 // The Pages workbench keeps originals and their clinical record in one IndexedDB transaction.
-import {detector, detectorForSlot, getSlots, checkResult} from "./detectors.js";
+import { detectorForSlot, getSlots, legacySlot } from "./detectors.js";
+import { analyzeImages, commitAnalysis, analysisFor, caseSlot } from "./analysis.js";
 import { editReview, exportReview } from "./review.js";
 import { exportLayer } from "./layer-export.js";
 
 const dbName = "equivision-pages-cases-v1:" + new URL(self.registration.scope).pathname;
-// Existing cases and uploads without a slot predate the model catalog.
-const legacySlot = "fetlock-fracture";
+const running = new Set();
 const projections = ["正位", "侧位", "斜位", "正位+侧位", "正位+斜位", "背内侧-掌外侧斜位", "背外侧-掌内侧斜位", "其他"];
 let connection;
 
@@ -14,22 +14,16 @@ function fail(status, message) {
 }
 
 async function caseDetector(slotId, key) {
-  if (slotId !== legacySlot || key === "") fail(422, "所选检查项目或定位模型未启用。");
-  // Load the catalog first so a failed download is not reported as an input error.
+  // Catalog transport/integrity failures are not invalid user input.
   await getSlots();
-  let spec;
-  try {
-    const active = await detectorForSlot(slotId);
-    spec = key === undefined ? active : await detector(key);
-  } catch (error) { fail(422, error.message); }
-  if (spec.slot_id !== slotId) fail(422, "检查项目与定位模型不匹配。");
-  return spec;
+  try { return await detectorForSlot(slotId, key); }
+  catch (error) { fail(422, error.message); }
 }
 
-async function validateUpload(data) {
+async function validateUpload(data, slotId = legacySlot) {
   const ids = data.getAll("slot_id"), keys = data.getAll("detector");
   if (ids.length > 1 || keys.length > 1) fail(422, "请指定一个有效的检查项目。");
-  return caseDetector(ids.length ? ids[0] : legacySlot, keys[0]);
+  return caseDetector(ids.length ? ids[0] : slotId, keys[0]);
 }
 
 function idb(request) {
@@ -78,18 +72,19 @@ function publicCase(record, includeEvidence = false) {
   const id = formattedId(number);
   const primary = images[0] || {};
   const imageUrl = imageId => new URL("api/cases/" + id + "/images/" + imageId, self.registration.scope).pathname;
+  const publicImages = source => source.images.map(({blob, removed_annotations, ...image}) => ({
+    ...image, analysis:analysisFor(source, image), url:imageUrl(image.id)
+  }));
   const result = {
-    slot_id: legacySlot, ...detail, id, filename: primary.filename ?? null, projection: primary.projection ?? null,
+    ...detail, slot_id: caseSlot(record), id, filename: primary.filename ?? null, projection: primary.projection ?? null,
     width: primary.width ?? null, height: primary.height ?? null, quality_confirmed: !!primary.quality_confirmed,
     quality: primary.quality ?? null, metadata_reviewer: primary.metadata_reviewer ?? null,
     metadata_reviewed_at: primary.metadata_reviewed_at ?? null,
-    images: images.map(({ blob, removed_annotations, ...image }) => ({
-      ...image, url: imageUrl(image.id)
-    }))
+    images:publicImages(record)
   };
   if (includeEvidence && record.status === "analyzed") result.review_context = String(evidence_revision);
   if (includeEvidence && signed_evidence) {
-    result.signed_evidence = { ...signed_evidence, images: signed_evidence.images.map(image => ({...image, url: imageUrl(image.id)})) };
+    result.signed_evidence = {...signed_evidence, slot_id:caseSlot(signed_evidence), images:publicImages(signed_evidence)};
   }
   return result;
 }
@@ -119,9 +114,9 @@ function textField(value, maxLength, required = false) {
   return value.trim();
 }
 
-function blankRecord(horse, comment, user) {
+function blankRecord(horse, comment, user, slotId) {
   return {
-    slot_id: legacySlot, horse_name: textField(horse, 80, true), comment: textField(comment, 4000),
+    slot_id: slotId, horse_name: textField(horse, 80, true), comment: textField(comment, 4000),
     created_by: user.username, created_at: new Date().toISOString(), archived_at: null,
     status: "registered", images: [], has_image: false, detections: [], model: null,
     screening: null, threshold: null, analyzed_at: null, reviewer: null, review_note: null,
@@ -176,6 +171,7 @@ async function inspectUpload(form) {
 
 function attach(record, image) {
   image.id = record.images.length ? String(record.images.length) : "primary";
+  image.analysis = null;
   record.images.push(image);
   record.has_image = true;
   record.evidence_revision++;
@@ -197,13 +193,13 @@ export async function handleCases(request, route, user, runInference) {
       let record;
       if (resource === "visits") {
         const data = await request.json();
-        if (Object.hasOwn(data, "slot_id")) await caseDetector(data.slot_id);
-        record = blankRecord(data.horse_name, data.comment ?? "", user);
+        const slot = caseSlot(data);
+        await caseDetector(slot);
+        record = blankRecord(data.horse_name, data.comment ?? "", user, slot);
       } else {
         const data = await request.formData();
-        record = blankRecord(data.get("horse_name"), "", user);
         const spec = await validateUpload(data);
-        record.slot_id = spec.slot_id;
+        record = blankRecord(data.get("horse_name"), "", user, spec.slot_id);
         if (data.has("detector")) record.pending_detector = spec.key;
         attach(record, await inspectUpload(data));
       }
@@ -253,22 +249,20 @@ export async function handleCases(request, route, user, runInference) {
     }));
   }
   if (action === "analyze" && method === "POST") {
-    if (parts.length > 2 || (parts.length === 2 && (!imageId || imageId === "v2"))) fail(404, "定位器路径无效");
-    const current = await transact("readonly", store => readRecord(store, number));
-    if (!current.has_image) fail(409, "请先上传用于分析的主影像");
-    if (current.status !== "uploaded") fail(409, "本病例已有分析结果");
-    const spec = await caseDetector(current.slot_id === undefined ? legacySlot : current.slot_id, imageId);
-    const result = await runInference(current.images[0].blob, spec.key);
-    checkResult(spec, result);
-    return json(await update(number, record => {
-      if (record.status !== "uploaded") fail(409, "本病例已有分析结果");
-      delete record.pending_detector;
-      Object.assign(record, {
-        screening: result.screening, detections: result.detections, model: result.model,
-        threshold: result.threshold, analyzed_at: new Date().toISOString(), status: "analyzed"
-      });
-      record.evidence_revision++;
-    }));
+    if (parts.length > 2 || (parts.length === 2 && !imageId)) fail(404, "定位器路径无效");
+    if (running.has(number)) fail(409, "本病例正在分析，请稍后查看。");
+    running.add(number);
+    try {
+      const current = await transact("readonly", store => readRecord(store, number));
+      if (!current.images.length) fail(409, "请先上传用于分析的影像");
+      if (current.status !== "uploaded") fail(409, "本病例已有分析结果");
+      // The URL selects a model for the entire batch. No key = slot default.
+      const spec = await caseDetector(caseSlot(current), imageId);
+      const batch = await analyzeImages(current, spec, runInference);
+      return json(await update(number, record => commitAnalysis(record, batch)));
+    } finally {
+      running.delete(number);
+    }
   }
   if (parts.length === 1 && method === "POST") {
     if (action === "archive") return json(await update(number, record => {
@@ -277,7 +271,9 @@ export async function handleCases(request, route, user, runInference) {
     }));
     if (action === "images") {
       const data = await request.formData();
-      await validateUpload(data);
+      const slot = await transact("readonly", async store => caseSlot(await readRecord(store, number)));
+      const spec = await validateUpload(data, slot);
+      if (spec.slot_id !== slot) fail(422, "影像与病例的检查项目不匹配。");
       const image = await inspectUpload(data);
       return json(await update(number, record => attach(record, image)), 201);
     }

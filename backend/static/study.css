@@ -1,0 +1,43 @@
+/* Per-film results stay above the viewer without reducing the canvas width. */
+#film-results {
+  position: relative;
+  display: flex;
+  gap: 6px;
+  max-width: 100%;
+  margin: 5px 0 8px;
+  padding: 2px 0 3px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.film-result {
+  display: grid;
+  flex: none;
+  min-width: 134px;
+  gap: 2px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  background: var(--surface-warm);
+  border: 1px solid var(--line-pine);
+  color: var(--pine);
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: left;
+}
+.film-result small { font-size: 11.5px; color: var(--muted); }
+.film-result.flagged small { color: #915815; font-weight: 600; }
+.film-result[aria-pressed="true"] { background: #fff; border-color: var(--pine); box-shadow: inset 0 0 0 1px var(--pine); }
+.film-result:enabled:hover { border-color: var(--pine); }
+.film-result:focus-visible { outline-offset: -3px; }
+.reference-film { padding-block: 8px; }
+.detector-field { font-size: 12px; margin-block: 8px; text-align: left; }
+.detector-field select { font-size: 13px; height: 36px; padding-block: 4px; }
+.detector-field small { color: var(--muted); font-weight: 400; display: block; margin-top: 4px; }
+#analyze-form .detector-field { margin: 0 0 8px; }
+@media (max-width: 900px) {
+  #analysis-summary > div { flex-basis: 100%; }
+  #analysis-summary { flex-wrap: wrap; }
+}
+@media (max-width: 580px) {
+  #analyze-form, #analyze-form button { width: 100%; }
+  .film-result { min-width: 125px; padding: 5px 8px; }
+}

@@ -6,13 +6,17 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 
-def regions(case, image, layer):
+def regions(image, layer):
     marks = []
-    if image["id"] == "primary" and layer in {"ai", "combined"}:
-        for detection in case["detections"]:
+    analysis = image.get("analysis")
+    if analysis and layer in {"ai", "combined"}:
+        for detection in analysis["detections"]:
+            if not all(axis in detection for axis in ("x1", "y1", "x2", "y2")):
+                # Some historical reports saved only scores, with no coordinates.
+                continue
             points = [(detection["x1"], detection["y1"]), (detection["x2"], detection["y2"])]
             marks.append(("rectangle", points, {"source": "ai", "病变类型": "疑似病变",
-                         "score": detection["score"], "model": case["model"]}))
+                         "score": detection["score"], "model": analysis["model"]}))
     if layer in {"manual", "combined"}:
         for mark in image["annotations"]:
             points = [(point["x"], point["y"]) for point in mark["points"]]
@@ -75,9 +79,13 @@ def training_zip(case, image, raw, mime, marks, layer):
             oriented.save(output, format="PNG")
             raw, ext = output.getvalue(), "png"
     filename = f"{case['id']}-{image['id']}.{ext}"
+    info = {"case_id": case["id"], "image_id": image["id"], "original_filename": image["filename"],
+            "layer": layer, "slot_id": case["slot_id"]}
+    if image.get("analysis"):
+        info["detector_sha256"] = image["analysis"]["sha256"]
     document = {
         "licenses": [{"name": "", "id": 0, "url": ""}],
-        "info": {"case_id": case["id"], "image_id": image["id"], "original_filename": image["filename"], "layer": layer},
+        "info": info,
         "categories": [{"id": 1, "name": "病变", "supercategory": ""},
                        {"id": 2, "name": "annotation mark", "supercategory": ""}],
         "images": [{"id": 1, "width": image["width"], "height": image["height"], "file_name": filename,

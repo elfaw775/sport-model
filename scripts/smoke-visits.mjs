@@ -197,7 +197,8 @@ try {
       new URL("service-worker.js?v=" + version, base).href);
     const resources = await page.evaluate(() => performance.getEntriesByType("resource").map(r => r.name));
     for (const path of ["boot.js", "static/styles.css", "static/app.js", "static/winter.js",
-                        "static/winter-ride.js", "static/winter-horse.js",
+                        "static/winter-ride.js", "static/winter-horse.js", "static/winter-gait.js",
+                        "static/study.css", "static/study-results.js", "static/model-picker.js",
                         "detectors.js", "model-pins.js", "models/detectors.json"]) {
       assert.ok(resources.includes(new URL(path + "?v=" + version, base).href), path);
     }
@@ -360,10 +361,25 @@ try {
   assert.equal(result.threshold, 0.20);
   assert.match(result.model, /^YOLO11s-fetlock-640@/);
   assert.equal(result.images.length, 2);
+  const [primary, secondary] = result.images.map(image => image.analysis);
+  assert.deepEqual(primary.detections, result.detections);
+  assert.deepEqual(primary.screening, result.screening);
+  assert.equal(secondary.detections.length, 0);
+  assert.equal(secondary.screening.predicted_positive, true);
+  for (const film of [primary, secondary]) {
+    assert.match(film.sha256, /^[a-f0-9]{64}$/);
+    assert.equal(film.slot_id, "fetlock-fracture");
+    assert.equal(film.model, result.model);
+    assert.equal(film.threshold, result.threshold);
+  }
   assert.equal(result.status, "analyzed");
   assert.equal(result.archived_at, null);
   assert.equal(await page.$("#archive-visit"), null);
   await checkScreening(result, "#analysis-summary");
+  await click('[data-result-image="1"]');
+  await checkScreening(secondary, "#analysis-summary");
+  assert.equal(await page.$(".film-stage.active-pane .detection-boxes rect"), null);
+  await click('[data-result-image="primary"]');
   await click('.film-card[data-image-id="1"]');
   assert.equal(await page.$eval(".film-stage.active-pane", el=>el.dataset.imageId), "1");
   await click("#viewer-original");
@@ -388,9 +404,16 @@ try {
   await page.waitForSelector("#toast:empty");
   await screenshot("clinical-result");
   await click("#nav-reviews");
+  for (const filter of ["both", "screen-only"]) {
+    const tab = `[data-review-filter="${filter}"]`;
+    await click(tab);
+    assert.equal(await page.$eval(tab + " b", el => el.textContent), "1");
+    await visible(`#queue-list a[href="#report/${second}"]`);
+  }
   await click(`#queue-list a[href="#report/${second}"]`);
   await visible("#report-form");
-  await checkScreening(result, ".model-summary");
+  await checkScreening(result, '.model-summary[data-film="primary"]');
+  await checkScreening(secondary, '.model-summary[data-film="1"]');
   const findings = "已逐张核对主片与附片，距离和角度已记录。";
   const conclusion = "记录本次运动马球节复查结果。";
   await writeReport(findings, conclusion);
@@ -433,7 +456,9 @@ try {
   const reviewed = await detail(second);
   assert.equal(reviewed.report.author, "朱诗嘉");
   assert.deepEqual(reviewed.screening, result.screening);
-  await checkScreening(reviewed, ".model-summary");
+  await checkScreening(reviewed, '.model-summary[data-film="primary"]');
+  await checkScreening(secondary, '.model-summary[data-film="1"]');
+  assert.deepEqual((await detail(second)).images[1].analysis, secondary);
   assert.match(await page.$eval(".reading-next",node=>node.innerText), /报告已签署/);
   await findText("人工标注 · 主片复核区域");
   await screenshot("clinical-reviewed");
@@ -488,7 +513,7 @@ try {
     assert.equal(layer.zip, 200);
     assert.deepEqual(layer.magic, [80,75,3,4]);
   }
-  assert.equal(gallery.secondaryAI, false);
+  assert.equal(gallery.secondaryAI, secondary.detections.length > 0);
   assert.equal(gallery.originals, 2);
   await click('#archive-images [data-layer="manual"] [data-preview]');
   await visible("#record-dialog .expanded-layer");

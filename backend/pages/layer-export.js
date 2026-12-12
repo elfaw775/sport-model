@@ -1,4 +1,5 @@
 // The original training dataset is a CVAT COCO 1.0 export with one lesion category.
+import {analysisFor, caseSlot} from "./analysis.js";
 import {renderRegions} from "./review.js";
 import {zipSync} from "./vendor/fflate.js";
 
@@ -7,14 +8,15 @@ const categories = [
   {id:2, name:"annotation mark", supercategory:""}
 ];
 
-function marksForLayer(record, image, layer) {
+function marksForLayer(image, layer) {
   const marks = [];
-  if (layer !== "manual" && image.id === "primary") {
-    for (const [index, box] of record.detections.entries()) {
+  if (layer !== "manual" && image.analysis) {
+    for (const [index, box] of image.analysis.detections.entries()) {
+      if (![box.x1,box.y1,box.x2,box.y2].every(Number.isFinite)) continue;
       marks.push({
         reference:"A" + (index + 1), kind:"rectangle", source:"ai",
         points:[{x:box.x1, y:box.y1}, {x:box.x2, y:box.y2}],
-        attributes:{"病变类型":"疑似病变", score:box.score, model:record.model}
+        attributes:{"病变类型":"疑似病变", score:box.score, model:image.analysis.model}
       });
     }
   }
@@ -99,7 +101,8 @@ async function cocoArchive(record, image, marks, layer) {
   }
   const filename = record.id + "-" + image.id + "." + ext;
   const labels = {
-    info:{case_id:record.id, image_id:image.id, original_filename:image.filename, layer},
+    info:{case_id:record.id, image_id:image.id, original_filename:image.filename, layer,
+      slot_id:caseSlot(record), detector_sha256:image.analysis?.sha256},
     licenses:[{id:0,name:"",url:""}], categories,
     images:[{id:1,width:image.width,height:image.height,file_name:filename,license:0, flickr_url:"",coco_url:"",date_captured:0}],
     annotations:marks.map(cocoAnnotation)
@@ -118,8 +121,8 @@ export async function exportLayer(record, imageId, format) {
   if (!match || !image) throw Object.assign(new Error("未找到此标注图层。"), {status:404});
   const [, layer, ext] = match;
   const original = record.images.find(im => im.id === imageId);
-  const source = {...image, blob:original.blob};
-  const marks = marksForLayer(evidence, image, layer);
+  const source = {...image, blob:original.blob, analysis:analysisFor(evidence,image)};
+  const marks = marksForLayer(source, layer);
   const body = ext === "png" ? await renderRegions(source, marks) : await cocoArchive(record, source, marks, layer);
   const disposition = ext === "png" ? "inline" : "attachment";
   const name = record.id + "-" + imageId + "-" + layer + "." + ext;

@@ -1,7 +1,6 @@
 import hashlib
 import io
 import json
-import logging
 import math
 import os
 import secrets
@@ -19,12 +18,12 @@ from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import annotations, detector, screening
+from . import analysis, annotations
 from .demo_library import demo_library
 from .annotations import ImagePoint
 from .annotation_export import annotated_png
 from . import layer_export
-from .models.registry import FETLOCK_SLOT, MODEL_SLOTS
+from .models.registry import MODEL_SLOTS
 from .report_export import report_html, signed_evidence
 
 
@@ -34,7 +33,7 @@ SESSION_TTL = 8 * 3600
 MAX_BYTES = 10 * 1024 * 1024
 MIMES = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp"}
 TEAM = {"wangyiyi": "王一伊", "zhushijia": "朱诗嘉", "alimire": "阿里米热", "liqihang": "李其杭"}
-CASE_FIELDS = """number, owner AS created_by, horse_name, comment, created_at, archived_at, status,
+CASE_FIELDS = """number, slot_id, owner AS created_by, horse_name, comment, created_at, archived_at, status,
     detections, model, threshold, screening, analyzed_at, reviewer, review_note, reviewed_at, empty_review_confirmed, annotation_revision"""
 CASE_SCHEMA = """CREATE TABLE IF NOT EXISTS cases (
     number INTEGER PRIMARY KEY AUTOINCREMENT, owner TEXT NOT NULL,
@@ -63,6 +62,8 @@ def prepare_database(database, team_mode):
         database.execute("ALTER TABLE cases RENAME TO cases_v1")
     database.execute(CASE_SCHEMA)
     case_columns = {row["name"] for row in database.execute("PRAGMA table_info(cases)")}
+    if "slot_id" not in case_columns:
+        database.execute(f"ALTER TABLE cases ADD COLUMN slot_id TEXT NOT NULL DEFAULT '{analysis.LEGACY_SLOT_ID}'")
     if "empty_review_confirmed" not in case_columns:
         database.execute("ALTER TABLE cases ADD COLUMN empty_review_confirmed INTEGER NOT NULL DEFAULT 0")
     if "screening" not in case_columns:
@@ -94,6 +95,7 @@ def prepare_database(database, team_mode):
         FOREIGN KEY (case_number,position) REFERENCES case_images(case_number,position) ON DELETE CASCADE)""")
     database.execute("CREATE INDEX IF NOT EXISTS measurements_image ON image_measurements(case_number,position)")
     annotations.prepare(database)
+    analysis.prepare(database)
     database.execute("""CREATE TABLE IF NOT EXISTS signed_reports (
         case_number INTEGER PRIMARY KEY REFERENCES cases(number) ON DELETE CASCADE,
         evidence TEXT NOT NULL)""")
@@ -161,7 +163,8 @@ class Measurement(BaseModel):
 class Visit(BaseModel):
     horse_name: str = Field(min_length=1, max_length=80)
     comment: str = Field(default="", max_length=4000)
-    slot_id: str = FETLOCK_SLOT["id"]
+    slot_id: str = analysis.DEFAULT_SLOT_ID
+    detector: str | None = None
 
 
 class VisitUpdate(BaseModel):
@@ -207,8 +210,7 @@ def load_cases(database, owners, number=None):
     for row in database.execute(f"SELECT {CASE_FIELDS} FROM cases WHERE {condition} ORDER BY number DESC", params):
         case = dict(row)
         key = case.pop("number")
-        # This schema only accepts fetlock cases, including records made before slots existed.
-        case.update(id=f"EV-{key:06d}", slot_id=FETLOCK_SLOT["id"], detections=json.loads(case["detections"]), images=[],
+        case.update(id=f"EV-{key:06d}", detections=json.loads(case["detections"]), images=[],
                     screening=json.loads(case["screening"]) if case["screening"] is not None else None,
                     empty_review_confirmed=bool(case["empty_review_confirmed"]),
                     has_image=False, filename=None, projection=None, width=None, height=None, quality_confirmed=False)
@@ -221,15 +223,19 @@ def load_cases(database, owners, number=None):
         records[report.pop("case_number")]["report"] = report
     images = {}
     for row in database.execute(f"""SELECT case_number, position, filename, projection, width, height, quality_confirmed,
-        quality, metadata_reviewer, metadata_reviewed_at
-        FROM case_images JOIN cases ON number=case_number WHERE {condition} ORDER BY case_number, position""", params):
+        quality, metadata_reviewer, metadata_reviewed_at, result
+        FROM case_images LEFT JOIN image_analyses USING (case_number, position)
+        JOIN cases ON number=case_number WHERE {condition} ORDER BY case_number, position""", params):
         image = dict(row)
         key = image.pop("case_number")
         case = records[key]
         position = image.pop("position")
+        result = image.pop("result")
         image["quality_confirmed"] = bool(image["quality_confirmed"])
         if position == 0:
             case.update(image, has_image=True)
+        if result is not None:
+            image["analysis"] = json.loads(result)
         image["id"] = str(position) if position else "primary"
         image["url"] = f"/api/cases/{case['id']}/images/{image['id']}"
         image["measurements"] = []
@@ -251,7 +257,7 @@ def load_cases(database, owners, number=None):
         image = images[mark.pop("case_number"), mark.pop("position")]
         mark.update(source="manual", points=json.loads(mark["points"]))
         image["annotations"].append(mark)
-    return list(records.values())
+    return [analysis.normalize(case) for case in records.values()]
 
 
 def read_case(database, number, owner):
@@ -263,7 +269,7 @@ def read_case(database, number, owner):
 
 def read_signed_evidence(database, number):
     row = database.execute("SELECT evidence FROM signed_reports WHERE case_number=?", (number,)).fetchone()
-    return json.loads(row["evidence"]) if row else None
+    return analysis.normalize(json.loads(row["evidence"])) if row else None
 
 
 def original(database, number, owner, position=0):
@@ -305,7 +311,7 @@ def store_report(database, number, case, draft, author, *, confirmed_empty=False
 
 def review_context(case):
     # A review covers the film set, its interpretation, and the visit identity.
-    keys = ("id", "horse_name", "comment", "images", "screening", "detections", "threshold", "model")
+    keys = ("id", "slot_id", "horse_name", "comment", "images", "screening", "detections", "threshold", "model")
     evidence = {key: case[key] for key in keys}
     encoded = json.dumps(evidence, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
@@ -339,19 +345,21 @@ def attachment(image, projection, quality_confirmed):
     return filename, projection, 1, width, height, mime, payload
 
 
-def save_attachment(database, number, owner, values):
-    database.execute("""INSERT INTO case_images(case_number,position,filename,projection,quality_confirmed,width,height,mime,original)
+def save_attachment(database, number, owner, values, slot_id):
+    inserted = database.execute("""INSERT INTO case_images(case_number,position,filename,projection,quality_confirmed,width,height,mime,original)
         SELECT number, COALESCE((SELECT MAX(position)+1 FROM case_images WHERE case_number=number), 0),
-        ?, ?, ?, ?, ?, ?, ? FROM cases WHERE number=? AND owner=?""", (*values, number, owner))
+        ?, ?, ?, ?, ?, ?, ? FROM cases WHERE number=? AND owner=? AND slot_id=?""", (*values, number, owner, slot_id))
+    if not inserted.rowcount:
+        raise HTTPException(409, "检查项目已变更，请核对后重新上传")
     database.execute("""UPDATE cases SET status='uploaded', archived_at=NULL
         WHERE number=? AND owner=? AND status='registered'""", (number, owner))
 
 
-def create_case(database, owner, horse_name, comment):
+def create_case(database, owner, horse_name, comment, slot_id):
     if not horse_name.strip():
         raise HTTPException(422, "请填写马匹名称或编号")
-    return database.execute("INSERT INTO cases(owner, horse_name, comment, created_at) VALUES (?, ?, ?, ?)",
-                            (owner, horse_name.strip(), comment.strip(), timestamp())).lastrowid
+    return database.execute("INSERT INTO cases(owner, horse_name, comment, created_at, slot_id) VALUES (?, ?, ?, ?, ?)",
+                            (owner, horse_name.strip(), comment.strip(), timestamp(), slot_id)).lastrowid
 
 
 def create_app(data_dir=None):
@@ -434,18 +442,14 @@ def create_app(data_dir=None):
     def model_slots():
         return MODEL_SLOTS
 
-    def require_fetlock(slot_id):
-        # No other slot may enter the existing DINO + V2 pipeline.
-        if (slot_id != FETLOCK_SLOT["id"] or FETLOCK_SLOT["status"] != "active"
-                or FETLOCK_SLOT["detector"] != detector.V2["key"]):
-            raise HTTPException(422, "所选部位与病变尚未启用定位模型。")
-
-    async def check_upload_slot(request: Request, slot_id: str = Form(FETLOCK_SLOT["id"])):
-        # A missing field is a legacy upload. Empty or repeated values are not.
-        supplied = (await request.form()).getlist("slot_id")
-        if supplied and supplied != [slot_id]:
+    async def check_upload_slot(request: Request, slot_id: str = Form(analysis.DEFAULT_SLOT_ID)):
+        # Missing fields are legacy uploads. Empty or repeated values are not.
+        form = await request.form()
+        supplied, keys = form.getlist("slot_id"), form.getlist("detector")
+        if (supplied and supplied != [slot_id]) or len(keys) > 1:
             raise HTTPException(422, "请指定一个有效的检查项目。")
-        require_fetlock(slot_id)
+        analysis.resolve(slot_id, keys[0] if keys else None)
+        return slot_id
 
     @api.get("/samples/{filename}", include_in_schema=False)
     def public_example_film(filename: str):
@@ -499,19 +503,19 @@ def create_app(data_dir=None):
 
     @api.post("/api/visits", status_code=201)
     def visit(visit: Visit, owner: str = Depends(current_user)):
-        require_fetlock(visit.slot_id)
+        analysis.resolve(visit.slot_id, visit.detector)
         with connect() as database:
-            number = create_case(database, owner, visit.horse_name, visit.comment)
+            number = create_case(database, owner, visit.horse_name, visit.comment, visit.slot_id)
             return read_case(database, number, owner)
 
-    @api.post("/api/cases", status_code=201, dependencies=[Depends(check_upload_slot)])
+    @api.post("/api/cases", status_code=201)
     def upload(image: UploadFile = File(), horse_name: str = Form(min_length=1, max_length=80),
                projection: Projection = Form(), quality_confirmed: bool = Form(),
-               owner: str = Depends(current_user)):
+               slot_id: str = Depends(check_upload_slot), owner: str = Depends(current_user)):
         values = attachment(image, projection, quality_confirmed)
         with connect() as database:
-            number = create_case(database, owner, horse_name, "")
-            save_attachment(database, number, owner, values)
+            number = create_case(database, owner, horse_name, "", slot_id)
+            save_attachment(database, number, owner, values, slot_id)
             return read_case(database, number, owner)
 
     @api.get("/api/cases", dependencies=[Depends(current_user)])
@@ -564,13 +568,14 @@ def create_app(data_dir=None):
                 raise HTTPException(409, "有影像的病例须完成分析并确认人工复核后才能归档")
             return case
 
-    @api.post("/api/cases/{identifier}/images", status_code=201, dependencies=[Depends(check_upload_slot)])
+    @api.post("/api/cases/{identifier}/images", status_code=201)
     def add_image(identifier: str, image: UploadFile = File(), projection: Projection = Form(),
-                  quality_confirmed: bool = Form(), owner: str = Depends(record_owner)):
+                  quality_confirmed: bool = Form(), slot_id: str = Depends(check_upload_slot),
+                  owner: str = Depends(record_owner)):
         number = case_number(identifier)
         values = attachment(image, projection, quality_confirmed)
         with connect() as database:
-            save_attachment(database, number, owner, values)
+            save_attachment(database, number, owner, values, slot_id)
             return read_case(database, number, owner)
 
     @api.get("/api/cases/{identifier}/images/{image_id}")
@@ -644,30 +649,23 @@ def create_app(data_dir=None):
         number = case_number(identifier)
         with connect() as database:
             case = read_case(database, number, owner)
-            require_fetlock(case["slot_id"])
-            if case["status"] == "registered":
-                raise HTTPException(409, "请先上传用于分析的主影像")
-            row = original(database, number, owner)
-        if row["status"] != "uploaded":
-            raise HTTPException(409, "本病例已有分析结果")
-        stage = "读取影像"
-        try:
-            with Image.open(io.BytesIO(row["original"])) as image:
-                stage = "DINOv2 整片筛查"
-                film_result = screening.classify(image)
-                stage = "YOLO11s 病灶定位"
-                predictions = detector.detect(ImageOps.exif_transpose(image))
-        except Exception as error:
-            logging.getLogger(__name__).exception("病例 %s %s失败", identifier, stage)
-            raise HTTPException(503, f"{stage}失败，原片已保留，可稍后重试") from error
+
+        def originals():
+            # Pixels and positions are immutable. Close each read transaction
+            # before model execution so uploads and edits can proceed.
+            for image in case["images"]:
+                position = image_position(image["id"])
+                with connect() as db:
+                    pixels = original(db, number, owner, position)["original"]
+                yield position, pixels
+
+        results = analysis.analyze_images(case, originals())
         with connect() as database:
-            changed = database.execute("""
-                UPDATE cases SET status='analyzed', detections=?, model=?, threshold=?, screening=?, analyzed_at=?
-                WHERE number=? AND owner=? AND status='uploaded'
-            """, (json.dumps(predictions, allow_nan=False), detector.MODEL_ID, detector.THRESHOLD,
-                  json.dumps(film_result, allow_nan=False), timestamp(), number, owner))
-            if not changed.rowcount:
-                raise HTTPException(409, "本病例已有分析结果")
+            database.execute("BEGIN IMMEDIATE")
+            current = read_case(database, number, owner)
+            if current["status"] != "uploaded" or review_context(current) != review_context(case):
+                raise HTTPException(409, "分析期间病例或影像已变化，请刷新后重新核对")
+            analysis.save(database, number, owner, results)
             return read_case(database, number, owner)
 
     @api.put("/api/cases/{identifier}/report")
@@ -736,7 +734,7 @@ def create_app(data_dir=None):
         image = next((im for im in case["images"] if im["id"] == image_id), None)
         if image is None:
             raise HTTPException(404, "本次签署资料中没有这张影像")
-        marks = layer_export.regions(case, image, layer)
+        marks = layer_export.regions(image, layer)
         if extension == "png":
             data = layer_export.overlay_png(source["original"], marks)
             mime = "image/png"

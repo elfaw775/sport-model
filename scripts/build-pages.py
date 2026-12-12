@@ -47,13 +47,16 @@ def package_models(output, enabled, runtime_bytes):
                 spec["key"] == slot["detector"] and spec["slot_id"] == slot["id"] for spec in specs):
             raise SystemExit(f'No matching detector packaged for {slot["id"]}')
     weights = [(dino["file"], DINO_SHA256)] + [(d["filename"], d["sha256"]) for d in specs]
-    for name in ["dinov2-fetlock-84.json", "DINOv2-LICENSE.txt"] + [name for name, _ in weights]:
+    for name in ("dinov2-fetlock-84.json", "DINOv2-LICENSE.txt"):
         shutil.copy2(source / name, models / name)
-    write_model_chunks(models, [(models / name, sha) for name, sha in weights])
+    # The browser verifies and reassembles the chunks. Do not ship a second
+    # copy of each ONNX file alongside its content-addressed parts.
+    write_model_chunks(models, [(source / name, sha) for name, sha in weights])
     catalog = dict(default=FETLOCK_SLOT["detector"], runtime_bytes=runtime_bytes, screening_sha256=DINO_SHA256,
-                   screening_bytes=(models / dino["file"]).stat().st_size,
+                   screening_bytes=(source / dino["file"]).stat().st_size,
+                   screening={k: dino[k] for k in ("file", "sha256", "model_id", "threshold")},
                    slots=MODEL_SLOTS,
-                   detectors=[dict(spec, bytes=(models / spec["filename"]).stat().st_size) for spec in specs])
+                   detectors=[dict(spec, bytes=(source / spec["filename"]).stat().st_size) for spec in specs])
     data = json.dumps(catalog, ensure_ascii=False, indent=2).encode()
     (models / "detectors.json").write_bytes(data)
     # Pin the generated allowlist in the JS module graph (including the service worker).
@@ -102,7 +105,7 @@ def build(enable_v3=False):
     static = ROOT / "backend/static"
     exclude = ["index.html"] if enable_v3 else ["index.html", "example-reports-v3.json"]
     shutil.copytree(static, output / "static", ignore=shutil.ignore_patterns(*exclude))
-    for name in ("boot.js", "detectors.js", "service-worker.js", "cases.js", "review.js", "inference.js", "model-client.js", "layer-export.js"):
+    for name in ("boot.js", "detectors.js", "service-worker.js", "cases.js", "analysis.js", "review.js", "inference.js", "model-client.js", "layer-export.js"):
         shutil.copy2(ROOT / "backend/pages" / name, output)
     version = subprocess.check_output(["git", "rev-parse", "--short=12", "HEAD"], cwd=ROOT, text=True).strip()
     if enable_v3:

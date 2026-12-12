@@ -31,22 +31,23 @@ async function samples(route) {
     "Content-Location":urlFor(file)}});
 }
 
-async function inference(clientId, blob, key) {
+async function inference(clientId, blob, key, progress) {
   const client = await self.clients.get(clientId);
   if (!client) throw new Error("请在打开的病例页面启动分析。");
   const channel = new MessageChannel();
+  let timeout;
   return new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => {
-      channel.port1.close();
-      reject(new Error("模型载入超时，请检查网络连接并重试。"));
-    }, 240000);
+    timeout = setTimeout(() => reject(new Error("模型响应超时，请检查网络连接并重试。")), 240000);
+    channel.port1.onmessageerror = () => reject(new Error("无法读取分析结果，请重试。"));
     channel.port1.onmessage = ({data}) => {
-      clearTimeout(timeout);
-      channel.port1.close();
-      if (data.error) reject(new Error(data.error));
-      else resolve(data.result);
+      if (data?.error) reject(new Error(data.error));
+      else resolve(data?.result);
     };
-    client.postMessage({type:"analyze-film", blob, key}, [channel.port2]);
+    client.postMessage({type:"analyze-film", blob, key, progress}, [channel.port2]);
+  }).finally(() => {
+    clearTimeout(timeout);
+    channel.port1.close();
+    channel.port2.close();
   });
 }
 
@@ -69,7 +70,7 @@ async function dispatch(request, route, clientId) {
   if (!saved || saved.expires <= Date.now()) return error("请先登录工作台",401);
   if (route === "/api/me" && method === "GET") return Response.json(saved.user);
   if (method === "GET" && (route === "/api/demo-images" || route.startsWith("/api/demo-images/"))) return samples(route);
-  return handleCases(request, route, saved.user, (blob, key) => inference(clientId, blob, key));
+  return handleCases(request, route, saved.user, (blob, key, progress) => inference(clientId, blob, key, progress));
 }
 
 self.addEventListener("fetch", event => {

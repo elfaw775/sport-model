@@ -7,6 +7,9 @@ async function boot() {
   navigator.serviceWorker.addEventListener("message", event => {
     if (event.source !== navigator.serviceWorker.controller || event.data?.type !== "analyze-film") return;
     const reply = event.ports[0];
+    if (event.data.progress) {
+      window.dispatchEvent(new CustomEvent("equivision-analysis-progress", {detail:event.data.progress}));
+    }
     analyzeFilm(event.data.blob, event.data.key).then(result => reply.postMessage({result}),
       error => reply.postMessage({error:error.message})).finally(() => reply.close());
   });

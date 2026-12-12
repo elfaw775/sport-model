@@ -3,6 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "dev:workbench": "python -m uvicorn backend.app:app --host 127.0.0.1 --port 8765 --reload --reload-dir backend",
+    "test": "node --test scripts/*.test.mjs",
+    "test:backend": "python -m pytest -q backend/tests",
+    "test:visits": "node scripts/smoke-visits.mjs",
+    "build:pages": "pnpm build && python scripts/build-pages.py",
     "dev": "next dev",
     "build": "next build",
     "start": "npx serve out"

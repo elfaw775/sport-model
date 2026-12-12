@@ -2,7 +2,8 @@ import "./winter.js";
 import { bindViews } from "./projection-fields.js";
 import { mountViewer } from "./viewer.js";
 import { mountArchiveImages } from "./archive-images.js";
-import { readingGuide } from "./reading-guide.js";
+import { modelPicker, caseSlotId } from "./model-picker.js";
+import { bindSummary, filmAnalysis, reportResults, resultStrip, reviewResultKeys, reviewResultLabels, signalText } from "./study-results.js";
 
 const page = document.querySelector("#page");
 const browserDemo = document.documentElement.dataset.storage === "browser";
@@ -22,26 +23,24 @@ let loginOptions = {};
 let unmountViewer;
 
 const catalog = browserDemo ? await (await import("../detectors.js")).getCatalog() : null;
-const defaultDetectorKey = catalog?.default || "v2";
-const locator = key => catalog?.detectors.find(d => d.key === (key || defaultDetectorKey));
-// Both transports use the registry packaged with their own models.
 const slots = browserDemo ? catalog.slots : await api("./api/model-slots").catch(() => []);
-const activeSlots = Array.isArray(slots) ? slots : [];
-const slotsAvailable = activeSlots.some(s => s.id === "fetlock-fracture" && s.status === "active" && s.detector);
+const exams = modelPicker(Array.isArray(slots) ? slots : [], catalog, escapeHTML);
 
-function downloadSize(key = defaultDetectorKey) {
+function downloadSize(key) {
   const mb = bytes => (bytes / 1000000).toFixed(1) + " MB";
-  const spec = locator(key) || catalog.detectors[0];
+  const spec = catalog.detectors.find(d => d.key === key);
+  if (!spec) return "";
   return `首次下载约 ${mb(catalog.screening_bytes + spec.bytes)} 权重，另需 ${mb(catalog.runtime_bytes)} 运行时。`;
 }
 
 function consumeSelection() {
   const url = new URL(location.href);
-  if (url.searchParams.has("detector")) {
+  const preferred = url.searchParams.get("detector");
+  if (preferred !== null) {
     url.searchParams.delete("detector");
     history.replaceState(null, "", url);
   }
-  return defaultDetectorKey;
+  return preferred;
 }
 
 function notify(message) {
@@ -181,12 +180,12 @@ function clearPreview() {
   previewURL = "";
 }
 
-function imageFields() {
+function imageFields(analyzed) {
   return `<div class="file-field"><span class="file-symbol">${icon("upload")}</span><div><strong class="file-title">选择或拖入影像</strong><small>可多选 · JPG / PNG / WebP · 每张最多 10 MB</small></div>
     <input type="file" name="image" aria-label="补充影像文件" accept="${fileTypes}" multiple required></div>
     <div class="upload-options">${viewFields}
-    <label class="check"><input type="checkbox" name="quality_confirmed" value="true" required>我已确认影像清晰，且属于同一次球节检查。</label>
-    <small class="dim">主图用于分析，同次检查的其他影像作为附图保存。</small></div>`;
+    <label class="check"><input type="checkbox" name="quality_confirmed" value="true" required>我已确认影像清晰，且属于同一次检查。</label>
+    <small class="dim">${analyzed ? "本次分析已完成，补片仅供对照，不会自动分析。" : "开始分析后，模型将逐张筛查并定位候选区域。"}</small></div>`;
 }
 
 function wireImages(form) {
@@ -221,18 +220,19 @@ function wireImages(form) {
   });
 }
 
-function imagePayload(file, projection, quality) {
+function imagePayload(file, projection, quality, slotId) {
   const payload = new FormData();
+  payload.set("slot_id", slotId);
   payload.set("image", file);
   payload.set("projection", projection);
   payload.set("quality_confirmed", String(quality));
   return payload;
 }
 
-async function attachFiles(id, files, projections, quality) {
+async function attachFiles(record, files, projections, quality) {
   for (const [index, file] of files.entries()) {
     try {
-      await api(casePath(id) + "/images", {method:"POST", body:imagePayload(file, projections[index], quality)});
+      await api(casePath(record.id) + "/images", {method:"POST", body:imagePayload(file, projections[index], quality, caseSlotId(record))});
     } catch (error) {
       return `未上传 ${files.length - index} 张影像。${file.name}：${formatError(error)}。请从“补充影像”重试。`;
     }
@@ -255,7 +255,7 @@ function createVisit() {
     </button>`).join("");
   page.innerHTML = heading("新建检查", "选择体验样片或上传 X 线原片。") + progressBar(0) + `
     <form class="card intake" id="visit-form">
-      <section class="intake-image"><div class="panel-title sample-header"><div><h2>检查影像</h2><small>首张为分析主图</small></div>
+      <section class="intake-image"><div class="panel-title sample-header"><div><h2>检查影像</h2><small>同次检查可上传多张，逐张分析</small></div>
         <button type="button" class="secondary" id="draw-sample">${icon("image")}<span>随机抽取样片</span></button></div>
         <div class="image-drop">
           <winter-paddock variant="upload"></winter-paddock>
@@ -272,19 +272,9 @@ function createVisit() {
       <section class="intake-settings"><h2>检查信息</h2>
         <label>马匹名称 / 编号<input id="horse-name" name="horse_name" maxlength="80" required placeholder="例如：追风 或 H-001"></label>
         ${viewFields}
-        <dl class="model-scope">
-          <dt><label for="anatomical-site">检查部位</label></dt>
-          <dd><select id="anatomical-site" name="anatomical_site">${activeSlots.map(slot =>
-            `<option value="${escape(slot.site)}"${slot.status !== "active" ? " disabled" : ""}>${escape(slot.status === "active" ? slot.site : `${slot.site} · ${slot.lesion}（暂不可用）`)}</option>`
-          ).join("")}</select></dd>
-          <dt><label for="lesion-focus">关注病变</label></dt>
-          <dd><select id="lesion-focus" name="lesion_focus"><option value="骨折">骨折</option></select></dd>
-        </dl>
-        ${!slotsAvailable ? '<p class="slot-warning" role="alert">暂时没有可用的检查项目，请刷新页面后重试。</p>' : ""}
-        ${activeSlots.some(s => s.id === "carpus-osteophyte" && s.status !== "active") ?
-          `<details class="slot-note"><summary>腕关节新骨增生为何暂不可用？</summary>
-          <p>已确认 5 张新骨生成、63 张无病变，另 1 张标为其他病变。阳性片较少，尚无独立验证结果，腕关节模型暂未上线。请勿用球节模型分析腕片。</p></details>` : ""}
-        ${browserDemo ? `<div class="model-preflight"><button type="button" class="text-button" id="prepare-models">提前准备模型</button><small role="status">${downloadSize(selected)}</small></div>` : ""}
+        ${exams.fields()}
+        ${browserDemo ? `<div data-detectors></div>
+        <div class="model-preflight"><button type="button" class="text-button" id="prepare-models">提前准备模型</button><small role="status"></small></div>` : ""}
         <label class="check"><input type="checkbox" name="quality_confirmed" value="true" required>已核对马匹和影像清晰度，多张片来自同一次检查</label>
         ${errorBox}<button class="primary wide" type="submit"><span>上传影像</span> ${icon("arrow")}</button>
       </section>
@@ -292,16 +282,34 @@ function createVisit() {
     <footer class="intake-foot"><span>暂时没有影像？ <a id="manual-visit" href="#manual">手动登记就诊</a></span><a href="#dashboard">${icon("book")} 查找历史记录</a></footer>`;
   const form = byId("visit-form");
   const prepare = byId("prepare-models");
+  const scope = exams.bind(form, selected, siteChanged => {
+    if (siteChanged) {
+      if (currentSample || request) input.value = "";
+      input.dispatchEvent(new Event("change"));
+    }
+    refreshModels();
+    refreshSamples();
+  });
+  function refreshModels() {
+    if (!prepare) return;
+    const status = prepare.nextElementSibling;
+    prepare.disabled = !scope.current();
+    prepare.textContent = "提前准备模型";
+    status.textContent = scope.current() ? downloadSize(scope.read().key) : "";
+  }
+  refreshModels();
   if (prepare) {
-    prepare.disabled = !slotsAvailable;
     const status = prepare.nextElementSibling;
     prepare.onclick = async () => {
+      const {key} = scope.read();
+      const current = () => form.isConnected && scope.current() && scope.read().key === key;
       prepare.disabled = true;
       try {
         const {prepareModels} = await import("../model-client.js");
-        await prepareModels(text => { status.textContent = text; }, selected);
-        prepare.textContent = "模型已就绪";
+        await prepareModels(text => { if (current()) status.textContent = text; }, key);
+        if (current()) prepare.textContent = "模型已就绪";
       } catch (error) {
+        if (!current()) return;
         status.textContent = error.message;
         prepare.textContent = "重试准备模型";
         prepare.disabled = false;
@@ -309,7 +317,7 @@ function createVisit() {
     };
   }
   wireImages(form);
-  const getViews = bindViews(form);
+  const getViews = bindViews(form, () => scope.current()?.site === "球节");
   const input = form.elements.image;
   const draw = byId("draw-sample");
   const recommendations = form.querySelectorAll("[data-sample]");
@@ -320,7 +328,9 @@ function createVisit() {
   horseName.addEventListener("input", () => { suggestedName = ""; });
   function refreshSamples() {
     const localFiles = input.files.length > 0 && !currentSample;
-    draw.disabled = Boolean(request) || localFiles;
+    const samplesAvailable = scope.current()?.site === "球节";
+    draw.disabled = Boolean(request) || localFiles || !samplesAvailable;
+    byId("featured-samples").hidden = !samplesAvailable;
     draw.querySelector("span").textContent = currentSample ? "换一张样片" : "随机抽取样片";
     for (const button of recommendations) {
       const selected = currentSample && (button.dataset.sample === currentSample.filename ||
@@ -330,7 +340,7 @@ function createVisit() {
     clear.hidden = input.files.length === 0;
     if (!form.hasAttribute("aria-busy")) {
       const submit = form.querySelector('[type="submit"]');
-      submit.disabled = Boolean(request) || !slotsAvailable;
+      submit.disabled = Boolean(request) || !scope.current();
       submit.querySelector("span").textContent = currentSample ? "用此样片新建检查" : "上传影像";
     }
   }
@@ -400,23 +410,18 @@ function createVisit() {
     if (!horseName) throw new Error("请填写马匹名称或编号。");
     const [mainImage, ...additional] = Array.from(form.elements.image.files);
     const [projection, ...otherViews] = getViews();
-    const slot = activeSlots.find(item => item.site === form.elements.anatomical_site.value &&
-      item.lesion === form.elements.lesion_focus.value);
-    if (slot?.status !== "active" || slot.id !== "fetlock-fracture" || !slot.detector) {
-      throw new Error("此检查暂未启用，请选择球节骨折。");
-    }
+    const {slot, key} = scope.read();
     const quality = form.elements.quality_confirmed.checked;
-    const payload = imagePayload(mainImage, projection, quality);
+    const payload = imagePayload(mainImage, projection, quality, slot.id);
     payload.set("horse_name", horseName);
-    payload.set("slot_id", slot.id);
     if (browserDemo) {
       const {detectorForSlot} = await import("../detectors.js");
-      const spec = await detectorForSlot(slot.id);
-      if (spec.key !== selected) throw new Error("模型配置已变化，请刷新页面后重试。");
+      await detectorForSlot(slot.id, key);
       if (!active()) return;
+      if (key !== slot.detector) payload.set("detector", key);
     }
     const record = await api("./api/cases", {method:"POST", body:payload});
-    const message = await attachFiles(record.id, additional, otherViews, quality);
+    const message = await attachFiles(record, additional, otherViews, quality);
     if (active()) {
       if (message) uploadMessage = {id:record.id, message};
       location.hash = caseLink(record.id);
@@ -428,13 +433,15 @@ function createVisit() {
 function manualVisit() {
   page.innerHTML = heading("手动登记就诊", "先记录马匹和就诊备注，之后可在同一病例中补充影像。",
     '<a class="secondary" href="#new">返回影像检查</a>') + `
-    <section class="card manual-card"><h2>就诊信息</h2><form id="manual-form">${visitFields()}${errorBox}
+    <section class="card manual-card"><h2>就诊信息</h2><form id="manual-form">${visitFields()}${exams.fields()}${errorBox}
       <button type="submit" class="primary">保存登记 ${icon("arrow")}</button></form></section>`;
   const form = byId("manual-form");
+  const scope = exams.bind(form);
+  form.querySelector('[type="submit"]').disabled = !scope.current();
   action(form, "正在登记…", async active => {
     const horse_name = form.elements.horse_name.value.trim();
     if (!horse_name) throw new Error("请填写马匹名称或编号。");
-    const record = await api("./api/visits", json({horse_name, comment:form.elements.comment.value.trim()}));
+    const record = await api("./api/visits", json({horse_name, comment:form.elements.comment.value.trim(), slot_id:scope.read().slot.id}));
     if (active()) {
       location.hash = caseLink(record.id);
       notify("就诊登记已保存。");
@@ -480,8 +487,8 @@ function deleteVisits(records, complete) {
   });
 }
 const worklists = {
-  analysis: {title:"待分析", icon:"scan", description:"已上传主图，等待球节病灶筛查和定位。", action:"打开分析", empty:"目前没有等待分析的影像"},
-  reviews: {title:"人工复核", icon:"check", description:"核对整片筛查、定位结果与原片，签署报告。", action:"进入复核", empty:"目前没有待复核的病例"},
+  analysis: {title:"待分析", icon:"scan", description:"影像已上传，等待逐张筛查和定位。", action:"打开分析", empty:"目前没有等待分析的影像"},
+  reviews: {title:"人工复核", icon:"check", description:"逐张核对筛查、定位结果与原片，签署报告。同一病例可符合多项筛选条件。", action:"进入复核", empty:"目前没有待复核的病例"},
   filing: {title:"病例归档", icon:"folder", description:"办理归档，或查阅已经归档的病例及复核报告。", action:"办理归档", empty:"目前没有待归档的病例"}
 };
 
@@ -501,18 +508,6 @@ function selectNav(route) {
   }
 }
 
-const reviewResultLabels = {
-  all: "全部", "screen-only": "筛查可疑 · 无定位框", both: "筛查可疑 · 有定位框",
-  "boxes-only": "仅定位提示", neither: "两项均未提示", legacy: "旧版无整片结果"
-};
-
-function reviewResultKey(record) {
-  if (!record.screening) return "legacy";
-  const hasBoxes = record.detections.length > 0;
-  if (record.screening.predicted_positive) return hasBoxes ? "both" : "screen-only";
-  return hasBoxes ? "boxes-only" : "neither";
-}
-
 function worklist(route, records) {
   const queue = worklists[route];
   const filing = route === "filing";
@@ -526,8 +521,7 @@ function worklist(route, records) {
   const counts = {all: pending.length};
   if (reviewing) {
     for (const record of pending) {
-      const key = reviewResultKey(record);
-      counts[key] = (counts[key] || 0) + 1;
+      for (const key of reviewResultKeys(record)) counts[key] = (counts[key] || 0) + 1;
     }
   }
   page.innerHTML = heading(queue.title, queue.description, newLink) + `
@@ -535,7 +529,7 @@ function worklist(route, records) {
       ${filing ? '<button type="button" data-filed="no">待归档 <b>'+pending.length+'</b></button><button type="button" data-filed="yes">已归档 <b>'+archived.length+'</b></button>'
         : '<h2>待处理病例 <span class="count-tag">'+pending.length+'</span></h2>'}</div>
       <label class="search-field">${icon("search")}<input type="search" id="queue-search" placeholder="搜索马匹或就诊编号" aria-label="搜索当前队列"></label></header>
-      ${reviewing ? `<div class="review-filters" role="group" aria-label="按主图模型结果筛选">
+      ${reviewing ? `<div class="review-filters" role="group" aria-label="按逐片模型结果筛选病例">
         ${Object.entries(reviewResultLabels).map(([key,label]) => `<button type="button" data-review-filter="${key}" aria-pressed="${key === resultFilter}">${label} <b>${counts[key] || 0}</b></button>`).join("")}
       </div>` : ""}
       <div id="queue-list"></div></section>`;
@@ -543,7 +537,7 @@ function worklist(route, records) {
   const renderRows = () => {
     const term = query.value.trim().toLowerCase();
     const list = showArchived ? archived : pending;
-    const shown = list.filter(r => (resultFilter === "all" || reviewResultKey(r) === resultFilter)
+    const shown = list.filter(r => (resultFilter === "all" || reviewResultKeys(r).has(resultFilter))
       && [r.id, r.horse_name].some(s => String(s).toLowerCase().includes(term)));
     const filtering = Boolean(term) || resultFilter !== "all";
     byId("queue-list").innerHTML = shown.length ? shown.map(r => {
@@ -551,8 +545,8 @@ function worklist(route, records) {
       const action = showArchived ? (openReport ? "查看报告" : "查看病例") : queue.action;
       const status = showArchived ? "已归档" : filing ? (r.status === "registered" ? "仅登记" : "已确认复核") : route === "reviews" && r.report?.revision ? "已有复核草稿" : statusNames[r.status];
       const time = showArchived ? r.archived_at : r.reviewed_at || r.analyzed_at || r.created_at;
-      const resultKey = reviewing ? reviewResultKey(r) : null;
-      const evidence = reviewing ? `<span class="queue-signal" data-signal="${resultKey}">${reviewResultLabels[resultKey]}${resultKey === "legacy" ? " · " + r.detections.length + " 个定位框" : ""}</span>` : "";
+      const evidence = reviewing ? Array.from(reviewResultKeys(r), key =>
+        `<span class="queue-signal" data-signal="${key}">${reviewResultLabels[key]}</span>`).join(" / ") : "";
       return `<article class="queue-row"><span class="horse-avatar" aria-hidden="true">${escape(Array.from(r.horse_name)[0])}</span><div class="queue-person"><strong>${reviewing ? `<a href="${caseLink(r.id)}" title="打开病例原片">${escape(r.horse_name)}</a>` : escape(r.horse_name)}</strong><small>${escape(r.id)}</small>${evidence}</div>
         <div class="queue-meta"><span>${escape(status)}</span><small>${r.images.length} 张影像 · ${escape(dateText(time))}</small></div>
         <a class="secondary" href="${openReport ? reportLink(r.id) : caseLink(r.id)}">${action} ${icon("arrow")}</a></article>`;
@@ -646,10 +640,10 @@ function archiveAction(record, refresh) {
 
 function enableAttachment(form, record, onSaved) {
   wireImages(form);
-  const getViews = bindViews(form);
+  const getViews = bindViews(form, () => exams.find(record)?.site === "球节");
   action(form, "正在上传…", async active => {
-    const message = await attachFiles(record.id, Array.from(form.elements.image.files), getViews(), form.elements.quality_confirmed.checked);
-    const updated = await api(casePath(record.id));
+    const message = await attachFiles(record, Array.from(form.elements.image.files), getViews(), form.elements.quality_confirmed.checked);
+    const updated = await api(casePath(record.id) + "?include_signed_evidence=true");
     if (active()) {
       if (message) uploadMessage = {id:record.id, message};
       if (dialog.open) dialog.close();
@@ -659,19 +653,27 @@ function enableAttachment(form, record, onSaved) {
   });
 }
 
-function analysisSummary(record, analyzed, signed) {
-  const boxes = record.detections || [];
-  const needsReview = !signed && (record.screening?.predicted_positive || boxes.length > 0);
+function analysisSummary(record, analyzed, signed, slot) {
+  const count = record.images.length;
+  if (!analyzed && !exams.available(slot)) {
+    return '<section class="case-result-strip analysis-failed" id="analysis-summary"><p role="alert">暂时没有与本病例匹配的模型，请核对检查项目或刷新页面。</p></section>';
+  }
+  const primaryBoxes = filmAnalysis(record, record.images[0])?.detections?.length;
+  const completed = analyzed && record.images.filter(image => filmAnalysis(record, image)).length;
+  const primaryAction = primaryBoxes ? (count > 1 ? "查看主图候选框" : "查看候选框") : "核对主图";
   const action = analyzed
-    ? `<nav class="reading-actions" aria-label="阅片操作">${signed ? "" : `<button type="button" id="go-to-primary" class="primary">${boxes.length ? "查看候选框" : "核对主图"}</button>`}
+    ? `<nav class="reading-actions" aria-label="阅片操作">${signed ? "" : `<button type="button" id="go-to-primary" class="primary">${primaryAction}</button>`}
        <a href="${reportLink(record.id)}" id="open-report" class="${signed ? "primary" : "secondary"}">${icon("book")} ${signed ? "查看复核报告" : record.report?.revision ? "继续复核报告" : "编写复核报告"}</a></nav>`
-    : `<form id="analyze-form"><button class="primary" type="submit">${icon("scan")} 开始分析</button>${errorBox}</form>`;
-  return `<section class="case-result-strip ${analyzed ? boxes.length ? "has-detections" : "no-detections" : "awaiting-analysis"} ${needsReview ? "review-prompt" : ""}" id="analysis-summary" aria-label="主图阅片提示">
-    <div><div class="result-meta"><b>主图阅片提示</b><span id="analysis-state">${analyzed ? "分析完成 · "+escape(dateText(record.analyzed_at)) : "待分析"}</span></div>
-    ${analyzed ? readingGuide(record, escapeHTML) : '<h2 id="analysis-title">主图已上传，等待分析</h2><p id="analysis-lead">分析后可查看整片是否提示可疑，以及主图上的候选区域。</p>'}</div>${action}</section>`;
+    : `<form id="analyze-form">${exams.detectorField(slot, record.pending_detector)}<button class="primary" type="submit">${icon("scan")} 开始分析</button>${errorBox}</form>`;
+  return `<section class="case-result-strip ${analyzed ? "" : "awaiting-analysis"}" id="analysis-summary" aria-label="阅片提示">
+    <div><div class="result-meta"><b>${analyzed ? "阅片提示" : escape(slot.site + " · " + slot.lesion)}</b>
+      <span id="analysis-state" role="status">${analyzed ? `分析完成 ${completed}/${count} 张 · ${escape(dateText(record.analyzed_at))}` : "待分析"}</span></div>
+    ${analyzed ? resultStrip(record, escapeHTML) + '<div id="current-result" aria-live="polite"></div>'
+      : `<h2 id="analysis-title">${count} 张影像已上传，等待分析</h2><p id="analysis-lead">将逐张筛查并定位候选区域，分析完成后可切换影像查看各自结果。</p>`}</div>${action}</section>`;
 }
 
 function detail(record) {
+  const slot = exams.find(record);
   unmountViewer?.();
   unmountViewer = undefined;
   const base = casePath(record.id);
@@ -687,14 +689,17 @@ function detail(record) {
     <div class="case-heading"><h1>${escape(record.horse_name)}</h1><code>${escape(record.id)}</code>${statusBadge(record.status)}</div></div></div>
     ${notice ? `<p class="error" role="alert">${escape(notice)}</p>` : ""}
     ${record.archived_at && !signed && hasImage ? '<p class="legacy-note">历史病例已归档，人工复核尚待完成。</p>' : ""}
-    ${hasImage ? progressBar(stage) + analysisSummary(record, analyzed, signed) + (record.archived_at ? '<div id="archive-images"></div>' : '') + '<div id="viewer-host"></div>' : ""}
+    ${signed && record.signed_evidence && record.images.length > record.signed_evidence.images.length ?
+      '<p class="legacy-note">签署后补充的影像仅供对照，未纳入已签署报告。</p>' : ""}
+    ${hasImage ? progressBar(stage) + analysisSummary(record, analyzed, signed, slot) + (record.archived_at ? '<div id="archive-images"></div>' : '') + '<div id="viewer-host"></div>' : ""}
     <section class="card visit-summary"><div class="spread"><div class="panel-title"><h2>就诊信息</h2>${archiveBadge(record)}</div>
       <div class="row-actions"><button id="edit-visit" class="secondary">编辑记录</button>${!hasImage && !record.archived_at ? archiveButton : ""}</div></div>
       <p class="visit-comment">${escape(record.comment || "暂无就诊备注")}</p><div class="detail-meta"><span>${icon("user")} 登记人：${escape(creator)}</span><span>${escape(dateText(record.created_at))}</span>${record.archived_at ? `<span>归档于 ${escape(dateText(record.archived_at))}</span>` : ""}</div>
       ${!hasImage ? '<button class="secondary" id="add-images">上传首张影像</button>' : ""}</section>`;
   const add = () => {
+    if (byId("analyze-form")?.hasAttribute("aria-busy")) return;
     openDialog(`<h2 id="dialog-title">补充就诊影像</h2><p class="dim">${escape(record.id)} · ${escape(record.horse_name)}</p>
-      <form id="attach-form">${imageFields()}${errorBox}<div class="dialog-actions"><button type="button" class="secondary" id="cancel-attach">取消</button><button type="submit" class="primary">保存影像</button></div></form>`, "cancel-attach");
+      <form id="attach-form">${imageFields(analyzed)}${errorBox}<div class="dialog-actions"><button type="button" class="secondary" id="cancel-attach">取消</button><button type="submit" class="primary">保存影像</button></div></form>`, "cancel-attach");
     enableAttachment(byId("attach-form"),record,refreshDetail);
   };
   const refreshDetail = updated => updated.archived_at ? render() : detail(updated);
@@ -702,25 +707,37 @@ function detail(record) {
   byId("edit-visit").onclick = () => editVisit(record,refreshDetail);
   byId("add-images")?.addEventListener("click",add);
   archiveAction(record,refreshDetail);
-  if (hasImage) unmountViewer = mountViewer(byId("viewer-host"), record, {api,onUpload:add,reviewButton:byId("go-to-primary"),
-    onReport:() => { if (analyzed) location.hash = reportLink(record.id); else byId("analyze-form").requestSubmit(); }});
-  if (byId("analyze-form")) action(byId("analyze-form"),"模型分析中…",async active => {
-    const summary = byId("analysis-summary");
-    const key = defaultDetectorKey;
+  const form = byId("analyze-form");
+  if (form) exams.watchDetector(form);
+  const summary = byId("analysis-summary");
+  if (hasImage) unmountViewer = mountViewer(byId("viewer-host"), record, {
+    api, site:slot?.site, onUpload:add, reviewButton:byId("go-to-primary"),
+    resultsHost:byId("film-results"), onSelect:analyzed ? bindSummary(summary, record, escapeHTML) : null,
+    onReport:analyzed ? () => { location.hash = reportLink(record.id); } : form && (() => form.requestSubmit())
+  });
+  if (form) action(form,"模型分析中…",async active => {
+    const {key} = exams.selection(form, slot);
+    const path = base + "/analyze" + (key === slot.detector ? "" : "/" + encodeURIComponent(key));
+    const progress = ({detail}) => {
+      if (active() && detail.caseId === record.id) byId("analysis-title").textContent = `正在分析第 ${detail.index} / ${detail.total} 张影像…`;
+    };
     summary.classList.remove("analysis-failed");
     byId("analysis-state").textContent = "分析中";
-    byId("analysis-title").textContent = "正在分析主图…";
+    byId("analysis-title").textContent = `正在分析 ${record.images.length} 张影像…`;
     byId("analysis-lead").textContent = browserDemo ? downloadSize(key) + "请保持页面打开。" : "正在进行整片筛查和病灶定位。";
     let updated;
+    window.addEventListener("equivision-analysis-progress", progress);
+    const controls = [form.elements.detector, byId("viewer-upload"), byId("viewer-report"), byId("edit-visit")].filter(Boolean);
+    for (const control of controls) control.disabled = true;
     try {
       if (browserDemo) {
         const {prepareModels} = await import("../model-client.js");
         const lead = byId("analysis-lead");
         await prepareModels(text => { if (active()) lead.textContent = text; }, key);
         if (!active()) return;
-        lead.textContent = "正在对主图进行整片筛查和病灶定位。";
+        lead.textContent = "正在逐张筛查和定位，请保持页面打开。";
       }
-      updated = await api(base+"/analyze", {method:"POST"});
+      updated = await api(path, {method:"POST"});
     } catch (error) {
       if (!active()) return;
       // A concurrent analysis or a lost response can leave a completed result on the server.
@@ -730,9 +747,12 @@ function detail(record) {
         summary.classList.add("analysis-failed");
         byId("analysis-state").textContent = "可重试";
         byId("analysis-title").textContent = "暂未取得分析结果";
-        byId("analysis-lead").textContent = "已上传的主图保留在病例中，可再次点击「开始分析」。";
+        byId("analysis-lead").textContent = "已上传的影像保留在病例中，可再次点击「开始分析」。";
         throw error;
       }
+    } finally {
+      window.removeEventListener("equivision-analysis-progress", progress);
+      for (const control of controls) control.disabled = false;
     }
     if (active()) {
       detail(updated);
@@ -752,6 +772,7 @@ function reportPage(record) {
   if (signed && record.signed_evidence) {
     record = {...record, ...record.signed_evidence, archived_at:record.archived_at};
   }
+  const slot = exams.find(record);
   const report = record.report || {};
   const images = record.images || [];
   const priorFindings = report.findings || "";
@@ -770,17 +791,17 @@ function reportPage(record) {
     <h1>人工复核报告</h1><code>${escape(record.id)}</code></div></div>${signed ? (record.archived_at ? '<a href="#dashboard" class="secondary">查找历史记录</a>' : archiveButton) : ""}</header>
     ${progressBar(signed ? (record.archived_at ? 6 : 5) : 3)}
     <div class="report-layout"><article class="card structured-report"><div class="report-topline"><span>EQUIVISION / 影像科</span>${record.archived_at ? archiveBadge(record) : signed ? statusBadge("reviewed") : '<span class="badge analyzed">待人工确认</span>'}</div>
-      <h2>${escape(record.horse_name)} <span>· 球节影像检查</span></h2>
+      <h2>${escape(record.horse_name)} <span>· ${escape(slot?.site)}影像检查</span></h2>
       <div class="report-facts"><span>检查日期 <b>${escape(dateText(record.created_at))}</b></span><span>检查影像 <b>${images.length} 张</b></span>
         ${signed && report.author && report.author !== record.reviewer ? `<span>草稿作者 <b>${escape(report.author)}</b></span>` : ""}
         <span>复核人 <b>${escape(signed ? record.reviewer : user.display_name)}</b></span></div>
       ${record.comment ? `<p class="visit-context"><strong>就诊备注</strong>　${escape(record.comment)}</p>` : ""}
       ${formBody}${record.archived_at ? `<p class="dim">归档时间 · ${escape(dateText(record.archived_at))}</p>` : ""}</article>
     <aside class="report-aside"><section class="card"><div class="panel-title"><h2>影像、标注与测量</h2><a href="${caseLink(record.id)}">返回阅片</a></div>
-      ${images.map((im,i)=>`<div class="report-evidence"><img src="${escape(im.url)}" alt=""><div><b>${i===0?"主图":"附图 "+i} · ${escape(im.projection)}</b><small>${escape(im.filename)}</small><small>影像质量 · ${escape(im.quality || "未确认")}</small>
+      ${images.map((im,i)=>`<div class="report-evidence"><img src="${escape(im.url)}" alt=""><div><b>${i===0?"主图":"附图 "+i} · ${escape(im.projection)}</b><small>${escape(im.filename)}</small><small>${signalText(filmAnalysis(record, im))}</small><small>影像质量 · ${escape(im.quality || "未确认")}</small>
       ${(im.measurements || []).map(m=>`<span>${m.kind==="distance"?"距离":"角度"}　${Number(m.value).toFixed(1)} ${m.kind==="distance"?"px":"°"}</span>`).join("")}
       ${(im.annotations || []).map(a=>`<span>人工标注 · ${escape(a.label)}（${escape(a.updated_by)}）</span>`).join("")}</div></div>`).join("")}</section>
-      <section class="card model-summary"><h2>主图 AI 辅助结果</h2>${readingGuide(record, escapeHTML)}</section></aside></div>${signed ? '<div id="archive-images"></div>' : ''}`;
+      ${reportResults(record, escapeHTML)}</aside></div>${signed ? '<div id="archive-images"></div>' : ''}`;
   mountArchiveImages(byId("archive-images"),record,escapeHTML,openDialog);
   archiveAction(record,render);
   const form = byId("report-form");
