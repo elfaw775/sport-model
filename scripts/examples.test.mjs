@@ -54,7 +54,14 @@ test("public examples are pinned to the selected detector and never write a case
     return book.innerHTML;
   }
 
+  location.hash = "";
+  const quick = await visit("");
+  assert.match(quick, /快速展示/);
+  assert.match(quick, /18 号和 75 号的预计算报告/);
+  assert.deepEqual([...quick.matchAll(/class="example-card" href="#(\d+)"/g)].map(m=>m[1]), ["18","75"]);
+  location.hash = "#18";
   const v2 = await visit("");
+  assert.match(v2, /只读预计算报告/);
   assert.equal(requested, "example-reports.json");
   assert.match(v2, /YOLO11s-fetlock-640@/);
   assert.match(v2, /examples\.html\?detector=v3#18/);

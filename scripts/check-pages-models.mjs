@@ -118,6 +118,7 @@ export async function checkExperimental(browser, base, files, root) {
       await wait("#run-example");
       assert.ok((await content(".model-version")).includes(v2));
       assert.equal((await page.$$("#example-ai rect")).length, 1);
+      assert.match(await content("#example-book"), /预计算报告/);
       await Promise.all([page.waitForNavigation(), click('[data-example-detector="v3"]')]);
       await wait("#run-example");
       assert.equal(page.url(), base + "static/examples.html?detector=v3#18");
@@ -175,6 +176,7 @@ export async function checkExperimental(browser, base, files, root) {
       assert.equal(new URL(page.url()).search,"");
       const pick = () => page.$eval("#detector-key",el=>el.value);
       assert.equal(await pick(),"v3");
+      assert.equal(await page.$eval("#quick-examples",a => a.href), base + "static/examples.html?detector=v3");
       const upload = async (id,key) => {
         assert.equal(await pick(),key);
         await click(`.sample-choice[data-id="${id}"]`);
@@ -186,7 +188,7 @@ export async function checkExperimental(browser, base, files, root) {
       };
       const read = () => page.evaluate(async () => (await fetch("./api/cases/"+location.hash.split("/")[1])).json());
       const analyze = async () => {
-        if (!await page.$eval("#local-inference", field => field.checked)) await click("#local-inference");
+        assert.equal(await page.$("#local-inference"), null);
         await click('#analyze-form button[type="submit"]');
       };
       await upload(16,"v3");
@@ -203,6 +205,9 @@ export async function checkExperimental(browser, base, files, root) {
       await checkBytes();
       const record = await read();
       assert.equal(record.model,model);
+      assert.equal(record.images[0].analysis.source,"browser-live");
+      assert.match(await content("#analysis-summary"), /本机实时推理/);
+      assert.equal(await page.evaluate(() => window.inferenceMessages.filter(m => m.result?.model).length),1);
       assert.equal(record.detections.length,3);
       const repeat = await page.evaluate(async id => (await fetch("./api/cases/"+id+"/analyze",{method:"POST"})).status, record.id);
       assert.equal(repeat,409);
@@ -219,6 +224,7 @@ export async function checkExperimental(browser, base, files, root) {
       assert.ok(await page.$eval("#download-report",async (a,id)=>(await (await fetch(a.href)).text()).includes(id),model));
       const signed = await page.evaluate(async id => (await fetch("./api/cases/"+id+"?include_signed_evidence=true")).json(),record.id);
       assert.equal(signed.signed_evidence.model,model);
+      assert.equal(signed.signed_evidence.images[0].analysis.source,"browser-live");
       await click("#nav-work");
       await wait("#visit-form");
       await upload(23,"v2");
@@ -235,7 +241,9 @@ export async function checkExperimental(browser, base, files, root) {
       assert.equal((await read()).model,v2);
       assert.equal((await read()).detections.length,2);
       assert.ok(await page.evaluate(()=>window.inferenceMessages.some(m=>m.stage?.includes("已释放 实验版 V3"))));
-      console.log("Verified failure/retry, overlays, signed evidence, HTML, zero detections and V3 → V2 release");
+      assert.equal(await page.evaluate(() => window.inferenceMessages.filter(m => m.result?.model).length),3);
+      assert.ok(!(await resources(page)).some(url => /analyze-samples|sample-results|example-reports/.test(url)));
+      console.log("Verified live inference by default, failure/retry, overlays, signed evidence, HTML, zero detections and V3 → V2 release");
     }
     assert.deepEqual(errors,[]);
     await context.close();

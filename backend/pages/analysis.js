@@ -27,7 +27,7 @@ export async function analyzeImages(record, spec, runInference) {
       checkResult(spec, result, image, screening);
       batch.results.push({id:image.id, analysis:{
         slot_id:spec.slot_id, detector:spec.key, model:result.model, sha256:result.sha256,
-        threshold:result.threshold, analyzed_at,
+        threshold:result.threshold, analyzed_at, source:"browser-live",
         screening:result.screening, detections:result.detections
       }});
     } catch (error) {

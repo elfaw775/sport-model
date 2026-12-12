@@ -119,9 +119,9 @@ async function runExample(record, button, status) {
 }
 
 function index(records) {
-  document.title = "只读示例病例 · EQUIVISION";
-  book.innerHTML = `<header class="examples-heading"><h1>只读示例病例</h1>
-    <p>选择一张运动马球节 X 线片，直接查看已生成的模型报告，或将模型候选框与研究数据集的原有标注对照。</p></header>
+  document.title = "快速展示 · EQUIVISION";
+  book.innerHTML = `<header class="examples-heading"><h1>快速展示</h1>
+    <p>这里仅展示 18 号和 75 号的预计算报告，可对照人工标注。查看报告不会写入病例。</p></header>
     ${modelSwitch()}
     <div class="example-grid">${records.map(record => `<a class="example-card" href="#${encodeURIComponent(record.id)}">
       <img src="${imageURL(record)}" alt="${escape(title(record))}">
@@ -142,7 +142,7 @@ function report(record) {
     ? `研究数据集标注了 ${referenceCount} 处区域。` + (aiCount ? "开启参考框，对照候选框的位置与范围。" : "本次定位未标出这些区域，请打开参考框核对原片。")
     : "研究数据集在这张片上没有区域标注。"} 结果仅供研究参考。</p></div>`;
   book.innerHTML = `<header class="examples-heading"><a href="#">← 全部示例病例</a>
-    <h1>${escape(title(record))}</h1><p>只读示例报告 · 研究样片 ${escape(record.public_filename)} · ${record.width} × ${record.height} px</p></header>
+    <h1>${escape(title(record))}</h1><p>快速展示 · 只读预计算报告 · 研究样片 ${escape(record.public_filename)} · ${record.width} × ${record.height} px</p></header>
     ${modelSwitch(record.id)}
     <div class="example-report"><section class="example-film"><figure class="example-figure">
       <svg class="radiograph" viewBox="0 0 ${record.width} ${record.height}" role="img" aria-label="${escape(title(record))}及所选区域">

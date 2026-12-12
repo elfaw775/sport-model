@@ -367,6 +367,7 @@ try {
   assert.equal(secondary.detections.length, 0);
   assert.equal(secondary.screening.predicted_positive, true);
   for (const film of [primary, secondary]) {
+    if (pagesURL) assert.equal(film.source, "browser-live");
     assert.match(film.sha256, /^[a-f0-9]{64}$/);
     assert.equal(film.slot_id, "fetlock-fracture");
     assert.equal(film.model, result.model);
@@ -551,6 +552,7 @@ try {
   await formSubmit("#analyze-form");
   await waitForAnalysis();
   const noFinding = (await records()).find(record => record.id === noFindingId);
+  if (pagesURL) assert.equal(noFinding.images[0].analysis.source, "browser-live");
   assert.equal(noFinding.detections.length, 0);
   await checkScreening(noFinding, "#analysis-summary");
   console.log("Verified persisted screening and detections:", JSON.stringify([result,noFinding].map(record => ({
@@ -658,6 +660,7 @@ try {
   await formSubmit("#analyze-form"); await waitForAnalysis();
   const randomResult = await detail(singleFieldId);
   assert.match(randomResult.model, /^YOLO11s-fetlock-640@/);
+  if (pagesURL) assert.equal(randomResult.images[0].analysis.source, "browser-live");
   await checkScreening(randomResult, "#analysis-summary");
   await openReport();
   await writeReport("", "需核对侧位片。");

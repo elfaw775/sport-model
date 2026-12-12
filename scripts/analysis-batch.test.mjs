@@ -70,7 +70,7 @@ test("runs serially and publishes all films together with primary-only v1 fields
   assert.deepEqual(record.detections,[]);
   assert.deepEqual(record.screening,output(1).screening);
   for (const [i,image] of record.images.entries()) {
-    assert.deepEqual(image.analysis,{...output(i+1),slot_id:slot,detector:"v2",analyzed_at:record.analyzed_at});
+    assert.deepEqual(image.analysis,{...output(i+1),slot_id:slot,detector:"v2",source:"browser-live",analyzed_at:record.analyzed_at});
   }
   assert.throws(()=>commitAnalysis(record,batch),{status:409});
 });
@@ -116,6 +116,7 @@ test("signed exports keep per-film results and exclude later attachments", async
   assert.equal(record.signed_evidence.slot_id,slot);
   const report=await (await exportReview(record,["report","download"])).text();
   assert.match(report,/primary\.jpg[\s\S]+0 个[\s\S]+1\.jpg[\s\S]+1 个/);
+  assert.equal(report.match(/本机实时推理/g)?.length, 2);
   assert.doesNotMatch(report,/later\.jpg/);
   for (const [id,n] of [["primary",0],["1",1]]) {
     const zip=await exportLayer(record,id,"ai.zip");

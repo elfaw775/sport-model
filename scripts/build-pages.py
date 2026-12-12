@@ -13,7 +13,6 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from backend.demo_library import demo_library
-from scripts.build_sample_results import header, public_images, OUTPUTS
 from backend.models.registry import DETECTORS, DINO_SHA256, FETLOCK_SLOT, MODEL_SLOTS
 
 
@@ -55,21 +54,6 @@ def model_pack(weights, manifests, enabled):
     return dict(name=name, bytes=target.stat().st_size, files=manifests)
 
 
-def package_samples(output, catalog):
-    originals = {digest:len(raw) for digest, raw in public_images()}
-    for spec in catalog["detectors"]:
-        key = spec["key"]
-        data = OUTPUTS[key].read_bytes()
-        table = json.loads(data)
-        rows = table.pop("images")
-        if (table != header(key) or rows.keys() != originals.keys() or
-            any(row["screening"]["model"] != catalog["screening"]["model_id"] or
-                row["screening"]["threshold"] != catalog["screening"]["threshold"] for row in rows.values())):
-            raise SystemExit(f"Stale sample results for {key}, rerun scripts/build_sample_results.py")
-        (output / OUTPUTS[key].name).write_bytes(data)
-        spec.update(sample_sha256=hashlib.sha256(data).hexdigest(), sample_sizes=sorted(set(originals.values())))
-
-
 def package_models(output, enabled, runtime_bytes):
     source = ROOT / "backend/models"
     models = output / "models"
@@ -98,6 +82,8 @@ def package_models(output, enabled, runtime_bytes):
                    screening={k: dino[k] for k in ("file", "sha256", "model_id", "threshold")},
                    slots=MODEL_SLOTS,
                    detectors=[dict(spec, bytes=(source / spec["filename"]).stat().st_size) for spec in specs])
+    # Only the two read-only examples have stored outputs. The case API
+    # never receives a lookup table, including for these same images.
     for spec in catalog["detectors"]:
         key = spec["key"]
         name = "example-reports.json" if key == "v2" else f"example-reports-{key}.json"
@@ -105,9 +91,10 @@ def package_models(output, enabled, runtime_bytes):
         spec["report_sha256"] = hashlib.sha256(payload).hexdigest()
         rows = json.loads(payload)
         if [r["id"] for r in rows] != ["18", "75"] or any(
-                r["model"] != spec["model_id"] or r["threshold"] != spec["threshold"] for r in rows):
+                r["model"] != spec["model_id"] or r["threshold"] != spec["threshold"] or
+                r["screening"]["model"] != dino["model_id"] or r["screening"]["threshold"] != dino["threshold"]
+                for r in rows):
             raise SystemExit(f"Unexpected example report metadata: {name}")
-    package_samples(output, catalog)
     data = json.dumps(catalog, ensure_ascii=False, separators=(",", ":")).encode()
     (models / "detectors.json").write_bytes(data)
     # Pin the generated allowlist in the JS module graph (including the service worker).
@@ -150,7 +137,7 @@ def build(enable_v3=False):
     exclude = ["index.html"] if enable_v3 else ["index.html", "example-reports-v3.json"]
     shutil.copytree(static, output / "static", ignore=shutil.ignore_patterns(*exclude))
     for name in ("boot.js", "detectors.js", "service-worker.js", "cases.js", "analysis.js", "review.js", "inference.js", "model-client.js",
-                 "model-download.js", "model-pack.js", "sample-lookup.js", "layer-export.js"):
+                 "model-download.js", "model-pack.js", "layer-export.js"):
         shutil.copy2(ROOT / "backend/pages" / name, output)
     version = subprocess.check_output(["git", "rev-parse", "--short=12", "HEAD"], cwd=ROOT, text=True).strip()
     if enable_v3:

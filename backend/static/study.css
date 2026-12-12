@@ -103,6 +103,5 @@
   font-size: 13px;
 }
 .analysis-tools { margin-top: 8px; }
-.analysis-tools label.check { margin: 0; font-size: inherit; font-weight: 500; }
 .model-tools small:empty { display: none; }
 .model-tools [data-stop] { color: #8d491d; }

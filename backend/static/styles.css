@@ -666,7 +666,16 @@ form > label:not(:first-child), .field-row { margin-top: 13px; }
   border-top: 1px solid var(--line);
   padding-top: 12px;
 }
-#sample-picker-title { margin: 0 0 8px; color: var(--pine); font-size: 13.5px; }
+.sample-picker-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-bottom: 8px;
+}
+#sample-picker-title { margin: 0; color: var(--pine); font-size: 13.5px; }
+#quick-examples { font-size: 12.5px; }
 .sample-picker { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .sample-choice {
   position: relative;

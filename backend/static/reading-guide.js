@@ -23,8 +23,10 @@ function interpretation(screening, count, film) {
 
 function modelSummary(record, escapeHTML, showScreening) {
   if (!record.model) return "";
+  const source = record.source === "sample-precomputed" ? "样片预计算结果" :
+    record.source === "browser-live" ? "本机实时推理" : "";
   return `<div class="model-version">
-    ${record.source === "sample-precomputed" ? '<b>样片预计算结果</b> · ' : ""}<b>定位模型</b> <code>${escapeHTML(record.model)}</code>
+    ${source ? "<b>" + source + "</b> · " : ""}<b>定位模型</b> <code>${escapeHTML(record.model)}</code>
     ${Number.isFinite(record.threshold) ? " <span>· 定位阈值 " + record.threshold.toFixed(2) + "</span>" : ""}
     ${showScreening && record.screening ? `<span class="screening-version"><code>${escapeHTML(record.screening.model)}</code> <span>· 筛查阈值 ${Number(record.screening.threshold).toPrecision(5)}</span></span>` : ""}
   </div>`;

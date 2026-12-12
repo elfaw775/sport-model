@@ -179,7 +179,7 @@ function login() {
         <h1>运动马影像工作台</h1>
         <p>球节 X 线影像筛查与骨折定位</p>
       </div>
-      <a class="login-example-link" href="./static/examples.html">免登录查看示例报告 ${icon("arrow")}</a>
+      <a class="login-example-link" href="./static/examples.html">快速展示 · 2 份预计算报告 ${icon("arrow")}</a>
     </section>
     <section class="card login-card">
       <div class="login-card-brand"><span class="tile-icon">${icon("mark")}</span><div><strong>运动马研究中心</strong><small>影像辅助诊疗工作台</small></div></div>
@@ -335,7 +335,9 @@ function createVisit() {
         </div>
         <div class="file-status">${icon("image")}<span class="file-title" aria-live="polite">尚未选择影像</span>
           <button type="button" class="text-button" id="clear-image" hidden>清除所选影像</button></div>
-        <section id="featured-samples" aria-labelledby="sample-picker-title"><h3 id="sample-picker-title">选择体验样片</h3>
+        <section id="featured-samples" aria-labelledby="sample-picker-title">
+          <div class="sample-picker-head"><h3 id="sample-picker-title">选择体验样片</h3>
+            <a id="quick-examples" href="./static/examples.html" target="_blank" rel="noopener">快速展示 · 2 份预计算报告 ↗</a></div>
           <div class="sample-picker">${sampleChoices}</div></section>
       </section>
       <section class="intake-settings"><h2>检查信息</h2>
@@ -365,7 +367,9 @@ function createVisit() {
     const status = prepare.nextElementSibling;
     prepare.disabled = !scope.current();
     prepare.textContent = "提前准备模型";
-    status.textContent = scope.current() ? "体验样片无需下载模型。上传原片" + downloadSize(scope.read().key) : "";
+    const key = scope.current() && scope.read().key;
+    status.textContent = key ? "所有影像均在本机实时推理。" + downloadSize(key) : "";
+    byId("quick-examples").href = "./static/examples.html" + (key === "v3" ? "?detector=v3" : "");
   }
   refreshModels();
   if (prepare) {
@@ -643,7 +647,7 @@ function archive(records) {
   page.innerHTML = heading("历史记录",description,newLink) + `
     <dl class="ledger-counts" aria-label="工作台概览">${stats.map(([title,count])=>`<div><dt>${title}</dt><dd>${count}</dd></div>`).join("")}</dl>
     <aside class="casebook-shelf" aria-label="公开只读报告">
-      <span class="shelf-title"><svg class="winter-ornament" aria-hidden="true"><use href="#winter-star"/></svg><strong>公开示例报告</strong></span>
+      <span class="shelf-title"><svg class="winter-ornament" aria-hidden="true"><use href="#winter-star"/></svg><strong>快速展示 · 预计算报告</strong></span>
       <div class="shelf-links"><a href="./static/examples.html#18">18 号 · 球节正位片 →</a><a href="./static/examples.html#75">75 号 · 球节正位片 →</a></div>
     </aside>
     <section class="card ledger"><header class="ledger-head"><div><h2>就诊记录 <span class="count-tag">${records.length}</span></h2></div><div class="tools"><label class="search-field">${icon("search")}<input type="search" id="case-search" placeholder="搜索马匹、编号或备注" aria-label="搜索就诊记录"></label><select id="status-filter" aria-label="筛选记录状态">${Object.entries(stateNames).map(([key,label])=>`<option value="${key}">${label}</option>`).join("")}</select></div></header>
@@ -738,8 +742,8 @@ function analysisSummary(record, analyzed, signed, slot) {
     <div><div class="result-meta"><b>${analyzed ? "阅片提示" : escape(slot.site + " · " + slot.lesion)}</b>
       <span id="analysis-state" role="status">${analyzed ? `分析完成 ${completed}/${count} 张 · ${escape(dateText(record.analyzed_at))}` : "待分析"}</span></div>
     ${analyzed ? resultStrip(record, escapeHTML) + '<div id="current-result" aria-live="polite"></div>'
-      : `<h2 id="analysis-title">${count} 张影像已上传，等待分析</h2><p id="analysis-lead">${browserDemo ? "体验样片可直接查看预计算结果。其他影像在本机分析，首次需下载模型。" : "将逐张筛查并定位候选区域，分析完成后可切换影像查看各自结果。"}</p>
-        ${browserDemo ? `<div class="analysis-tools"><label class="check"><input type="checkbox" id="local-inference" form="analyze-form">样片也在本机实测</label>${modelTools()}</div>` : ""}`}</div>${action}</section>`;
+      : `<h2 id="analysis-title">${count} 张影像已上传，等待分析</h2><p id="analysis-lead">${browserDemo ? "点击「开始分析」后，模型将在本机逐张实时推理。首次运行需下载模型或导入离线包。" : "将逐张筛查并定位候选区域，分析完成后可切换影像查看各自结果。"}</p>
+        ${browserDemo ? `<div class="analysis-tools">${modelTools()}</div>` : ""}`}</div>${action}</section>`;
 }
 
 function detail(record) {
@@ -790,7 +794,6 @@ function detail(record) {
     const {key} = exams.selection(form, slot);
     const explicit = key !== slot.detector || (record.pending_detector && record.pending_detector !== key);
     const suffix = explicit ? "/" + encodeURIComponent(key) : "";
-    const live = byId("local-inference");
     const progress = ({detail}) => {
       if (active() && detail.caseId === record.id) byId("analysis-title").textContent = `正在分析第 ${detail.index} / ${detail.total} 张影像…`;
     };
@@ -801,26 +804,20 @@ function detail(record) {
     lead.textContent = browserDemo ? "正在核对影像和模型版本…" : "正在进行整片筛查和病灶定位。";
     let updated;
     window.addEventListener("equivision-analysis-progress", progress);
-    const controls = [form.elements.detector, live, summary.querySelector("[data-import]"), byId("viewer-upload"), byId("viewer-report"), byId("edit-visit")].filter(Boolean);
+    const controls = [form.elements.detector, summary.querySelector("[data-import]"), byId("viewer-upload"), byId("viewer-report"), byId("edit-visit")].filter(Boolean);
     for (const control of controls) control.disabled = true;
     try {
-      if (browserDemo && !live.checked) {
-        // A 204 means one or more films did not match. No case was changed.
-        updated = await api(base + "/analyze-samples" + suffix, {method:"POST"});
+      if (browserDemo) {
+        byId("analysis-state").textContent = "准备模型";
+        byId("analysis-title").textContent = "正在准备本机模型…";
+        lead.textContent = downloadSize(key);
+        await prepareLocal(form, key, text => { if (active()) lead.textContent = text; });
         if (!active()) return;
+        byId("analysis-state").textContent = "实时推理";
+        byId("analysis-title").textContent = "正在逐张筛查和定位…";
+        lead.textContent = "请保持页面打开。";
       }
-      if (!updated) {
-        if (browserDemo) {
-          byId("analysis-state").textContent = "准备模型";
-          byId("analysis-title").textContent = "正在准备本机模型…";
-          lead.textContent = downloadSize(key);
-          await prepareLocal(form, key, text => { if (active()) lead.textContent = text; });
-          if (!active()) return;
-          byId("analysis-state").textContent = "分析中";
-          lead.textContent = "正在逐张筛查和定位，请保持页面打开。";
-        }
-        updated = await api(base + "/analyze" + suffix, {method:"POST"});
-      }
+      updated = await api(base + "/analyze" + suffix, {method:"POST"});
     } catch (error) {
       if (!active()) return;
       // A concurrent analysis or a lost response can leave a completed result on the server.

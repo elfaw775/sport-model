@@ -27,7 +27,7 @@ async function asset(path, digest) {
 
 const film = "samples/XR-027.jpg";
 const sample = await asset(film, await sha256(await readFile(new URL(film, local))));
-const table = await asset("sample-results-v2.json", spec.sample_sha256);
+const examples = await asset("static/example-reports.json", spec.report_sha256);
 const assets = [];
 // The built downloader resolves content-addressed part URLs relative to its own file.
 const chunks = new URL("models/chunks/", local);
@@ -45,6 +45,6 @@ try {
 } finally {
   globalThis.fetch = get;
 }
-console.log(JSON.stringify({site, sample, table, assets,
+console.log(JSON.stringify({site, sample, examples, assets,
   model_bytes:assets.reduce((n,a) => n + a.bytes, 0),
   model_ms:assets.reduce((n,a) => n + a.ms, 0)}, null, 2));

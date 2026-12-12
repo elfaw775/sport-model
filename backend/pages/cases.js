@@ -1,7 +1,6 @@
 // The Pages workbench keeps originals and their clinical record in one IndexedDB transaction.
 import { detectorForSlot, getSlots, legacySlot } from "./detectors.js";
 import { analyzeImages, commitAnalysis, analysisFor, caseSlot } from "./analysis.js";
-import { analyzeSamples } from "./sample-lookup.js";
 import { editReview, exportReview } from "./review.js";
 import { exportLayer } from "./layer-export.js";
 
@@ -249,7 +248,10 @@ export async function handleCases(request, route, user, runInference) {
       Object.assign(record, {horse_name: horse, comment});
     }));
   }
-  if ((action === "analyze" || action === "analyze-samples") && method === "POST") {
+  // An older tab may still probe this endpoint before starting live inference.
+  // An empty response tells that tab to use /analyze. Never read or write a case here.
+  if (action === "analyze-samples" && method === "POST") return new Response(null, {status:204});
+  if (action === "analyze" && method === "POST") {
     if (parts.length > 2 || (parts.length === 2 && !imageId)) fail(404, "定位器路径无效");
     if (running.has(number)) fail(409, "本病例正在分析，请稍后查看。");
     running.add(number);
@@ -259,10 +261,7 @@ export async function handleCases(request, route, user, runInference) {
       if (current.status !== "uploaded") fail(409, "本病例已有分析结果");
       // The URL selects a model for the entire batch. No key = slot default.
       const spec = await caseDetector(caseSlot(current), imageId);
-      const batch = action === "analyze-samples"
-        ? await analyzeSamples(current, spec)
-        : await analyzeImages(current, spec, runInference);
-      if (!batch) return new Response(null, {status:204});
+      const batch = await analyzeImages(current, spec, runInference);
       return json(await update(number, record => commitAnalysis(record, batch)));
     } finally {
       running.delete(number);
