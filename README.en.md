@@ -62,6 +62,19 @@ Both locators use a score threshold of 0.20 and one-to-one matching at IoU ≥ 0
 
 [Evaluation code](scripts/evaluate_models.py) · [Height baseline and views](scripts/study-audit.mjs) · [Out-of-fold predictions](image-study/published/cv84/three-model-oof.csv) · [Whole-film study](image-study/README.md) · [Projection checks](training/scripts/train-projection.mjs) · [Historical detector experiments](training/results/yolo-family-2026-11-19/README.md)
 
+### Transfer, inference and localization limits
+
+Measurements on one Apple Silicon Mac on 2026-12-12 cover different stages. Their ratio cannot establish an end-to-end speedup.
+
+| Scope | Observations | Reproduction |
+| --- | --- | --- |
+| Two cold transfers with integrity checks | Sample 23 was 91,722 bytes and took about 1.07 s both times. DINOv2, WASM and the V2 locator totaled 141,164,061 bytes and took 27.09 and 23.53 s. The sample lookup table was 33,775 bytes. | After the V3-enabled Pages build below, run `node scripts/benchmark_pages.mjs`. This downloads about 141 MB from the public site and excludes inference. |
+| Team upload through analysis, including SQLite writes | Six films, five repetitions each in a temporary database. Two warm runs had medians of 189 and 122 ms and P95s of 244 and 130 ms. Loopback HTTP excludes login, WAN and rendering. | With the test dependencies below, run `python scripts/benchmark_team.py`. For model loading and inference alone use `python scripts/benchmark_inference.py --threads 2 4 --rounds 6`. |
+
+**Screening stress test.** `python scripts/probe_screening.py` replaces each annotated rectangle in the deployed model input with its mean. None of the 69 new decisions changed. The mirrored control changed one. Shuffling pixels inside the unpadded area triggered all 16 historical negatives used for fitting. These synthetic inputs cannot estimate real-world false positives or prove that lesions are ignored. Keep manual review regardless of the film score.
+
+**Localization limits.** `python scripts/probe_localization.py` selects 0.20 for both approaches under a validation budget of 0.5 false boxes per film on average. With ground truth available and no score filtering or suppression, raw V2 proposals could match at most 56 of 76 new lesions one-to-one. Just 4 of 20 lesions with a short side below 32 pixels after resizing had a matching proposal. Adding four overlapping crops raised the ceiling to 67 but actual hits went from 7 to 8 and false boxes from 17 to 43. This experiment is offline only. For future comparisons, fix the false-box budget on validation and report both realized false boxes per film and recall on held-out data.
+
 ## Development
 
 | Task | Entry points |
@@ -131,6 +144,7 @@ python -m pip install pytest==9.2.0 httpx==0.29.0
 pnpm install --frozen-lockfile
 pnpm test
 pnpm test:backend
+python -m unittest scripts.test_probe_screening scripts.test_probe_localization scripts.test_sample_results
 python -m unittest scripts.test_backup_cases scripts.test_evaluate_models training.tests.test_carpus_data training.tests.test_carpus_probe
 python scripts/build-example-reports.py --check
 python scripts/evaluate_models.py

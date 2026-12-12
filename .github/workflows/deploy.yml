@@ -50,6 +50,7 @@ jobs:
       - name: Test backend, migrations and model outputs
         run: |
           pnpm test:backend
+          python -m unittest scripts.test_probe_screening scripts.test_probe_localization scripts.test_sample_results
           python -m unittest scripts.test_backup_cases scripts.test_evaluate_models training.tests.test_carpus_probe training.tests.test_carpus_data
 
       - name: Build archived viewer and package the workbench

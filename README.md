@@ -62,6 +62,19 @@
 
 [评测脚本](scripts/evaluate_models.py) · [片高对照与分组](scripts/study-audit.mjs) · [逐片折外结果](image-study/published/cv84/three-model-oof.csv) · [整片研究](image-study/README.zh-CN.md) · [投照验证](training/scripts/train-projection.mjs) · [历史定位实验](training/results/yolo-family-2026-11-19/README.md)
 
+### 下载、运行和定位的边界
+
+2026-12-12 在同一台 Apple Silicon Mac 上分段测量。两条路径的计时范围不同，不能把耗时相除作为用户提速倍数。
+
+| 测量范围 | 本次观察 | 复现方式 |
+| --- | --- | --- |
+| 原站冷下载与校验，两轮 | 23 号样片 91,722 字节，均约 1.07 秒。DINOv2、WASM、V2 定位器合计 141,164,061 字节，分别用时 27.09 和 23.53 秒。样片预计算表 33,775 字节。 | 完成下方含 V3 的 Pages 构建后执行 `node scripts/benchmark_pages.mjs`。会从原站下载约 141 MB，不计推理。 |
+| 团队版上传至分析完成，含 SQLite 写入 | 临时病例库，6 张样片各 5 次。两轮热运行的中位数分别为 189 和 122 毫秒，P95 为 244 和 130 毫秒。仅本机 HTTP，不含登录、外网与渲染。 | 安装下方测试依赖后执行 `python scripts/benchmark_team.py`。用 `python scripts/benchmark_inference.py --threads 2 4 --rounds 6` 单测模型加载和推理。 |
+
+**筛查压力测试**　`python scripts/probe_screening.py` 在部署版输入张量上用各标注框的均值覆盖对应区域，新增 69 张的二元判断均未改变。左右镜像位置对照改变了 1 张。打乱有效区域像素后，参与拟合的 16 张历史阴性全部触发提示。人工扰动不能估算真实误报率，也不能证明模型完全忽略病灶。整片分数不能用于跳过复核。
+
+**定位瓶颈**　`python scripts/probe_localization.py` 在验证集设每片最多 0.5 个误报框的平均预算，两种方案都选到 0.20。对新增 76 处病灶，V2 原始候选在已知答案、忽略分数、去重前最多可一对一匹配 56 处。缩放后短边小于 32 像素的 20 处里仅 4 处有匹配候选。加入四个重叠切片后，理论上限升至 67 处，实际命中从 7 增至 8，误报框从 17 增至 43。该方案未上线。后续比较应在验证集固定每片误报框预算，同时报告留出集的实际误报框数与召回率。
+
 ## 开发入口
 
 | 要改什么 | 从这里开始 |
@@ -117,6 +130,7 @@ python -m pip install pytest==9.2.0 httpx==0.29.0
 pnpm install --frozen-lockfile
 pnpm test
 pnpm test:backend
+python -m unittest scripts.test_probe_screening scripts.test_probe_localization scripts.test_sample_results
 python -m unittest scripts.test_backup_cases scripts.test_evaluate_models training.tests.test_carpus_data training.tests.test_carpus_probe
 python scripts/build-example-reports.py --check
 python scripts/evaluate_models.py
