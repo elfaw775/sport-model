@@ -1,6 +1,7 @@
 """Assemble the public workbench and the previous YOLO viewer into the Pages artifact."""
 import argparse
 import os
+import re
 from pathlib import Path
 import hashlib
 import json
@@ -67,6 +68,25 @@ def package_models(output, enabled, runtime_bytes):
             raise SystemExit(f"Unexpected example report metadata: {name}")
 
 
+# A version on boot.js alone does not propagate to imported modules. Keep the
+# entire Pages graph together, including service workers and the pinned catalog.
+ASSET_URL = re.compile(r"""(?P<quote>["'])(?P<path>(?:\.\.?/[^"'\s?]+\.(?:m?js|css|json)|samples/catalog\.json))(?P=quote)""")
+
+
+def version_assets(output, version):
+    def rewrite(match):
+        url, quote = match["path"], match["quote"]
+        if not (page.parent / url).is_file():
+            raise ValueError(f"Missing Pages dependency: {page.name} -> {url}")
+        return f"{quote}{url}?v={version}{quote}"
+
+    # Leave the legacy app, binary weights and content-addressed chunks untouched.
+    for directory in (output, output / "static"):
+        for page in directory.iterdir():
+            if page.suffix in {".html", ".js"}:
+                page.write_text(ASSET_URL.sub(rewrite, page.read_text()))
+
+
 def build(enable_v3=False):
     output = ROOT / "work/pages-build/sport-model"
     legacy = ROOT / "out"
@@ -85,7 +105,9 @@ def build(enable_v3=False):
     for name in ("boot.js", "detectors.js", "service-worker.js", "cases.js", "review.js", "inference.js", "model-client.js", "layer-export.js"):
         shutil.copy2(ROOT / "backend/pages" / name, output)
     version = subprocess.check_output(["git", "rev-parse", "--short=12", "HEAD"], cwd=ROOT, text=True).strip()
-    index = (static / "index.html").read_text().replace('./static/app.js', f'./boot.js?v={version}')
+    if enable_v3:
+        version += '-v3'
+    index = (static / "index.html").read_text().replace('./static/app.js', './boot.js')
     (output / "index.html").write_text(index.replace('<meta charset="utf-8">', f'<meta charset="utf-8">\n  <meta name="workbench-version" content="{version}">'))
     examples = output / "static/examples.html"
     examples.write_text(examples.read_text().replace('<html lang="zh-CN">', '<html lang="zh-CN" data-storage="browser">'))
@@ -114,6 +136,7 @@ def build(enable_v3=False):
         del item["url"]
     aliases = {alias: names[source] for alias, source in files.items() if alias != names[source]}
     (samples / "catalog.json").write_text(json.dumps({"catalog":catalog,"aliases":aliases}, ensure_ascii=False))
+    version_assets(output, version)
     print(f"Built {output} with {len(catalog)} radiographs ({version})")
 
 

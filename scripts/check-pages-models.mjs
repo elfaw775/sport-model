@@ -7,7 +7,7 @@ const digest = "9ac2e46b90628bddae8e7542b01fa5b9828d6086e172d555446808f5633919db
 const model = "YOLO11s-fetlock-v3-exp-640@" + digest.slice(0,12);
 const v2 = "YOLO11s-fetlock-640@61286f939c6a";
 const resources = worker => worker.evaluate(() => performance.getEntriesByType("resource").map(r => r.name));
-const workerOf = page => page.workers().find(w => w.url().endsWith("/inference.js"));
+const workerOf = page => page.workers().find(w => new URL(w.url()).pathname.endsWith("/inference.js"));
 const timeout = 240000;
 
 export async function checkLayout(page, name, root) {

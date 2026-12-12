@@ -151,8 +151,14 @@ try {
     assert.ok(await page.$('meta[name="workbench-version"]'), "Expected a Pages workbench with browser-local storage");
     await visible("#login-form");
     await checkLayout(page,"login",qaRoot);
+    const version = await page.$eval('meta[name="workbench-version"]', el => el.content);
     assert.equal(await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL),
-      new URL("service-worker.js", base).href);
+      new URL("service-worker.js?v=" + version, base).href);
+    const resources = await page.evaluate(() => performance.getEntriesByType("resource").map(r => r.name));
+    for (const path of ["boot.js", "static/styles.css", "static/app.js", "static/winter.js",
+                        "detectors.js", "model-pins.js", "models/detectors.json"]) {
+      assert.ok(resources.includes(new URL(path + "?v=" + version, base).href), path);
+    }
   }
   const branches = await page.evaluate(async () => {
     const {readingGuide} = await import("./static/reading-guide.js");
@@ -222,7 +228,8 @@ try {
   assert.equal(await page.$eval("#anatomical-site option[value='腕关节']", e => e.disabled), true);
   if (pagesURL) {
     assert.equal(await page.evaluate(async () => {
-      const {detectorForSlot} = await import("./detectors.js");
+      const version = document.querySelector('meta[name="workbench-version"]').content;
+      const {detectorForSlot} = await import("./detectors.js?v=" + version);
       return Promise.all(["carpus-osteophyte", "unknown"].map(id =>
         detectorForSlot(id).then(() => false, () => true))).then(results => results.every(Boolean));
     }), true);
