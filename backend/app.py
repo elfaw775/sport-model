@@ -24,6 +24,7 @@ from .demo_library import demo_library
 from .annotations import ImagePoint
 from .annotation_export import annotated_png
 from . import layer_export
+from .models.registry import FETLOCK_SLOT, MODEL_SLOTS
 from .report_export import report_html, signed_evidence
 
 
@@ -160,6 +161,7 @@ class Measurement(BaseModel):
 class Visit(BaseModel):
     horse_name: str = Field(min_length=1, max_length=80)
     comment: str = Field(default="", max_length=4000)
+    slot_id: str = FETLOCK_SLOT["id"]
 
 
 class VisitUpdate(BaseModel):
@@ -205,7 +207,8 @@ def load_cases(database, owners, number=None):
     for row in database.execute(f"SELECT {CASE_FIELDS} FROM cases WHERE {condition} ORDER BY number DESC", params):
         case = dict(row)
         key = case.pop("number")
-        case.update(id=f"EV-{key:06d}", detections=json.loads(case["detections"]), images=[],
+        # This schema only accepts fetlock cases, including records made before slots existed.
+        case.update(id=f"EV-{key:06d}", slot_id=FETLOCK_SLOT["id"], detections=json.loads(case["detections"]), images=[],
                     screening=json.loads(case["screening"]) if case["screening"] is not None else None,
                     empty_review_confirmed=bool(case["empty_review_confirmed"]),
                     has_image=False, filename=None, projection=None, width=None, height=None, quality_confirmed=False)
@@ -427,6 +430,23 @@ def create_app(data_dir=None):
     def login_options():
         return TEAM if team_mode else {}
 
+    @api.get("/api/model-slots")
+    def model_slots():
+        return MODEL_SLOTS
+
+    def require_fetlock(slot_id):
+        # No other slot may enter the existing DINO + V2 pipeline.
+        if (slot_id != FETLOCK_SLOT["id"] or FETLOCK_SLOT["status"] != "active"
+                or FETLOCK_SLOT["detector"] != detector.V2["key"]):
+            raise HTTPException(422, "所选部位与病变尚未启用定位模型。")
+
+    async def check_upload_slot(request: Request, slot_id: str = Form(FETLOCK_SLOT["id"])):
+        # A missing field is a legacy upload. Empty or repeated values are not.
+        supplied = (await request.form()).getlist("slot_id")
+        if supplied and supplied != [slot_id]:
+            raise HTTPException(422, "请指定一个有效的检查项目。")
+        require_fetlock(slot_id)
+
     @api.get("/samples/{filename}", include_in_schema=False)
     def public_example_film(filename: str):
         # Only these two published study films are used by the standalone public reports.
@@ -479,11 +499,12 @@ def create_app(data_dir=None):
 
     @api.post("/api/visits", status_code=201)
     def visit(visit: Visit, owner: str = Depends(current_user)):
+        require_fetlock(visit.slot_id)
         with connect() as database:
             number = create_case(database, owner, visit.horse_name, visit.comment)
             return read_case(database, number, owner)
 
-    @api.post("/api/cases", status_code=201)
+    @api.post("/api/cases", status_code=201, dependencies=[Depends(check_upload_slot)])
     def upload(image: UploadFile = File(), horse_name: str = Form(min_length=1, max_length=80),
                projection: Projection = Form(), quality_confirmed: bool = Form(),
                owner: str = Depends(current_user)):
@@ -543,7 +564,7 @@ def create_app(data_dir=None):
                 raise HTTPException(409, "有影像的病例须完成分析并确认人工复核后才能归档")
             return case
 
-    @api.post("/api/cases/{identifier}/images", status_code=201)
+    @api.post("/api/cases/{identifier}/images", status_code=201, dependencies=[Depends(check_upload_slot)])
     def add_image(identifier: str, image: UploadFile = File(), projection: Projection = Form(),
                   quality_confirmed: bool = Form(), owner: str = Depends(record_owner)):
         number = case_number(identifier)
@@ -622,7 +643,9 @@ def create_app(data_dir=None):
     def analyze(identifier: str, owner: str = Depends(record_owner)):
         number = case_number(identifier)
         with connect() as database:
-            if read_case(database, number, owner)["status"] == "registered":
+            case = read_case(database, number, owner)
+            require_fetlock(case["slot_id"])
+            if case["status"] == "registered":
                 raise HTTPException(409, "请先上传用于分析的主影像")
             row = original(database, number, owner)
         if row["status"] != "uploaded":

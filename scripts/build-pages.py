@@ -11,7 +11,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from backend.demo_library import demo_library
-from backend.models.registry import DETECTORS, DINO_SHA256
+from backend.models.registry import DETECTORS, DINO_SHA256, FETLOCK_SLOT, MODEL_SLOTS
 
 
 def write_model_chunks(models_dir, models):
@@ -39,21 +39,19 @@ def package_models(output, enabled, runtime_bytes):
     models.mkdir()
     specs = [DETECTORS[key] for key in enabled]
     dino = json.loads((source / "dinov2-fetlock-84.json").read_text())
-    if dino["file"] != "dinov2-fetlock-84.onnx" or dino["sha256"] != DINO_SHA256:
+    if dino["file"] != FETLOCK_SLOT["screening"] or dino["sha256"] != DINO_SHA256:
         raise SystemExit("Unexpected screening model")
+    for slot in MODEL_SLOTS:
+        if slot["status"] == "active" and not any(
+                spec["key"] == slot["detector"] and spec["slot_id"] == slot["id"] for spec in specs):
+            raise SystemExit(f'No matching detector packaged for {slot["id"]}')
     weights = [(dino["file"], DINO_SHA256)] + [(d["filename"], d["sha256"]) for d in specs]
     for name in ["dinov2-fetlock-84.json", "DINOv2-LICENSE.txt"] + [name for name, _ in weights]:
         shutil.copy2(source / name, models / name)
     write_model_chunks(models, [(models / name, sha) for name, sha in weights])
-    slots = [
-        {"id": "fetlock-fracture", "site": "球节", "lesion": "骨折", "detector": "v2",
-         "screening": dino["file"], "status": "active"},
-        {"id": "carpus-osteophyte", "site": "腕关节", "lesion": "新骨增生", "detector": None,
-         "screening": None, "status": "planned"},
-    ]
-    catalog = dict(default="v2", runtime_bytes=runtime_bytes, screening_sha256=DINO_SHA256,
+    catalog = dict(default=FETLOCK_SLOT["detector"], runtime_bytes=runtime_bytes, screening_sha256=DINO_SHA256,
                    screening_bytes=(models / dino["file"]).stat().st_size,
-                   slots=slots,
+                   slots=MODEL_SLOTS,
                    detectors=[dict(spec, bytes=(models / spec["filename"]).stat().st_size) for spec in specs])
     data = json.dumps(catalog, ensure_ascii=False, indent=2).encode()
     (models / "detectors.json").write_bytes(data)

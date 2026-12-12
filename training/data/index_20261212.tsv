@@ -172,66 +172,66 @@ carpus_v1	train	new_bone_formation	images/train/26-LF-DP.jpg	1	新骨生成	明�
 carpus_v1	train	new_bone_formation	images/train/44-LF-DP.jpg	1	新骨生成	明确	1	2815800	33	腕关节1（无病例报告）/44-LF-DP.jpg	1920	1560	119353c6bd9b36bf1c1da456a0f4d80a9bf9b04804da098a9922e2042b2f51c4
 carpus_v1	train	new_bone_formation	images/train/48-LF-DMPLO.jpg	1	新骨生成	明确	1	2815800	37	腕关节1（无病例报告）/48-LF-DMPLO.jpg	1920	1560	5de46a233129f634938fb34fd88619417f72b5556ca5db982dd1cf025896d6fc
 carpus_v1	review	other	review/other/17-LF-DP.jpg		其他	明确	1	2815800	12	腕关节1（无病例报告）/17-LF-DP.jpg	1920	1560	9aebbbb9ae70ac2faa0b0ae191242ba414aa904fe66492f73ffda50c682fa121
-carpus_v1	review	unlabeled	review/unlabeled/1-LF-DP.jpg				0	2815800	1	1-LF-DP.jpg	1536	1920	bfff845b6d2d88b599cef3a00501b74c4fbb7acfa1b9f15713f1455124f53839
-carpus_v1	review	unlabeled	review/unlabeled/2-LF-DP.jpg				0	2815800	2	2-LF-DP.jpg	1535	1919	b5623a4a451ce068508185c19a4595987f9de2f6488dcdff37ff85023438f994
-carpus_v1	review	unlabeled	review/unlabeled/3-LF-DP.jpg				0	2815800	3	3-LF-DP.jpg	1535	1919	430557b2337efdfabf6bef503f48e222c1dead93a139a8ed69bbf8725bad88dc
-carpus_v1	review	unlabeled	review/unlabeled/4-LF-DLPMO.jpg				0	2815800	4	4-LF-DLPMO.jpg	1535	1919	067c8188e6a9f1bfc3d4feaf60facd38647849d9be56fad4d0be11ab59678bc2
-carpus_v1	review	unlabeled	review/unlabeled/5-LF-DMPLO.jpg				0	2815800	5	5-LF-DMPLO.jpg	1535	1919	4ca79e6aca5cbf92245a0dbc40f2a2569f44f97451f1cb9af4c79d5228fe249f
-carpus_v1	review	unlabeled	review/unlabeled/10-LF-ML.jpg				0	2815800	6	腕关节1（无病例报告）/10-LF-ML.jpg	1920	1560	23896555c7b36d4bf7cd26dbe51b10f8fe8023b6548acfabe2ddfb15c3e54e90
-carpus_v1	review	unlabeled	review/unlabeled/12-RH-DLPMO.jpg				0	2815800	7	腕关节1（无病例报告）/12-RH-DLPMO.jpg	1920	1560	5740e7bc5045fe7e86613573a1d25b4e610cd8bb60bb96f283078a2aeafa338f
-carpus_v1	review	unlabeled	review/unlabeled/13-RF-LM.jpg				0	2815800	8	腕关节1（无病例报告）/13-RF-LM.jpg	1920	1560	ee993a6a7deda1f85ca4c9c00866ca6da69ef6804738be6a4b1566ec578dc614
-carpus_v1	review	unlabeled	review/unlabeled/15-RH-DLPMO.jpg				0	2815800	10	腕关节1（无病例报告）/15-RH-DLPMO.jpg	1920	1560	29eebfa7138a3db60abf68bd1726eedadbc0a6b7f567b9d25c067e6bb0d73c3b
-carpus_v1	review	unlabeled	review/unlabeled/18-RF-DMPLO.jpg				0	2815800	13	腕关节1（无病例报告）/18-RF-DMPLO.jpg	1920	1560	4dd2d35b63ec19135eb57490973cc248f2c4b0b476aff19014d356451eb3da2c
-carpus_v1	review	unlabeled	review/unlabeled/19-LF-DP.jpg				0	2815800	14	腕关节1（无病例报告）/19-LF-DP.jpg	1920	1560	e7f4f8afc93618041ed547d4484d1547f7df83da9aea584bb000ba78ba7e5cb7
-carpus_v1	review	unlabeled	review/unlabeled/21-LF-LM.jpg				0	2815800	15	腕关节1（无病例报告）/21-LF-LM.jpg	1920	1560	da614a2010374a54b2e5179901e82c8c372defbb9cd5875909b17c8c3f114d26
-carpus_v1	review	unlabeled	review/unlabeled/22-LF-LM.jpg				0	2815800	16	腕关节1（无病例报告）/22-LF-LM.jpg	1920	1560	68a959b7395c65428f6916878bb733dd78128fe9cb44d2998b8fd5faa39e1a07
-carpus_v1	review	unlabeled	review/unlabeled/24-LF-DP.jpg				0	2815800	17	腕关节1（无病例报告）/24-LF-DP.jpg	1920	1560	b348d88c7f7553341cdf67e171cd079edc9707b5e6a67b519c2bbb511b5ff7ac
-carpus_v1	review	unlabeled	review/unlabeled/25-LF-DLPMO.jpg				0	2815800	18	腕关节1（无病例报告）/25-LF-DLPMO.jpg	1920	1560	3a4ce0a718fd919e02dba64d733d6ef8a64e3dcb22985605096356afc648dc2f
-carpus_v1	review	unlabeled	review/unlabeled/28-RF-LM.jpg				0	2815800	20	腕关节1（无病例报告）/28-RF-LM.jpg	1920	1560	f4f6f234e16c67a06bc0e90d7278f44a5c5602a4a195eee95996ebac67b35d7c
-carpus_v1	review	unlabeled	review/unlabeled/29-LF-DP.jpg				0	2815800	21	腕关节1（无病例报告）/29-LF-DP.jpg	1920	1560	e171b480adfdca2bb1d9207f6dca3c0e1727dad2a12fb64eee0c6a77bf861ad3
-carpus_v1	review	unlabeled	review/unlabeled/30-RF-LM.jpg				0	2815800	22	腕关节1（无病例报告）/30-RF-LM.jpg	1920	1560	67cedbc68177eefb5cfa55098dd6b4f20284d4cbc66d96034869ae35574548f8
-carpus_v1	review	unlabeled	review/unlabeled/31-LF-DLPMO.jpg				0	2815800	23	腕关节1（无病例报告）/31-LF-DLPMO.jpg	1920	1560	23406e814838a45c075abac7ff07403d6d555cf14817049902d0158393a3c68c
-carpus_v1	review	unlabeled	review/unlabeled/33-RF-DLPMO.jpg				0	2815800	24	腕关节1（无病例报告）/33-RF-DLPMO.jpg	1920	1560	e7010d600817ba249874cfc79354014ecf9ab154c28f74e62b92326e83142a2e
-carpus_v1	review	unlabeled	review/unlabeled/34-RF-LM.jpg				0	2815800	25	腕关节1（无病例报告）/34-RF-LM.jpg	1920	1560	1933638500f70cec368a17370c01dfc53c4c578b5eab60ef17a8c79a5c6a807e
-carpus_v1	review	unlabeled	review/unlabeled/37-RF-DP.jpg				0	2815800	26	腕关节1（无病例报告）/37-RF-DP.jpg	1920	1560	b3dc2afb5a6dab113a9293a7aebc2f414dae4c0662d867e19dacae0c6e01f6df
-carpus_v1	review	unlabeled	review/unlabeled/38-LF-DLPMO.jpg				0	2815800	27	腕关节1（无病例报告）/38-LF-DLPMO.jpg	1920	1560	a097895db48b0f981d56ab6f3a05f96e181b56c1e2bb5958633bbb17b1816553
-carpus_v1	review	unlabeled	review/unlabeled/39-LF-LM.jpg				0	2815800	28	腕关节1（无病例报告）/39-LF-LM.jpg	1920	1560	08addc704360a1e8a9797f1c1532aea8cff19546a68d4c66f7df71f1afb40d67
-carpus_v1	review	unlabeled	review/unlabeled/40-LF-DP.jpg				0	2815800	29	腕关节1（无病例报告）/40-LF-DP.jpg	1920	1560	5c8dfdcaf68ed1c387d5dc8256cebb4532b21d528156b5d63119c87d59a650fc
-carpus_v1	review	unlabeled	review/unlabeled/41-LF-DLPMO.jpg				0	2815800	30	腕关节1（无病例报告）/41-LF-DLPMO.jpg	1920	1560	015d1c62ed4704aca5e50086eeccd8c6523b57f55a581787e4ef65d8f6194212
-carpus_v1	review	unlabeled	review/unlabeled/42-LF-LM.jpg				0	2815800	31	腕关节1（无病例报告）/42-LF-LM.jpg	1920	1560	1de8d2a46216929cd8a1a319d970e0a10647a3a2b87262816a28a85bc5f6d2c1
-carpus_v1	review	unlabeled	review/unlabeled/43-LF-LM.jpg				0	2815800	32	腕关节1（无病例报告）/43-LF-LM.jpg	1920	1560	658db9fad1e9c79290f1b5adfd947e73e25bc76ef6a77d3d0e07f1da99b22fe5
-carpus_v1	review	unlabeled	review/unlabeled/45-RF-DLPMO.jpg				0	2815800	34	腕关节1（无病例报告）/45-RF-DLPMO.jpg	1920	1560	62ae8c04cbaadbc1ae82f61ef25dd91f79ba49eac12e8305dbf2b09dfc92ad7a
-carpus_v1	review	unlabeled	review/unlabeled/46-RF-LM.jpg				0	2815800	35	腕关节1（无病例报告）/46-RF-LM.jpg	1920	1560	4a81111ba47114631b81882a4b7af47e5985f5a4b7101c4b117153430f2099d6
-carpus_v1	review	unlabeled	review/unlabeled/47-LF-DP.jpg				0	2815800	36	腕关节1（无病例报告）/47-LF-DP.jpg	1920	1560	4ce8ce35d93e85ad2adc28a67a507021228cfd30551f18459aa8a898d2722e69
-carpus_v1	review	unlabeled	review/unlabeled/49-RF-ML.jpg				0	2815800	38	腕关节1（无病例报告）/49-RF-ML.jpg	1920	1560	2c227af3bca27a559aca91faf54fc3e64db11548fc75f01f40989680f4bc098b
-carpus_v1	review	unlabeled	review/unlabeled/50-RF-LM.jpg				0	2815800	39	腕关节1（无病例报告）/50-RF-LM.jpg	1920	1560	67fcc8e2753d28b7d33f1b980684a8378d05b631d28f7e656ee0a03b81b679d0
-carpus_v1	review	unlabeled	review/unlabeled/51-RF-LM.jpg				0	2815800	40	腕关节1（无病例报告）/51-RF-LM.jpg	1920	1560	72733d328f63c2b0dee835fd745b95d6130f180bd8e0aa4278ca0e524c2fcb27
-carpus_v1	review	unlabeled	review/unlabeled/52-LF-LM.jpg				0	2815800	41	腕关节1（无病例报告）/52-LF-LM.jpg	1920	1560	bf8be502aadae7bb370a8560dcf6a646611d03f746f66032ed0cdeb907407857
-carpus_v1	review	unlabeled	review/unlabeled/53-RF-DLPMO.jpg				0	2815800	42	腕关节1（无病例报告）/53-RF-DLPMO.jpg	1920	1560	f27c06f4945b6c68cf1b57ab5a1765bb3535deddcfc1d4fc6e96cad9672d2c54
-carpus_v1	review	unlabeled	review/unlabeled/54-LF-DLPMO.jpg				0	2815800	43	腕关节1（无病例报告）/54-LF-DLPMO.jpg	1920	1560	0fcab3aca561f4fb77f1e92b08ae181cf65a6a2950868244de259e396f391a6b
-carpus_v1	review	unlabeled	review/unlabeled/55-LF-LM.jpg				0	2815800	44	腕关节1（无病例报告）/55-LF-LM.jpg	1920	1560	f5584a803bdc415d6e09db12d64c4cf37d88baba0f878774257322e1c20444d8
-carpus_v1	review	unlabeled	review/unlabeled/57-RF-DMPLO.jpg				0	2815800	45	腕关节1（无病例报告）/57-RF-DMPLO.jpg	1920	1560	81eb0f16c4c1613aafbaea6ee95ac6e39bdaf53fd511d983af25df0f157eaf9f
-carpus_v1	review	unlabeled	review/unlabeled/58-LF-DLPMO.jpg				0	2815800	46	腕关节1（无病例报告）/58-LF-DLPMO.jpg	1920	1560	1b1b6aa6e4c6423dead42cc8aec1607970506a01d47042894c378006193bbb01
-carpus_v1	review	unlabeled	review/unlabeled/59-RF-DLPMO.jpg				0	2815800	47	腕关节1（无病例报告）/59-RF-DLPMO.jpg	1920	1560	e7e867d2fecde3c88052f9dbdbe16da9ce7c22ba5ed59efa48222f49bf2e5afb
-carpus_v1	review	unlabeled	review/unlabeled/6-RF-DMPLO.jpg				0	2815800	48	腕关节1（无病例报告）/6-RF-DMPLO.jpg	1920	1560	fdbda5fed2601447289043d50e0c4d21af23cb05e359e83aa8fc8e2b45832a53
-carpus_v1	review	unlabeled	review/unlabeled/60-RF-LM.jpg				0	2815800	49	腕关节1（无病例报告）/60-RF-LM.jpg	1920	1560	59843ee044cd74f5f27d325dfb3d355ec00b716b0ca157ca199e1d5c6e957367
-carpus_v1	review	unlabeled	review/unlabeled/61-RF-LM.jpg				0	2815800	50	腕关节1（无病例报告）/61-RF-LM.jpg	1920	1560	fa88e233e363e2767905e008bf1fb12d0eb3f3b4fe1898d85c2e040214415d52
-carpus_v1	review	unlabeled	review/unlabeled/62-LF-DMPLO.jpg				0	2815800	51	腕关节1（无病例报告）/62-LF-DMPLO.jpg	1920	1560	0624d2342a87489325d545e551f9e4c24d1474362976c498dff3316b64f63823
-carpus_v1	review	unlabeled	review/unlabeled/63-LF-LM.jpg				0	2815800	52	腕关节1（无病例报告）/63-LF-LM.jpg	1920	1560	b1bba3a1fc373f1e471d489daf7d5cd5b56b048d51db7206d84780b3562c954f
-carpus_v1	review	unlabeled	review/unlabeled/64-LF-DLPMO.jpg				0	2815800	53	腕关节1（无病例报告）/64-LF-DLPMO.jpg	1920	1560	d70cfa872992e2be18ef4736074920ede7c7e6724ef44445546ca96a67b9ed6c
-carpus_v1	review	unlabeled	review/unlabeled/65-LF-LM.jpg				0	2815800	54	腕关节1（无病例报告）/65-LF-LM.jpg	1920	1560	bd00ace69478938b138bd67c937d68e563ef99e9e62c79120435af2176681859
-carpus_v1	review	unlabeled	review/unlabeled/66-LF-DLPMO.jpg				0	2815800	55	腕关节1（无病例报告）/66-LF-DLPMO.jpg	1920	1560	0be676d72db509d3e6ddd6c88704746a935b8a800f8bd8f187b2858422dad11b
-carpus_v1	review	unlabeled	review/unlabeled/67-LF-DP.jpg				0	2815800	56	腕关节1（无病例报告）/67-LF-DP.jpg	1920	1560	b92fcfaa74f8631a654a8fa5eae3e1243bd5f51ace1396e38dd7546e2894c5ce
-carpus_v1	review	unlabeled	review/unlabeled/68-LF-LM.jpg				0	2815800	57	腕关节1（无病例报告）/68-LF-LM.jpg	1920	1560	f4ffda6fe31ad766684c99145f20661c83e934e4288c22b38019557a2207eb8a
-carpus_v1	review	unlabeled	review/unlabeled/69-LF-DP.jpg				0	2815800	58	腕关节1（无病例报告）/69-LF-DP.jpg	1920	1560	e293600a89a743cbe955a128dd548eacdf40311155963a74448b924b02dd47f8
-carpus_v1	review	unlabeled	review/unlabeled/7-RH-DLPMO.jpg				0	2815800	59	腕关节1（无病例报告）/7-RH-DLPMO.jpg	1920	1560	9fb3eb7c47bcfc44dfa52909d21820c6bfa6d8dc55cacb9185bb6c1d2dc9c3bb
-carpus_v1	review	unlabeled	review/unlabeled/70-LF-DLPMO.jpg				0	2815800	60	腕关节1（无病例报告）/70-LF-DLPMO.jpg	1920	1560	352b10850126cda3e3c70d41a801856cb527838a9e9a1efcaeb0abf571bb17a2
-carpus_v1	review	unlabeled	review/unlabeled/71-LF-DLPMO.jpg				0	2815800	61	腕关节1（无病例报告）/71-LF-DLPMO.jpg	1920	1560	d4a63beeba56165143307f4bf2c3dd9c455f3cae2c6416228252a44bb1c19819
-carpus_v1	review	unlabeled	review/unlabeled/72-LF-DMPLO.jpg				0	2815800	62	腕关节1（无病例报告）/72-LF-DMPLO.jpg	1920	1560	00371a5e27eebd00dd1c944a280ed3045f494085c1f400fc67c6aea5ad9c3ac3
-carpus_v1	review	unlabeled	review/unlabeled/73-LF-DLPMO.jpg				0	2815800	63	腕关节1（无病例报告）/73-LF-DLPMO.jpg	1920	1560	ab2bd01aa9beb8f11861722dfa7582ffe2c9f00d467f18d9492c133a36e5a6f3
-carpus_v1	review	unlabeled	review/unlabeled/74-RF-LM.jpg				0	2815800	64	腕关节1（无病例报告）/74-RF-LM.jpg	1920	1560	11f4ec0b6036028874e54cf18d387645d8d53c1c6843325acbe09489b6e46392
-carpus_v1	review	unlabeled	review/unlabeled/75-LF-DLPMO.jpg				0	2815800	65	腕关节1（无病例报告）/75-LF-DLPMO.jpg	1920	1560	2fa358aa2f60947813c8ef5ff742816aa69489c6c0881202c8756fdac9795265
-carpus_v1	review	unlabeled	review/unlabeled/76-LF-LM.jpg				0	2815800	66	腕关节1（无病例报告）/76-LF-LM.jpg	1920	1560	b498ba273207d221ffa9509279647d6caf18eaf6416750809331006fb95efdc5
-carpus_v1	review	unlabeled	review/unlabeled/77-LF-DLPMO.jpg				0	2815800	67	腕关节1（无病例报告）/77-LF-DLPMO.jpg	1920	1560	f2be13dd123d0974cb3957774ea5e7246fe0cc902cd173d2f8ac3ed634d55c1b
-carpus_v1	review	unlabeled	review/unlabeled/8-RF-LM.jpg				0	2815800	68	腕关节1（无病例报告）/8-RF-LM.jpg	1920	1560	44b0a48eea29d93e0e827b755a65b45b96276c80b2e1886ec7fdf4e741f0b723
-carpus_v1	review	unlabeled	review/unlabeled/9-RF-DP.jpg				0	2815800	69	腕关节1（无病例报告）/9-RF-DP.jpg	1920	1560	d35417dc73f04f23e411940e06552c600e7619d526ded2b5d23e23359d5eca94
+carpus_v1	train	confirmed_negative	images/train/1-LF-DP.jpg	0	无病变	项目方确认	0	2815800	1	1-LF-DP.jpg	1536	1920	bfff845b6d2d88b599cef3a00501b74c4fbb7acfa1b9f15713f1455124f53839
+carpus_v1	train	confirmed_negative	images/train/2-LF-DP.jpg	0	无病变	项目方确认	0	2815800	2	2-LF-DP.jpg	1535	1919	b5623a4a451ce068508185c19a4595987f9de2f6488dcdff37ff85023438f994
+carpus_v1	train	confirmed_negative	images/train/3-LF-DP.jpg	0	无病变	项目方确认	0	2815800	3	3-LF-DP.jpg	1535	1919	430557b2337efdfabf6bef503f48e222c1dead93a139a8ed69bbf8725bad88dc
+carpus_v1	train	confirmed_negative	images/train/4-LF-DLPMO.jpg	0	无病变	项目方确认	0	2815800	4	4-LF-DLPMO.jpg	1535	1919	067c8188e6a9f1bfc3d4feaf60facd38647849d9be56fad4d0be11ab59678bc2
+carpus_v1	train	confirmed_negative	images/train/5-LF-DMPLO.jpg	0	无病变	项目方确认	0	2815800	5	5-LF-DMPLO.jpg	1535	1919	4ca79e6aca5cbf92245a0dbc40f2a2569f44f97451f1cb9af4c79d5228fe249f
+carpus_v1	train	confirmed_negative	images/train/10-LF-ML.jpg	0	无病变	项目方确认	0	2815800	6	腕关节1（无病例报告）/10-LF-ML.jpg	1920	1560	23896555c7b36d4bf7cd26dbe51b10f8fe8023b6548acfabe2ddfb15c3e54e90
+carpus_v1	train	confirmed_negative	images/train/12-RH-DLPMO.jpg	0	无病变	项目方确认	0	2815800	7	腕关节1（无病例报告）/12-RH-DLPMO.jpg	1920	1560	5740e7bc5045fe7e86613573a1d25b4e610cd8bb60bb96f283078a2aeafa338f
+carpus_v1	train	confirmed_negative	images/train/13-RF-LM.jpg	0	无病变	项目方确认	0	2815800	8	腕关节1（无病例报告）/13-RF-LM.jpg	1920	1560	ee993a6a7deda1f85ca4c9c00866ca6da69ef6804738be6a4b1566ec578dc614
+carpus_v1	train	confirmed_negative	images/train/15-RH-DLPMO.jpg	0	无病变	项目方确认	0	2815800	10	腕关节1（无病例报告）/15-RH-DLPMO.jpg	1920	1560	29eebfa7138a3db60abf68bd1726eedadbc0a6b7f567b9d25c067e6bb0d73c3b
+carpus_v1	train	confirmed_negative	images/train/18-RF-DMPLO.jpg	0	无病变	项目方确认	0	2815800	13	腕关节1（无病例报告）/18-RF-DMPLO.jpg	1920	1560	4dd2d35b63ec19135eb57490973cc248f2c4b0b476aff19014d356451eb3da2c
+carpus_v1	train	confirmed_negative	images/train/19-LF-DP.jpg	0	无病变	项目方确认	0	2815800	14	腕关节1（无病例报告）/19-LF-DP.jpg	1920	1560	e7f4f8afc93618041ed547d4484d1547f7df83da9aea584bb000ba78ba7e5cb7
+carpus_v1	train	confirmed_negative	images/train/21-LF-LM.jpg	0	无病变	项目方确认	0	2815800	15	腕关节1（无病例报告）/21-LF-LM.jpg	1920	1560	da614a2010374a54b2e5179901e82c8c372defbb9cd5875909b17c8c3f114d26
+carpus_v1	train	confirmed_negative	images/train/22-LF-LM.jpg	0	无病变	项目方确认	0	2815800	16	腕关节1（无病例报告）/22-LF-LM.jpg	1920	1560	68a959b7395c65428f6916878bb733dd78128fe9cb44d2998b8fd5faa39e1a07
+carpus_v1	train	confirmed_negative	images/train/24-LF-DP.jpg	0	无病变	项目方确认	0	2815800	17	腕关节1（无病例报告）/24-LF-DP.jpg	1920	1560	b348d88c7f7553341cdf67e171cd079edc9707b5e6a67b519c2bbb511b5ff7ac
+carpus_v1	train	confirmed_negative	images/train/25-LF-DLPMO.jpg	0	无病变	项目方确认	0	2815800	18	腕关节1（无病例报告）/25-LF-DLPMO.jpg	1920	1560	3a4ce0a718fd919e02dba64d733d6ef8a64e3dcb22985605096356afc648dc2f
+carpus_v1	train	confirmed_negative	images/train/28-RF-LM.jpg	0	无病变	项目方确认	0	2815800	20	腕关节1（无病例报告）/28-RF-LM.jpg	1920	1560	f4f6f234e16c67a06bc0e90d7278f44a5c5602a4a195eee95996ebac67b35d7c
+carpus_v1	train	confirmed_negative	images/train/29-LF-DP.jpg	0	无病变	项目方确认	0	2815800	21	腕关节1（无病例报告）/29-LF-DP.jpg	1920	1560	e171b480adfdca2bb1d9207f6dca3c0e1727dad2a12fb64eee0c6a77bf861ad3
+carpus_v1	train	confirmed_negative	images/train/30-RF-LM.jpg	0	无病变	项目方确认	0	2815800	22	腕关节1（无病例报告）/30-RF-LM.jpg	1920	1560	67cedbc68177eefb5cfa55098dd6b4f20284d4cbc66d96034869ae35574548f8
+carpus_v1	train	confirmed_negative	images/train/31-LF-DLPMO.jpg	0	无病变	项目方确认	0	2815800	23	腕关节1（无病例报告）/31-LF-DLPMO.jpg	1920	1560	23406e814838a45c075abac7ff07403d6d555cf14817049902d0158393a3c68c
+carpus_v1	train	confirmed_negative	images/train/33-RF-DLPMO.jpg	0	无病变	项目方确认	0	2815800	24	腕关节1（无病例报告）/33-RF-DLPMO.jpg	1920	1560	e7010d600817ba249874cfc79354014ecf9ab154c28f74e62b92326e83142a2e
+carpus_v1	train	confirmed_negative	images/train/34-RF-LM.jpg	0	无病变	项目方确认	0	2815800	25	腕关节1（无病例报告）/34-RF-LM.jpg	1920	1560	1933638500f70cec368a17370c01dfc53c4c578b5eab60ef17a8c79a5c6a807e
+carpus_v1	train	confirmed_negative	images/train/37-RF-DP.jpg	0	无病变	项目方确认	0	2815800	26	腕关节1（无病例报告）/37-RF-DP.jpg	1920	1560	b3dc2afb5a6dab113a9293a7aebc2f414dae4c0662d867e19dacae0c6e01f6df
+carpus_v1	train	confirmed_negative	images/train/38-LF-DLPMO.jpg	0	无病变	项目方确认	0	2815800	27	腕关节1（无病例报告）/38-LF-DLPMO.jpg	1920	1560	a097895db48b0f981d56ab6f3a05f96e181b56c1e2bb5958633bbb17b1816553
+carpus_v1	train	confirmed_negative	images/train/39-LF-LM.jpg	0	无病变	项目方确认	0	2815800	28	腕关节1（无病例报告）/39-LF-LM.jpg	1920	1560	08addc704360a1e8a9797f1c1532aea8cff19546a68d4c66f7df71f1afb40d67
+carpus_v1	train	confirmed_negative	images/train/40-LF-DP.jpg	0	无病变	项目方确认	0	2815800	29	腕关节1（无病例报告）/40-LF-DP.jpg	1920	1560	5c8dfdcaf68ed1c387d5dc8256cebb4532b21d528156b5d63119c87d59a650fc
+carpus_v1	train	confirmed_negative	images/train/41-LF-DLPMO.jpg	0	无病变	项目方确认	0	2815800	30	腕关节1（无病例报告）/41-LF-DLPMO.jpg	1920	1560	015d1c62ed4704aca5e50086eeccd8c6523b57f55a581787e4ef65d8f6194212
+carpus_v1	train	confirmed_negative	images/train/42-LF-LM.jpg	0	无病变	项目方确认	0	2815800	31	腕关节1（无病例报告）/42-LF-LM.jpg	1920	1560	1de8d2a46216929cd8a1a319d970e0a10647a3a2b87262816a28a85bc5f6d2c1
+carpus_v1	train	confirmed_negative	images/train/43-LF-LM.jpg	0	无病变	项目方确认	0	2815800	32	腕关节1（无病例报告）/43-LF-LM.jpg	1920	1560	658db9fad1e9c79290f1b5adfd947e73e25bc76ef6a77d3d0e07f1da99b22fe5
+carpus_v1	train	confirmed_negative	images/train/45-RF-DLPMO.jpg	0	无病变	项目方确认	0	2815800	34	腕关节1（无病例报告）/45-RF-DLPMO.jpg	1920	1560	62ae8c04cbaadbc1ae82f61ef25dd91f79ba49eac12e8305dbf2b09dfc92ad7a
+carpus_v1	train	confirmed_negative	images/train/46-RF-LM.jpg	0	无病变	项目方确认	0	2815800	35	腕关节1（无病例报告）/46-RF-LM.jpg	1920	1560	4a81111ba47114631b81882a4b7af47e5985f5a4b7101c4b117153430f2099d6
+carpus_v1	train	confirmed_negative	images/train/47-LF-DP.jpg	0	无病变	项目方确认	0	2815800	36	腕关节1（无病例报告）/47-LF-DP.jpg	1920	1560	4ce8ce35d93e85ad2adc28a67a507021228cfd30551f18459aa8a898d2722e69
+carpus_v1	train	confirmed_negative	images/train/49-RF-ML.jpg	0	无病变	项目方确认	0	2815800	38	腕关节1（无病例报告）/49-RF-ML.jpg	1920	1560	2c227af3bca27a559aca91faf54fc3e64db11548fc75f01f40989680f4bc098b
+carpus_v1	train	confirmed_negative	images/train/50-RF-LM.jpg	0	无病变	项目方确认	0	2815800	39	腕关节1（无病例报告）/50-RF-LM.jpg	1920	1560	67fcc8e2753d28b7d33f1b980684a8378d05b631d28f7e656ee0a03b81b679d0
+carpus_v1	train	confirmed_negative	images/train/51-RF-LM.jpg	0	无病变	项目方确认	0	2815800	40	腕关节1（无病例报告）/51-RF-LM.jpg	1920	1560	72733d328f63c2b0dee835fd745b95d6130f180bd8e0aa4278ca0e524c2fcb27
+carpus_v1	train	confirmed_negative	images/train/52-LF-LM.jpg	0	无病变	项目方确认	0	2815800	41	腕关节1（无病例报告）/52-LF-LM.jpg	1920	1560	bf8be502aadae7bb370a8560dcf6a646611d03f746f66032ed0cdeb907407857
+carpus_v1	train	confirmed_negative	images/train/53-RF-DLPMO.jpg	0	无病变	项目方确认	0	2815800	42	腕关节1（无病例报告）/53-RF-DLPMO.jpg	1920	1560	f27c06f4945b6c68cf1b57ab5a1765bb3535deddcfc1d4fc6e96cad9672d2c54
+carpus_v1	train	confirmed_negative	images/train/54-LF-DLPMO.jpg	0	无病变	项目方确认	0	2815800	43	腕关节1（无病例报告）/54-LF-DLPMO.jpg	1920	1560	0fcab3aca561f4fb77f1e92b08ae181cf65a6a2950868244de259e396f391a6b
+carpus_v1	train	confirmed_negative	images/train/55-LF-LM.jpg	0	无病变	项目方确认	0	2815800	44	腕关节1（无病例报告）/55-LF-LM.jpg	1920	1560	f5584a803bdc415d6e09db12d64c4cf37d88baba0f878774257322e1c20444d8
+carpus_v1	train	confirmed_negative	images/train/57-RF-DMPLO.jpg	0	无病变	项目方确认	0	2815800	45	腕关节1（无病例报告）/57-RF-DMPLO.jpg	1920	1560	81eb0f16c4c1613aafbaea6ee95ac6e39bdaf53fd511d983af25df0f157eaf9f
+carpus_v1	train	confirmed_negative	images/train/58-LF-DLPMO.jpg	0	无病变	项目方确认	0	2815800	46	腕关节1（无病例报告）/58-LF-DLPMO.jpg	1920	1560	1b1b6aa6e4c6423dead42cc8aec1607970506a01d47042894c378006193bbb01
+carpus_v1	train	confirmed_negative	images/train/59-RF-DLPMO.jpg	0	无病变	项目方确认	0	2815800	47	腕关节1（无病例报告）/59-RF-DLPMO.jpg	1920	1560	e7e867d2fecde3c88052f9dbdbe16da9ce7c22ba5ed59efa48222f49bf2e5afb
+carpus_v1	train	confirmed_negative	images/train/6-RF-DMPLO.jpg	0	无病变	项目方确认	0	2815800	48	腕关节1（无病例报告）/6-RF-DMPLO.jpg	1920	1560	fdbda5fed2601447289043d50e0c4d21af23cb05e359e83aa8fc8e2b45832a53
+carpus_v1	train	confirmed_negative	images/train/60-RF-LM.jpg	0	无病变	项目方确认	0	2815800	49	腕关节1（无病例报告）/60-RF-LM.jpg	1920	1560	59843ee044cd74f5f27d325dfb3d355ec00b716b0ca157ca199e1d5c6e957367
+carpus_v1	train	confirmed_negative	images/train/61-RF-LM.jpg	0	无病变	项目方确认	0	2815800	50	腕关节1（无病例报告）/61-RF-LM.jpg	1920	1560	fa88e233e363e2767905e008bf1fb12d0eb3f3b4fe1898d85c2e040214415d52
+carpus_v1	train	confirmed_negative	images/train/62-LF-DMPLO.jpg	0	无病变	项目方确认	0	2815800	51	腕关节1（无病例报告）/62-LF-DMPLO.jpg	1920	1560	0624d2342a87489325d545e551f9e4c24d1474362976c498dff3316b64f63823
+carpus_v1	train	confirmed_negative	images/train/63-LF-LM.jpg	0	无病变	项目方确认	0	2815800	52	腕关节1（无病例报告）/63-LF-LM.jpg	1920	1560	b1bba3a1fc373f1e471d489daf7d5cd5b56b048d51db7206d84780b3562c954f
+carpus_v1	train	confirmed_negative	images/train/64-LF-DLPMO.jpg	0	无病变	项目方确认	0	2815800	53	腕关节1（无病例报告）/64-LF-DLPMO.jpg	1920	1560	d70cfa872992e2be18ef4736074920ede7c7e6724ef44445546ca96a67b9ed6c
+carpus_v1	train	confirmed_negative	images/train/65-LF-LM.jpg	0	无病变	项目方确认	0	2815800	54	腕关节1（无病例报告）/65-LF-LM.jpg	1920	1560	bd00ace69478938b138bd67c937d68e563ef99e9e62c79120435af2176681859
+carpus_v1	train	confirmed_negative	images/train/66-LF-DLPMO.jpg	0	无病变	项目方确认	0	2815800	55	腕关节1（无病例报告）/66-LF-DLPMO.jpg	1920	1560	0be676d72db509d3e6ddd6c88704746a935b8a800f8bd8f187b2858422dad11b
+carpus_v1	train	confirmed_negative	images/train/67-LF-DP.jpg	0	无病变	项目方确认	0	2815800	56	腕关节1（无病例报告）/67-LF-DP.jpg	1920	1560	b92fcfaa74f8631a654a8fa5eae3e1243bd5f51ace1396e38dd7546e2894c5ce
+carpus_v1	train	confirmed_negative	images/train/68-LF-LM.jpg	0	无病变	项目方确认	0	2815800	57	腕关节1（无病例报告）/68-LF-LM.jpg	1920	1560	f4ffda6fe31ad766684c99145f20661c83e934e4288c22b38019557a2207eb8a
+carpus_v1	train	confirmed_negative	images/train/69-LF-DP.jpg	0	无病变	项目方确认	0	2815800	58	腕关节1（无病例报告）/69-LF-DP.jpg	1920	1560	e293600a89a743cbe955a128dd548eacdf40311155963a74448b924b02dd47f8
+carpus_v1	train	confirmed_negative	images/train/7-RH-DLPMO.jpg	0	无病变	项目方确认	0	2815800	59	腕关节1（无病例报告）/7-RH-DLPMO.jpg	1920	1560	9fb3eb7c47bcfc44dfa52909d21820c6bfa6d8dc55cacb9185bb6c1d2dc9c3bb
+carpus_v1	train	confirmed_negative	images/train/70-LF-DLPMO.jpg	0	无病变	项目方确认	0	2815800	60	腕关节1（无病例报告）/70-LF-DLPMO.jpg	1920	1560	352b10850126cda3e3c70d41a801856cb527838a9e9a1efcaeb0abf571bb17a2
+carpus_v1	train	confirmed_negative	images/train/71-LF-DLPMO.jpg	0	无病变	项目方确认	0	2815800	61	腕关节1（无病例报告）/71-LF-DLPMO.jpg	1920	1560	d4a63beeba56165143307f4bf2c3dd9c455f3cae2c6416228252a44bb1c19819
+carpus_v1	train	confirmed_negative	images/train/72-LF-DMPLO.jpg	0	无病变	项目方确认	0	2815800	62	腕关节1（无病例报告）/72-LF-DMPLO.jpg	1920	1560	00371a5e27eebd00dd1c944a280ed3045f494085c1f400fc67c6aea5ad9c3ac3
+carpus_v1	train	confirmed_negative	images/train/73-LF-DLPMO.jpg	0	无病变	项目方确认	0	2815800	63	腕关节1（无病例报告）/73-LF-DLPMO.jpg	1920	1560	ab2bd01aa9beb8f11861722dfa7582ffe2c9f00d467f18d9492c133a36e5a6f3
+carpus_v1	train	confirmed_negative	images/train/74-RF-LM.jpg	0	无病变	项目方确认	0	2815800	64	腕关节1（无病例报告）/74-RF-LM.jpg	1920	1560	11f4ec0b6036028874e54cf18d387645d8d53c1c6843325acbe09489b6e46392
+carpus_v1	train	confirmed_negative	images/train/75-LF-DLPMO.jpg	0	无病变	项目方确认	0	2815800	65	腕关节1（无病例报告）/75-LF-DLPMO.jpg	1920	1560	2fa358aa2f60947813c8ef5ff742816aa69489c6c0881202c8756fdac9795265
+carpus_v1	train	confirmed_negative	images/train/76-LF-LM.jpg	0	无病变	项目方确认	0	2815800	66	腕关节1（无病例报告）/76-LF-LM.jpg	1920	1560	b498ba273207d221ffa9509279647d6caf18eaf6416750809331006fb95efdc5
+carpus_v1	train	confirmed_negative	images/train/77-LF-DLPMO.jpg	0	无病变	项目方确认	0	2815800	67	腕关节1（无病例报告）/77-LF-DLPMO.jpg	1920	1560	f2be13dd123d0974cb3957774ea5e7246fe0cc902cd173d2f8ac3ed634d55c1b
+carpus_v1	train	confirmed_negative	images/train/8-RF-LM.jpg	0	无病变	项目方确认	0	2815800	68	腕关节1（无病例报告）/8-RF-LM.jpg	1920	1560	44b0a48eea29d93e0e827b755a65b45b96276c80b2e1886ec7fdf4e741f0b723
+carpus_v1	train	confirmed_negative	images/train/9-RF-DP.jpg	0	无病变	项目方确认	0	2815800	69	腕关节1（无病例报告）/9-RF-DP.jpg	1920	1560	d35417dc73f04f23e411940e06552c600e7619d526ded2b5d23e23359d5eca94

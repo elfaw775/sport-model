@@ -24,10 +24,10 @@ let unmountViewer;
 const catalog = browserDemo ? await (await import("../detectors.js")).getCatalog() : null;
 const defaultDetectorKey = catalog?.default || "v2";
 const locator = key => catalog?.detectors.find(d => d.key === (key || defaultDetectorKey));
-const activeSlots = catalog?.slots || [
-  {id:"fetlock-fracture", site:"球节", lesion:"骨折", detector:defaultDetectorKey, status:"active"},
-  {id:"carpus-osteophyte", site:"腕关节", lesion:"新骨增生", detector:null, status:"planned"}
-];
+// Both transports use the registry packaged with their own models.
+const slots = browserDemo ? catalog.slots : await api("./api/model-slots").catch(() => []);
+const activeSlots = Array.isArray(slots) ? slots : [];
+const slotsAvailable = activeSlots.some(s => s.id === "fetlock-fracture" && s.status === "active" && s.detector);
 
 function downloadSize(key = defaultDetectorKey) {
   const mb = bytes => (bytes / 1000000).toFixed(1) + " MB";
@@ -280,9 +280,10 @@ function createVisit() {
           <dt><label for="lesion-focus">关注病变</label></dt>
           <dd><select id="lesion-focus" name="lesion_focus"><option value="骨折">骨折</option></select></dd>
         </dl>
+        ${!slotsAvailable ? '<p class="slot-warning" role="alert">暂时没有可用的检查项目，请刷新页面后重试。</p>' : ""}
         ${activeSlots.some(s => s.id === "carpus-osteophyte" && s.status !== "active") ?
           `<details class="slot-note"><summary>腕关节新骨增生为何暂不可用？</summary>
-          <p>目前仅有 5 张明确新骨生成的标注片，尚无确认阴性片和独立验证集，未发布腕关节模型。请勿将腕片交给球节模型。</p></details>` : ""}
+          <p>已确认 5 张新骨生成、63 张无病变，另 1 张标为其他病变。阳性片较少，尚无独立验证结果，腕关节模型暂未上线。请勿用球节模型分析腕片。</p></details>` : ""}
         ${browserDemo ? `<div class="model-preflight"><button type="button" class="text-button" id="prepare-models">提前准备模型</button><small role="status">${downloadSize(selected)}</small></div>` : ""}
         <label class="check"><input type="checkbox" name="quality_confirmed" value="true" required>已核对马匹和影像清晰度，多张片来自同一次检查</label>
         ${errorBox}<button class="primary wide" type="submit"><span>上传影像</span> ${icon("arrow")}</button>
@@ -292,6 +293,7 @@ function createVisit() {
   const form = byId("visit-form");
   const prepare = byId("prepare-models");
   if (prepare) {
+    prepare.disabled = !slotsAvailable;
     const status = prepare.nextElementSibling;
     prepare.onclick = async () => {
       prepare.disabled = true;
@@ -328,7 +330,7 @@ function createVisit() {
     clear.hidden = input.files.length === 0;
     if (!form.hasAttribute("aria-busy")) {
       const submit = form.querySelector('[type="submit"]');
-      submit.disabled = Boolean(request);
+      submit.disabled = Boolean(request) || !slotsAvailable;
       submit.querySelector("span").textContent = currentSample ? "用此样片新建检查" : "上传影像";
     }
   }
@@ -341,6 +343,7 @@ function createVisit() {
     form.elements.quality_confirmed.checked = false;
     refreshSamples();
   });
+  refreshSamples();
   clear.onclick = () => {
     input.value = "";
     input.dispatchEvent(new Event("change"));
@@ -405,6 +408,7 @@ function createVisit() {
     const quality = form.elements.quality_confirmed.checked;
     const payload = imagePayload(mainImage, projection, quality);
     payload.set("horse_name", horseName);
+    payload.set("slot_id", slot.id);
     if (browserDemo) {
       const {detectorForSlot} = await import("../detectors.js");
       const spec = await detectorForSlot(slot.id);
