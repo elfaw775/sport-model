@@ -26,8 +26,8 @@ export async function getSlots() {
 
 export async function detectorForSlot(slotId) {
   const slot = (await getSlots()).find(item => item.id === slotId);
-  if (slot?.status !== "active" || !slot.detector) {
-    throw new Error("当前部位与病变没有可用的定位模型。");
+  if (!slotId || slot?.status !== "active" || !slot.detector) {
+    throw new Error("所选部位与病变尚未启用定位模型。");
   }
   return detector(slot.detector);
 }

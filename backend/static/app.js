@@ -284,7 +284,7 @@ function createVisit() {
           `<details class="slot-note"><summary>腕关节新骨增生为何暂不可用？</summary>
           <p>目前仅有 5 张明确新骨生成的标注片，尚无确认阴性片和独立验证集，未发布腕关节模型。请勿将腕片交给球节模型。</p></details>` : ""}
         ${browserDemo ? `<div class="model-preflight"><button type="button" class="text-button" id="prepare-models">提前准备模型</button><small role="status">${downloadSize(selected)}</small></div>` : ""}
-        <label class="check"><input type="checkbox" name="quality_confirmed" value="true" required>已核对马匹、方向和影像清晰度</label>
+        <label class="check"><input type="checkbox" name="quality_confirmed" value="true" required>已核对马匹和影像清晰度，多张片来自同一次检查</label>
         ${errorBox}<button class="primary wide" type="submit"><span>上传影像</span> ${icon("arrow")}</button>
       </section>
     </form>

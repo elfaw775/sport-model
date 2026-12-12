@@ -209,6 +209,36 @@ try {
     return (await records()).find(record => record.horse_name === name).id;
   };
   await loginMember("wangyiyi");
+  await page.waitForFunction(() => document.querySelector(".image-drop winter-paddock")?.shadowRoot
+    ?.querySelectorAll(".fall").length === 3);
+  if (!await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches)) {
+    const motion = () => page.$eval(".image-drop winter-paddock", e => e.hasAttribute("still"));
+    const initial = await motion();
+    await click("#snow-toggle");
+    assert.equal(await motion(), !initial);
+    await click("#snow-toggle");
+    assert.equal(await motion(), initial);
+  }
+  assert.equal(await page.$eval("#anatomical-site option[value='腕关节']", e => e.disabled), true);
+  if (pagesURL) {
+    assert.equal(await page.evaluate(async () => {
+      const {detectorForSlot} = await import("./detectors.js");
+      return Promise.all(["carpus-osteophyte", "unknown"].map(id =>
+        detectorForSlot(id).then(() => false, () => true))).then(results => results.every(Boolean));
+    }), true);
+  }
+  const picker = await page.waitForSelector("#image-file");
+  await picker.uploadFile(fixture("16-侧位.jpg"), fixture("23-LF-正位.jpg"));
+  await visible("#image-preview");
+  const viewValues = () => page.$eval("#visit-form .view-row select", fields => fields.map(e => e.value));
+  assert.equal(await page.$eval(".image-drop winter-paddock", e => e.getClientRects().length), 0);
+  await page.select('#visit-form [name="projection_1"]', "正位+斜位");
+  await page.waitForFunction(() => !document.querySelector("#visit-form .view-list").textContent.includes("正在本机"));
+  await page.select('#visit-form [name="projection"]', "侧位");
+  assert.deepEqual(await viewValues(), ["侧位", "正位+斜位"]);
+  await click("#clear-image");
+  assert.deepEqual(await viewValues(), [""]);
+  await visible(".image-drop winter-paddock");
   if (!pagesURL) assert.equal(await page.$("#detector-key"), null);
   if (pagesURL) {
     await click("#prepare-models");

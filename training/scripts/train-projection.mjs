@@ -1,7 +1,7 @@
-// From repo root after pnpm install, install the two decoder-only dependencies in a temp folder:
+// From repo root on Node 22.15+ after pnpm install, install the two decoder-only dependencies in a temp folder:
 //   temp=$(mktemp -d)
 //   npm install --prefix "$temp" --ignore-scripts jpeg-js@0.4.4 pngjs@7.0.0
-//   NODE_PATH="$temp/node_modules" node --experimental-default-type=module training/scripts/train-projection.mjs --check
+//   NODE_PATH="$temp/node_modules" node training/scripts/train-projection.mjs --check
 // Use --export instead of --check to regenerate the small browser weights file.
 // Filename labels are weak supervision only. No feature uses filenames, diagnosis or task IDs.
 // This estimates two single views, not anatomy, laterality, or independent obliques.

@@ -1,16 +1,20 @@
 // Recognize explicit view tokens only. Words like 外侧髁 describe the lesion.
 export function namedProjection(filename) {
   const stem = filename.normalize("NFKC").replace(/\s*\+\s*/g,"+").replace(/\.[a-z0-9]+$/i, "").toUpperCase();
-  const tokens = stem.match(/正位|侧位|斜位|[正侧斜](?=\s*\+)|(?<=\+)[正侧斜]|(?<![A-Z])(?:DMPLO|DLPMO|DPL|DPA|DP|LM|ML)(?![A-Z])/g) || [];
+  if (/(?:非|不是|疑似|不确定|排除|未确认)\s*(?:正位|侧位|斜位|DP|LM|ML)/.test(stem)) return "冲突";
+  const tokens = stem.match(/正位|侧位|斜位|[正侧斜](?=\s*\+)|(?<=\+)[正侧斜]|(?<![A-Z])(?:DMP(?:A|L)?LO|DLP(?:A|L)?MO|DPL|DPA|DP|LM|ML)(?![A-Z])/g) || [];
   const views = new Set(tokens.map(t => /^(?:正|DP$|DPL$|DPA$)/.test(t) ? "正位" :
     /^(?:侧|LM$|ML$)/.test(t) ? "侧位" : "斜位"));
   if (views.size === 1) return [...views][0];
-  if (views.size === 2 && views.has("正位")) return views.has("侧位") ? "正位+侧位" : "正位+斜位";
+  const separator = /[正侧斜]位?\+[正侧斜]|(?:DPA?|DPL|LM|ML)\+(?:DPA?|DPL|LM|ML)/;
+  if (views.size === 2 && views.has("正位") && separator.test(stem)) {
+    return views.has("侧位") ? "正位+侧位" : "正位+斜位";
+  }
   return views.size ? "冲突" : "";
 }
 
 export function reconcileView(named, predicted) {
-  if (named === "冲突") return ["", "文件名含多种方向，请核对"];
+  if (named === "冲突") return ["", "文件名中的方向不明确，请核对"];
   if (named.includes("+") || named === "斜位") return [named, "按文件名填写，模型不判断组合片或斜位"];
   if (predicted === "正位" || predicted === "侧位") {
     if (named && named !== predicted) return ["", "文件名为" + named + "，模型建议" + predicted + "，请核对"];
@@ -41,7 +45,6 @@ export function bindViews(form) {
       field.addEventListener("change", () => {
         row.dataset.manual = "true";
         info.textContent = field.value ? "已手动选择" : "请选择投照方向";
-        quality.checked = false;
       });
       if (sample) {
         field.value = sample.projection || "";
@@ -60,20 +63,20 @@ export function bindViews(form) {
         if (!current()) return;
         const row = rows[index];
         const named = namedProjection(file.name);
-        let predicted = "";
+        let predicted = "", reason = "";
         if (!row.dataset.manual && (!named || named === "正位" || named === "侧位") &&
             file.size <= 10 * 1024 * 1024) {
           try {
             const {suggestProjection} = await import("./projection.js");
             if (!current()) return;
-            predicted = (await suggestProjection(file)).projection;
+            ({projection:predicted, reason} = await suggestProjection(file));
           } catch { /* A missing model must never block manual entry. */ }
         }
         if (!current()) return;
         if (row.dataset.manual) continue;
         const [value, note] = reconcileView(named, predicted);
         row.querySelector("select").value = value;
-        row.querySelector("small").textContent = note;
+        row.querySelector("small").textContent = !named && !value && reason ? reason : note;
       }
     }
     void suggest();
