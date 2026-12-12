@@ -138,9 +138,10 @@ test("old results stay on primary only and never inherit current model provenanc
   assert.equal(record.images[0].analysis,undefined);
 });
 
-test("a hung model worker times out after inactivity and the next request starts fresh", async t => {
-  const {prepareModels} = await import("../backend/pages/model-client.js");
-  const instances = [];
+// Isolate the module's cached preparation and worker for each fake-clock scenario.
+async function fakeClient(t) {
+  const client = await import("../backend/pages/model-client.js?test=" + encodeURIComponent(t.name));
+  const workers = [];
   t.mock.timers.enable({apis:["setTimeout"]});
   const previous = globalThis.Worker;
   t.after(() => {
@@ -148,30 +149,147 @@ test("a hung model worker times out after inactivity and the next request starts
     else globalThis.Worker = previous;
   });
   globalThis.Worker = class {
-    constructor() { instances.push(this); }
-    postMessage({id}) { this.id = id; }
+    requests = [];
+    terminated = false;
+    constructor() { workers.push(this); }
+    postMessage(message) { this.requests.push(message); }
     terminate() { this.terminated = true; }
-    reply(data) { this.onmessage({data:{id:this.id,...data}}); }
+    reply(data) { this.onmessage?.({data:{id:this.requests.at(-1).id,...data}}); }
   };
-  const first = prepareModels(undefined, "v2");
-  t.mock.timers.tick(70000);
-  instances[0].reply({stage:"已校验 33%"});
-  t.mock.timers.tick(70000);
-  assert.equal(instances[0].terminated, undefined);
-  t.mock.timers.tick(40000);
-  await assert.rejects(first,/没有响应/);
-  assert.equal(instances[0].terminated,true);
-  const trickle = prepareModels(undefined,"v2");
-  for (let i = 0; i < 4; i++) {
-    t.mock.timers.tick(70000);
-    instances[1].reply({stage:"仍有少量数据"});
+  // Flush promise continuations after each tick without advancing the fake clock.
+  async function tick(ms) {
+    t.mock.timers.tick(ms);
+    await new Promise(resolve => setImmediate(resolve));
   }
-  t.mock.timers.tick(20001);
-  await assert.rejects(trickle,/5 分钟/);
-  assert.equal(instances[1].terminated,true);
-  const second = prepareModels(undefined,"v2");
-  instances[2].reply({result:true});
-  await second;
-  t.mock.timers.tick(300000);
-  assert.equal(instances[2].terminated,undefined);
+  return {...client, workers, tick};
+}
+
+test("180s preparation cap survives progress, shares one retry and runs inference once", async t => {
+  const {prepareModels, analyzeFilm, workers, tick} = await fakeClient(t);
+  const statuses = [[], []];
+  const preload = prepareModels(msg => statuses[0].push(msg), "v2");
+  const blob = new Blob(["film"]);
+  const analysis = analyzeFilm(blob, "v2", msg => statuses[1].push(msg));
+  await tick(0);
+  const first = workers[0];
+  for (let i = 0; i < 2; i++) {
+    await tick(70000);
+    first.reply({stage:"仍有少量数据"});
+  }
+  await tick(39999);
+  assert.equal(first.terminated,false);
+  await tick(1);
+  assert.equal(first.terminated,true);
+  assert.equal(workers.length,2);
+  const retry = workers[1];
+  for (const history of statuses) assert.ok(history.some(text => text.includes("自动重试")));
+  assert.deepEqual(workers.map(w => w.requests.map(r => [r.type,r.key])),[[["prepare","v2"]],[["prepare","v2"]]]);
+  first.reply({result:true});
+  first.onerror?.(new Error("late error"));
+  first.onmessageerror?.(new Error("late message error"));
+  await tick(1);
+  assert.equal(retry.terminated,false);
+  assert.equal(retry.requests.length,1);
+  retry.reply({result:true});
+  await preload;
+  await tick(0);
+  assert.deepEqual(retry.requests.map(r => r.type),["prepare","analyze"]);
+  assert.equal(retry.requests[1].blob,blob);
+  retry.reply({result:output(1)});
+  assert.deepEqual(await analysis,output(1));
+  await tick(360000);
+  assert.equal(retry.terminated,false);
+  assert.equal(workers.length,2);
+});
+
+test("90s of silence retries once, then releases the preparation for a manual retry", async t => {
+  const {prepareModels, workers, tick} = await fakeClient(t);
+  const failed = assert.rejects(prepareModels(undefined,"v2"),/重试/);
+  await tick(30000);
+  workers[0].reply({stage:"已校验 33%"});
+  await tick(89999);
+  assert.equal(workers[0].terminated,false);
+  await tick(1);
+  assert.equal(workers[0].terminated,true);
+  assert.equal(workers.length,2);
+  await tick(89999);
+  assert.equal(workers[1].terminated,false);
+  await tick(1);
+  await failed;
+  assert.equal(workers[1].terminated,true);
+  await tick(360000);
+  assert.equal(workers.length,2);
+  const manual = prepareModels(undefined,"v2");
+  await tick(0);
+  workers[2].reply({result:true});
+  await manual;
+});
+
+test("progress cannot extend the second 180s window into a third attempt", async t => {
+  const {prepareModels, workers, tick} = await fakeClient(t);
+  const failed = assert.rejects(prepareModels(undefined,"v2"),/重试/);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    for (let minute = 0; minute < 2; minute++) {
+      await tick(60000);
+      workers[attempt].reply({stage:"下载中"});
+    }
+    await tick(59999);
+    assert.equal(workers[attempt].terminated,false);
+    await tick(1);
+    assert.equal(workers[attempt].terminated,true);
+  }
+  await failed;
+  assert.equal(workers.length,2);
+});
+
+test("intentional stops and failed integrity checks never retry automatically", async t => {
+  const {prepareModels, stopPreparation, workers, tick} = await fakeClient(t);
+  const stopped = assert.rejects(prepareModels(undefined,"v2"),/停止/);
+  await tick(89999);
+  stopPreparation();
+  await stopped;
+  await tick(360000);
+  assert.equal(workers.length,1);
+  const invalid = assert.rejects(prepareModels(undefined,"v2"),/校验失败/);
+  await tick(0);
+  workers[1].reply({error:"完整模型 SHA-256 校验失败"});
+  await invalid;
+  await tick(360000);
+  assert.equal(workers.length,2);
+});
+
+test("a stalled inference is never replayed", async t => {
+  const {analyzeFilm, workers, tick} = await fakeClient(t);
+  const failed = assert.rejects(analyzeFilm(new Blob(["film"]),"v2"),/没有响应|超时/);
+  await tick(0);
+  workers[0].reply({result:true});
+  await tick(0);
+  await tick(90000);
+  await failed;
+  await tick(360000);
+  assert.equal(workers.length,1);
+  assert.equal(workers[0].terminated,true);
+  assert.deepEqual(workers[0].requests.map(r => r.type),["prepare","analyze"]);
+});
+
+test("a detector switch retires the old preload, and stop cancels even the retry", async t => {
+  const {prepareModels, workers, tick, stopPreparation} = await fakeClient(t);
+  const previous = assert.rejects(prepareModels(undefined,"v2"), /切换/);
+  await tick(80000);
+  const messages = [];
+  const next = assert.rejects(prepareModels(msg => messages.push(msg), "v3"), /停止/);
+  await previous;
+  assert.equal(workers[0].terminated,true);
+  await tick(10000);
+  assert.equal(workers[1].terminated,false);
+  await tick(80000);
+  assert.equal(workers[1].terminated,true);
+  assert.equal(workers[2].requests[0].key, "v3");
+  workers[2].reply({stage:"下载定位模型"});
+  assert.match(messages.at(-1), /自动重试.*下载定位模型/);
+  stopPreparation();
+  await next;
+  await tick(360000);
+  assert.equal(workers[2].terminated,true);
+  assert.equal(workers.length,3);
 });

@@ -78,17 +78,21 @@ async function prepareLocal(form, key, update) {
   const {prepareModels, stopPreparation} = await import("../model-client.js");
   const host = form.closest("#analysis-summary") || form;
   const stop = host.querySelector("[data-stop]");
+  const onStop = () => stopPreparation();
+  const hint = host.querySelector(".model-tools small");
   const open = host.querySelector("[data-import]");
   if (stop) {
     stop.hidden = false;
+    hint.textContent = "每轮最多准备 3 分钟，超时自动重试一次。";
     open.hidden = true;
-    stop.onclick = stopPreparation;
+    stop.onclick = onStop;
   }
   try {
     await prepareModels(update, key);
   } finally {
-    if (stop && stop.onclick === stopPreparation) {
+    if (stop && stop.onclick === onStop) {
       stop.hidden = true;
+      hint.textContent = "";
       open.hidden = false;
       stop.onclick = null;
     }
