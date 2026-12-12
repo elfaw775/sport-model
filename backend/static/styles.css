@@ -397,6 +397,35 @@ body[data-auth="out"] .page { margin-block:auto; padding-bottom:clamp(24px,8vh,8
 .login-film winter-paddock, .image-drop winter-paddock {
   position:absolute; inset:0; z-index:-1;
 }
+.jump-trigger {
+  position:absolute;
+  inset:auto 0 0;
+  width:100%;
+  height:50%;
+  background:transparent;
+  padding:0;
+  border:0;
+  -webkit-tap-highlight-color:transparent;
+}
+.jump-trigger span {
+  position:absolute;
+  display:flex;
+  align-items:center;
+  gap:5px;
+  right:4%;
+  bottom:4%;
+  color:#193f42;
+  font-size:12px;
+  letter-spacing:.06em;
+  font-weight:650;
+  text-shadow:0 1px 4px #e9fbf5;
+}
+.jump-trigger span svg {width:21px; height:16px; stroke-width:1.8}
+.jump-trigger:focus-visible {outline:none}
+.jump-trigger:focus-visible span {outline:2px solid currentColor;outline-offset:3px;border-radius:2px}
+.jump-trigger:hover span {text-decoration:underline; text-underline-offset:3px}
+.jump-trigger:active span {transform:translateY(1px)}
+.login-example-link { position:relative; z-index:1; }
 .cover-title { text-shadow:0 2px 8px #143636; }
 .cover-title > span {color:#ffde98; font:600 13px/1.5 Georgia,serif; letter-spacing:.23em}
 .cover-title h1 {color:#fffdf5; font:600 clamp(24px,2.55vw,40px)/1.3 "Songti SC","STSong","Noto Serif CJK SC",serif; margin:12px 0 8px}
@@ -1333,7 +1362,7 @@ tr:nth-child(3n) .horse-avatar { background: #e2eceb; color: #356360; }
     max-width: 560px;
     margin-top: 8px;
   }
-  .login-film { min-height: clamp(235px,34vh,325px); padding:22px; }
+  .login-film { min-height: clamp(306px,38vh,352px); padding:22px; }
   .cover-title h1 { margin:4px 0; }
   .cover-title p { font-size:12px; margin-bottom:12px; }
   .login-example-link {padding:6px 10px; font-size:12px}
@@ -1391,7 +1420,7 @@ tr:nth-child(3n) .horse-avatar { background: #e2eceb; color: #356360; }
   .case-result-strip > div { flex-basis: 100%; }
   .reading-actions { width: 100%; }
   .reading-actions button, .reading-actions a { flex: 1; justify-content: center; }
-  .login-film { padding:18px; min-height:242px; }
+  .login-film { padding:18px; min-height:clamp(294px,37vh,334px); }
   .cover-title h1 { font-size:22px; }
   .cover-title > span { font-size:11px; }
   .login-card { padding: 16px 15px; }

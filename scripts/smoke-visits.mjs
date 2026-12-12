@@ -32,6 +32,46 @@ async function startTestService() {
   return {url, async close() { service.kill(); await closed; await rm(db, {recursive:true, force:true}); }};
 }
 
+async function checkLoginHorse(page) {
+  const cover = 'winter-paddock[variant="cover"]';
+  await page.waitForFunction(selector => {
+    const layer = document.querySelector(selector)?.shadowRoot?.querySelector("canvas[data-horse]");
+    return layer?.width > 0 && layer.height > 0;
+  }, {}, cover);
+  const snapshot = () => page.$eval(cover, el => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 96;
+    canvas.height = 72;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(el.shadowRoot.querySelector("canvas[data-horse]"), 0, 0, 96, 72);
+    return ctx.getImageData(0, 0, 96, 72).data.some(value => value !== 0) && canvas.toDataURL();
+  });
+  const motion = async expected => {
+    const first = await snapshot();
+    assert.ok(first, "The foreground of the login cover should be painted");
+    await delay(210);
+    assert.equal((await snapshot()) !== first, expected, "Unexpected cover animation state");
+  };
+  const pressed = () => page.$eval("#snow-toggle", el => el.getAttribute("aria-pressed"));
+  assert.equal(await pressed(), "true");
+  await page.click(".jump-trigger");
+  await motion(true);
+  await page.click("#snow-toggle");
+  assert.equal(await pressed(), "false");
+  await motion(false);
+  await page.click("#snow-toggle");
+  await motion(true);
+  try {
+    await page.emulateMediaFeatures([{name:"prefers-reduced-motion", value:"reduce"}]);
+    await page.waitForSelector(".jump-trigger", {hidden:true});
+    await motion(false);
+  } finally {
+    await page.emulateMediaFeatures([]);
+  }
+  await page.waitForSelector(".jump-trigger", {visible:true});
+  await motion(true);
+}
+
 const pagesURL = process.env.PAGES_SMOKE_URL;
 // Allow for a cold public download of both models before running the visit flow.
 const modelTimeout = pagesURL ? 600000 : 60000;
@@ -147,15 +187,17 @@ try {
 
   let experimentalFiles;
   await page.goto(base);
+  await visible("#login-form");
+  await checkLoginHorse(page);
   if (pagesURL) {
     assert.ok(await page.$('meta[name="workbench-version"]'), "Expected a Pages workbench with browser-local storage");
-    await visible("#login-form");
     await checkLayout(page,"login",qaRoot);
     const version = await page.$eval('meta[name="workbench-version"]', el => el.content);
     assert.equal(await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL),
       new URL("service-worker.js?v=" + version, base).href);
     const resources = await page.evaluate(() => performance.getEntriesByType("resource").map(r => r.name));
     for (const path of ["boot.js", "static/styles.css", "static/app.js", "static/winter.js",
+                        "static/winter-ride.js", "static/winter-horse.js",
                         "detectors.js", "model-pins.js", "models/detectors.json"]) {
       assert.ok(resources.includes(new URL(path + "?v=" + version, base).href), path);
     }
@@ -191,6 +233,7 @@ try {
     await page.type("[name=password]", username + "sportsHorse");
     await formSubmit("#login-form");
     await visible("#visit-form");
+    assert.equal(await page.$(".jump-trigger"), null);
     assert.equal(new URL(page.url()).hash, "#new");
   };
   const uploadPrimary = async (name, filename, sample = false) => {

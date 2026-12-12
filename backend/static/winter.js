@@ -121,12 +121,15 @@ function landscape(aspect, variant) {
 }
 
 class WinterPaddock extends HTMLElement {
+  static get observedAttributes() { return ["still"]; }
+  attributeChangedCallback() { this.ride?.sync(); }
   connectedCallback() {
     const root = this.shadowRoot || this.attachShadow({mode:"open"});
     this.setAttribute("aria-hidden", "true");
     this.size = new ResizeObserver(([entry]) => {
       const {width,height} = entry.contentRect;
       if (!width || !height) return;
+      if (this.ride) return this.ride.resize(width,height);
       root.innerHTML = `<style>
         :host {display:block;overflow:hidden;pointer-events:none}
         svg {width:100%;height:100%;display:block}
@@ -148,8 +151,19 @@ class WinterPaddock extends HTMLElement {
     });
     this.size.observe(this);
     this.toggleAttribute("still", paused || document.hidden);
+    if (this.getAttribute("variant")==="cover") {
+      // Keep the SVG fallback if graphics support or the optional module is unavailable.
+      const observer=this.size;
+      import("./winter-ride.js").then(({mountRide})=>{
+        if (this.isConnected && observer===this.size) this.ride=mountRide(this);
+      }).catch(error=>console.warn("冬夜动画未能载入，保留静态马场",error));
+    }
   }
-  disconnectedCallback() { this.size?.disconnect(); }
+  disconnectedCallback() {
+    this.size?.disconnect();
+    this.ride?.destroy();
+    this.ride=null;
+  }
 }
 
 let paused = false;
@@ -160,7 +174,8 @@ function setMotion() {
     scene.toggleAttribute("still", paused || document.hidden));
   if (toggle) {
     toggle.setAttribute("aria-pressed", String(!paused));
-    toggle.title = paused ? "开启飘雪" : "暂停飘雪";
+    toggle.setAttribute("aria-label", "冬日动画");
+    toggle.title = paused ? "开启动画" : "暂停动画";
     toggle.querySelector("span").textContent = toggle.title;
   }
 }
