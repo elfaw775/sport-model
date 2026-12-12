@@ -6,6 +6,7 @@ import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import puppeteer from "puppeteer-core";
+import {checkColdStart, checkExperimental, checkLayout} from "./check-pages-models.mjs";
 import { checkCaseViewer } from "./check-case-viewer.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -144,10 +145,12 @@ try {
     await page.locator('#report-form [name="conclusion"]').fill(conclusion);
   };
 
+  let experimentalFiles;
   await page.goto(base);
   if (pagesURL) {
     assert.ok(await page.$('meta[name="workbench-version"]'), "Expected a Pages workbench with browser-local storage");
     await visible("#login-form");
+    await checkLayout(page,"login",qaRoot);
     assert.equal(await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL),
       new URL("service-worker.js", base).href);
   }
@@ -206,9 +209,12 @@ try {
     return (await records()).find(record => record.horse_name === name).id;
   };
   await loginMember("wangyiyi");
+  if (!pagesURL) assert.equal(await page.$("#detector-key"), null);
   if (pagesURL) {
     await click("#prepare-models");
     await waitForModel("prepare");
+    experimentalFiles = await checkColdStart(page, base);
+    await checkLayout(page,"new",qaRoot);
     assert.deepEqual(await records(), []);
   }
   assert.deepEqual(await page.$$eval("#navigation nav a", links => links.map(link => link.textContent.trim())),
@@ -419,6 +425,7 @@ try {
   await page.waitForFunction(() => document.querySelectorAll(".row-select").length === 1 && document.querySelector("tbody").innerText.includes("阅片用马"));
   await page.select("#status-filter","all");
   await page.waitForFunction(() => document.querySelectorAll(".row-select").length === 2);
+  if (pagesURL) await checkLayout(page,"dashboard",qaRoot);
   await page.screenshot({path: path.join(qaRoot, "visit-dashboard.png"),fullPage:true});
   await page.setViewport({width:390,height:844}); await visible("#case-search");
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),390);
@@ -557,6 +564,7 @@ try {
   await click(`tr[data-id="${singleFieldId}"] .horse-cell`);
   await findText(sample.filename);
   await click("#open-report"); await findText("需核对侧位片。");
+  if (experimentalFiles) await checkExperimental(browser, base, experimentalFiles, qaRoot);
   assert.deepEqual(errors, []);
   console.log("PASS: random draw and replacement from 84 films, shared visits, primary-film review with and without candidate boxes, all four reading-guide branches and legacy records, two-film comparison, annotations, live inference, signatures, archive, search and mobile layout.");
 } finally {

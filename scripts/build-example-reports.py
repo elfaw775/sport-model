@@ -37,7 +37,7 @@ def build(labels):
                     ROOT / "training/source/coco/instances_default.json", "--out", labels, "--keep", "病变"], check=True)
     catalog, files = demo_library(ROOT / "training/data/sporthorse_v2")
     by_name = {files[row["filename"]].name: row for row in catalog}
-    examples = []
+    examples = {key: [] for key in ("v2", "v3")}
     for identifier, filename in EXAMPLES:
         row = by_name[filename]
         path = files[row["filename"]]
@@ -45,12 +45,17 @@ def build(labels):
             film = screening.classify(image)
             original = ImageOps.exif_transpose(image)
             width, height = original.size
-            detections = detector.detect(original)
-        examples.append({"id": identifier, "filename": filename, "public_filename": row["filename"],
-                         "projection": row["projection"], "width": width, "height": height, "screening": film,
-                         "model": detector.MODEL_ID, "threshold": detector.THRESHOLD, "detections": detections,
-                         "reference_boxes": reference_boxes(labels / f"{path.stem}.txt", width, height),
-                         "image_sha256": hashlib.sha256(path.read_bytes()).hexdigest()})
+            common = {
+                "id": identifier, "filename": filename, "public_filename": row["filename"],
+                "projection": row["projection"], "width": width, "height": height, "screening": film,
+            }
+            boxes = reference_boxes(labels / f"{path.stem}.txt", width, height)
+            sha256 = hashlib.sha256(path.read_bytes()).hexdigest()
+            for key, rows in examples.items():
+                spec = detector.DETECTORS[key]
+                rows.append(dict(common, model=spec["model_id"], threshold=spec["threshold"],
+                                 detections=detector.detect(original, key=key),
+                                 reference_boxes=boxes, image_sha256=sha256))
     return examples
 
 
@@ -73,14 +78,17 @@ def main():
     work = ROOT / "work/qa/example-reports"
     work.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=work) as labels:
+        # Compute the reference layer once. The second report differs only in localization.
         reports = build(Path(labels))
-    if args.check:
-        if not matches(json.loads(OUTPUT.read_text(encoding="utf-8")), reports):
-            raise SystemExit("Published example reports differ from the source images, labels or models.")
-        print(f"Verified {len(reports)} reports against the source images, labels and ONNX models.")
-    else:
-        OUTPUT.write_text(json.dumps(reports, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
-        print(f"Wrote {len(reports)} reports to {OUTPUT.relative_to(ROOT)}")
+    for key, rows in reports.items():
+        output = OUTPUT if key == "v2" else OUTPUT.with_name(f"example-reports-{key}.json")
+        if args.check:
+            if not matches(json.loads(output.read_text(encoding="utf-8")), rows):
+                raise SystemExit(f"{output.name} differs from the source images, labels or models.")
+            print(f"Verified {len(rows)} reports in {output.name}.")
+        else:
+            output.write_text(json.dumps(rows, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+            print(f"Wrote {len(rows)} reports to {output.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

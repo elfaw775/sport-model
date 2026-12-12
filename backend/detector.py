@@ -4,14 +4,16 @@ import cv2
 import numpy as np
 from PIL import Image
 
+from .models.registry import DETECTORS
 from .onnx_models import verified_session
 
 
-WEIGHTS = Path(__file__).resolve().parent / "models/yolo11s-fetlock-640.onnx"
-WEIGHTS_SHA256 = "61286f939c6a6c4a591d5034e33794ba0af99b5f1f29aac279bb15974c025b0a"
-MODEL_ID = "YOLO11s-fetlock-640@" + WEIGHTS_SHA256[:12]
-THRESHOLD = 0.20
-INPUT_SIZE = 640
+V2 = DETECTORS["v2"]
+WEIGHTS = Path(__file__).resolve().parent / "models" / V2["filename"]
+WEIGHTS_SHA256 = V2["sha256"]
+MODEL_ID = V2["model_id"]
+THRESHOLD = V2["threshold"]
+INPUT_SIZE = V2["input_size"]
 
 
 def _prepare(image):
@@ -52,8 +54,11 @@ def _decode(output, scale, left, top, width, height, threshold=THRESHOLD):
     return detections
 
 
-def detect(image: Image.Image) -> list[dict[str, float]]:
+def detect(image: Image.Image, *, key="v2") -> list[dict[str, float]]:
     tensor, scale, left, top = _prepare(image)
-    session = verified_session(WEIGHTS, WEIGHTS_SHA256)
+    spec = DETECTORS[key]
+    session = verified_session(WEIGHTS.with_name(spec["filename"]), spec["sha256"])
     output, = session.run(None, {session.get_inputs()[0].name: tensor})
-    return _decode(output, scale, left, top, image.width, image.height)
+    if list(output.shape) != spec["output_shape"]:
+        raise ValueError("定位模型输出维度与登记不一致")
+    return _decode(output, scale, left, top, image.width, image.height, spec["threshold"])

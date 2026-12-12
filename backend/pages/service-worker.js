@@ -31,7 +31,7 @@ async function samples(route) {
     "Content-Location":urlFor(file)}});
 }
 
-async function inference(clientId, blob) {
+async function inference(clientId, blob, key) {
   const client = await self.clients.get(clientId);
   if (!client) throw new Error("请在打开的病例页面启动分析。");
   const channel = new MessageChannel();
@@ -46,7 +46,7 @@ async function inference(clientId, blob) {
       if (data.error) reject(new Error(data.error));
       else resolve(data.result);
     };
-    client.postMessage({type:"analyze-film", blob}, [channel.port2]);
+    client.postMessage({type:"analyze-film", blob, key}, [channel.port2]);
   });
 }
 
@@ -69,7 +69,7 @@ async function dispatch(request, route, clientId) {
   if (!saved || saved.expires <= Date.now()) return error("请先登录工作台",401);
   if (route === "/api/me" && method === "GET") return Response.json(saved.user);
   if (method === "GET" && (route === "/api/demo-images" || route.startsWith("/api/demo-images/"))) return samples(route);
-  return handleCases(request, route, saved.user, blob => inference(clientId, blob));
+  return handleCases(request, route, saved.user, (blob, key) => inference(clientId, blob, key));
 }
 
 self.addEventListener("fetch", event => {

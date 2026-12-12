@@ -179,7 +179,9 @@ function reportDocument(record) {
     field("复核人",data.reviewer) + field("签署时间",data.reviewed_at) + '<h2>模型辅助分析（主图）</h2>' +
     (film ? field("整片筛查模型",film.model) + field("筛查分数",film.score) + field("提示阈值",film.threshold) +
       field("筛查结果",film.predicted_positive ? "达到提示阈值" : "低于提示阈值") : field("整片筛查",null)) +
-    field("定位模型",data.model) + field("候选阈值",data.threshold) + field("候选区域",data.detections.length + " 个") + boxes +
+    field("定位模型",data.model) +
+    (data.model?.includes("-exp-") ? field("版本说明","研究实验版，未验证马匹级泛化，不替代默认 V2。未证明更准确或临床可用。") : "") +
+    field("候选阈值",data.threshold) + field("候选区域",data.detections.length + " 个") + boxes +
     field("分析时间",data.analyzed_at) + '<p>模型输出仅供人工阅片参考。</p><h2>检查影像与阅片记录</h2>' + images + '</main></html>';
 }
 

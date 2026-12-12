@@ -1,0 +1,215 @@
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+import {createHash} from "node:crypto";
+import path from "node:path";
+
+const digest = "9ac2e46b90628bddae8e7542b01fa5b9828d6086e172d555446808f5633919db";
+const model = "YOLO11s-fetlock-v3-exp-640@" + digest.slice(0,12);
+const v2 = "YOLO11s-fetlock-640@61286f939c6a";
+const resources = worker => worker.evaluate(() => performance.getEntriesByType("resource").map(r => r.name));
+const workerOf = page => page.workers().find(w => w.url().endsWith("/inference.js"));
+const timeout = 240000;
+
+export async function checkLayout(page, name, root) {
+  for (const [width,height] of [[1440,960],[390,844]]) {
+    await page.setViewport({width,height});
+    await page.evaluate(async () => Promise.all([...document.images].map(im => im.decode().catch(() => {}))));
+    const result = await page.evaluate(() => {
+      const all = selector => [...document.querySelectorAll(selector)];
+      const breaks = all("#navigation a,#crumb,.research").filter(el => {
+        if (!el.getClientRects().length) return false;
+        const range = document.createRange();
+        range.selectNodeContents(el.lastChild);
+        return range.getClientRects().length !== 1;
+      });
+      return {
+        width:document.documentElement.scrollWidth, breaks:breaks.map(el=>el.textContent),
+        samples:all(".sample-choice").map(el => [el.offsetTop,el.getBoundingClientRect().bottom,el.querySelector("img").naturalWidth])
+      };
+    });
+    assert.equal(result.width,width,name);
+    assert.deepEqual(result.breaks,[],name);
+    if (name === "new") {
+      assert.equal(result.samples.length,4);
+      assert.equal(new Set(result.samples.map(row => row[0])).size,width === 390 ? 2 : 1);
+      assert.ok(result.samples.every(([,bottom,w]) => w && (width === 390 || bottom <= height)));
+    }
+    await page.screenshot({path:path.join(root,`pages-${name}-${width}.png`)});
+  }
+  await page.setViewport({width:1440,height:960});
+}
+
+export async function checkColdStart(page, base) {
+  const urls = [...await resources(workerOf(page)), ...await resources(page)];
+  const catalog = await (await fetch(new URL("models/detectors.json",base))).json();
+  assert.equal(catalog.default,"v2");
+  const exp = catalog.detectors.find(d => d.key === "v3");
+  assert.ok(urls.some(url => url.endsWith(catalog.detectors[0].sha256 + ".json")));
+  if (!exp) {
+    assert.equal(await page.$("#detector-key"), null);
+    return null;
+  }
+  assert.equal(exp.sha256,digest);
+  assert.equal(exp.model_id,model);
+  const bytes = await readFile(new URL("../backend/models/" + exp.filename,import.meta.url));
+  assert.equal(createHash("sha256").update(bytes).digest("hex"),digest);
+  const manifest = await (await fetch(new URL("models/chunks/"+digest+".json",base))).json();
+  assert.equal(manifest.sha256,digest);
+  const files = [digest+".json", ...manifest.parts.map(p => p.sha256+".bin")];
+  assert.ok(!urls.some(url => files.some(file=>url.endsWith(file)) || url.includes("v3")), "Unexpected experimental download");
+  console.log("Verified cold V2 preparation without V3 requests");
+  return files;
+}
+
+// Inject a network fault inside the actual worker after a V2 warm-up. Reset on failure
+// creates a clean worker, so the retry goes to the real server and verifies every byte.
+async function failParts(page, files) {
+  await workerOf(page).evaluate(parts => {
+    const request = self.fetch.bind(self);
+    self.fetch = (url,options) => parts.some(file => String(url).endsWith(file))
+      ? Promise.resolve(new Response(null,{status:503})) : request(url,options);
+  },files.slice(1));
+}
+
+async function observe(page) {
+  await page.evaluateOnNewDocument(() => {
+    window.inferenceMessages = [];
+    window.Worker = class extends Worker {
+      constructor(...args) {
+        super(...args);
+        this.addEventListener("message", ({data}) => window.inferenceMessages.push(data));
+      }
+    };
+  });
+}
+
+export async function checkExperimental(browser, base, files, root) {
+  const reports = JSON.parse(await readFile(new URL("../backend/static/example-reports-v3.json",import.meta.url)));
+  for (const mode of ["examples","workspace"]) {
+    const context = await browser.createBrowserContext();
+    const page = await context.newPage();
+    const errors = [];
+    page.on("pageerror",err => errors.push(err.message));
+    await observe(page);
+    const wait = selector => page.waitForSelector(selector,{visible:true,timeout});
+    const click = async selector => { await wait(selector); await page.click(selector); };
+    const content = selector => page.$eval(selector, el=>el.textContent);
+    const checkBytes = async () => {
+      const urls = await resources(workerOf(page));
+      for (const file of files) assert.ok(urls.some(url=>url.endsWith("/"+file)), file);
+      console.log(mode, "verified network manifest and",files.length-1,"parts",digest);
+    };
+    if (mode === "examples") {
+      await page.goto(base + "static/examples.html?detector=v3#18");
+      await wait("#run-example");
+      await checkLayout(page,"example",root);
+      await click('[data-toggle="example-reference"]');
+      assert.equal(await page.$eval("#example-reference",el=>el.getAttribute("visibility")),"visible");
+      await click('[data-toggle="example-ai"]');
+      assert.equal(await page.$eval("#example-ai",el=>el.getAttribute("visibility")),"hidden");
+      await click('[data-toggle="example-ai"]');
+      assert.equal(workerOf(page),undefined);
+      await page.evaluate(async () => (await import("../model-client.js")).prepareModels());
+      await failParts(page,files);
+      await click("#run-example");
+      await wait('#live-result[data-state="failed"]');
+      assert.match(await content("#live-result"),/实测失败.*503/);
+      assert.doesNotMatch(await content("#live-result"),/0 框/);
+      for (const record of reports) {
+        await page.evaluate(id => location.hash=id,record.id);
+        await page.waitForFunction(id => document.title.startsWith(id),{},record.id);
+        assert.match(await content(".model-version"),/实验版 V3/);
+        await click("#run-example");
+        await page.waitForFunction(()=>document.querySelector("#live-result").dataset.state !== "running",{timeout});
+        const text = await content("#live-result");
+        assert.ok(text.includes("与预计算结果一致") && text.includes(digest),text);
+        const actual = await page.evaluate(() => window.inferenceMessages.filter(m=>m.result?.model).at(-1).result);
+        assert.equal(actual.model,model);
+        assert.equal(actual.sha256,digest);
+        assert.equal(actual.detections.length,record.detections.length);
+        assert.notEqual(record.width,record.height);
+        if (!actual.detections.length) assert.match(text,/实测已完成[\s\S]*未定位到候选区域（0 框）/);
+        const diffs = actual.detections.map((b,i) => {
+          const target = record.detections[i];
+          const px = Math.max(...["x1","x2","y1","y2"].map(k=>Math.abs(b[k]-target[k])));
+          const score = Math.abs(b.score-target.score);
+          assert.ok(px<.1 && score<.0001);
+          return {px,score};
+        });
+        console.log(record.public_filename,record.width,record.height,actual.model,actual.detections.length,"boxes",diffs);
+        if (record.id === "18") await checkBytes();
+      }
+      assert.deepEqual(await page.evaluate(() => indexedDB.databases()),[]);
+    } else {
+      await page.goto(base+"?detector=v3#new");
+      await wait("#login-form");
+      await page.select("[name=username]","wangyiyi");
+      await page.type("[name=password]","wangyiyisportsHorse");
+      await click("#login-form button");
+      await wait("#detector-key");
+      assert.equal(new URL(page.url()).search,"");
+      const pick = () => page.$eval("#detector-key",el=>el.value);
+      assert.equal(await pick(),"v3");
+      const upload = async (id,key) => {
+        assert.equal(await pick(),key);
+        await click(`.sample-choice[data-id="${id}"]`);
+        await wait(".sample-choice[aria-pressed=true]");
+        await click("[name=quality_confirmed]");
+        await click('#visit-form [type=submit]');
+        await wait("#analyze-form");
+        assert.equal(await pick(),key);
+      };
+      const read = () => page.evaluate(async () => (await fetch("./api/cases/"+location.hash.split("/")[1])).json());
+      const analyze = () => click("#analyze-form button");
+      await upload(16,"v3");
+      await page.evaluate(async () => (await import("./model-client.js")).prepareModels());
+      await failParts(page,files);
+      await analyze();
+      await wait("#analysis-summary.analysis-failed .error:not([hidden])");
+      assert.match(await content("#analyze-form .error"),/503/);
+      assert.equal((await read()).status,"uploaded");
+      assert.equal((await read()).model,null);
+      assert.equal(await page.$("#open-report"),null);
+      await analyze();
+      await wait("#open-report");
+      await checkBytes();
+      const record = await read();
+      assert.equal(record.model,model);
+      assert.equal(record.detections.length,3);
+      const repeat = await page.evaluate(async id => (await fetch("./api/cases/"+id+"/analyze",{method:"POST"})).status, record.id);
+      assert.equal(repeat,409);
+      await wait(".detection-boxes rect");
+      assert.equal((await page.$$(".detection-boxes rect")).length,3);
+      await checkLayout(page,"v3-case",root);
+      await click("#open-report");
+      await wait("#report-form");
+      assert.ok((await content(".model-version")).includes(model));
+      await checkLayout(page,"v3-report",root);
+      await page.type("#report-form [name=findings]","测试复核");
+      await click("#confirm-report");
+      await wait("#download-report");
+      assert.ok(await page.$eval("#download-report",async (a,id)=>(await (await fetch(a.href)).text()).includes(id),model));
+      const signed = await page.evaluate(async id => (await fetch("./api/cases/"+id+"?include_signed_evidence=true")).json(),record.id);
+      assert.equal(signed.signed_evidence.model,model);
+      await click("#nav-work");
+      await wait("#visit-form");
+      await upload(23,"v2");
+      await page.select("#detector-key","v3");
+      await analyze();
+      await wait("#open-report");
+      assert.match(await content("#analysis-summary"),/分析完成[\s\S]*未定位到候选区域/);
+      assert.equal((await read()).model,model);
+      await click("#nav-work");
+      await wait("#visit-form");
+      await upload(16,"v2");
+      await analyze();
+      await wait("#open-report");
+      assert.equal((await read()).model,v2);
+      assert.equal((await read()).detections.length,2);
+      assert.ok(await page.evaluate(()=>window.inferenceMessages.some(m=>m.stage?.includes("已释放 实验版 V3"))));
+      console.log("Verified failure/retry, overlays, signed evidence, HTML, zero detections and V3 → V2 release");
+    }
+    assert.deepEqual(errors,[]);
+    await context.close();
+  }
+}

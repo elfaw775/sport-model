@@ -1,19 +1,15 @@
 import * as ort from "./ort/ort.wasm.min.mjs";
+import {detector, getCatalog, sha256} from "./detectors.js";
 
 ort.env.wasm.numThreads = 1;
 ort.env.wasm.proxy = false;
 ort.env.wasm.wasmPaths = new URL("./ort/", import.meta.url).href;
-const yoloDigest = "61286f939c6a6c4a591d5034e33794ba0af99b5f1f29aac279bb15974c025b0a";
-const threshold = 0.20;
-let models;
+let screening;
+let active;
+let jobId;
 
 const chunksURL = new URL("./models/chunks/", import.meta.url);
 const partSize = 4 * 1024 * 1024;
-
-async function sha256(bytes) {
-  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
-  return Array.from(hash, byte => byte.toString(16).padStart(2, "0")).join("");
-}
 
 async function fetchChecked(url, check, signal, onRetry, onBytes) {
   for (let attempt = 1; ; attempt++) {
@@ -60,7 +56,7 @@ async function fetchChecked(url, check, signal, onRetry, onBytes) {
 async function loadModelBytes(filename, digest, label) {
   const controller = new AbortController();
   const signal = controller.signal;
-  const stage = message => self.postMessage({stage: label + " · " + message});
+  const stage = message => self.postMessage({id:jobId, stage: label + " · " + message});
   try {
     stage("读取分片清单…");
     const manifest = await fetchChecked(new URL(digest + ".json", chunksURL), async response => {
@@ -132,15 +128,14 @@ async function loadModelBytes(filename, digest, label) {
   }
 }
 
-async function loadSession(filename, digest) {
-  const label = filename.startsWith("dinov2") ? "DINOv2 筛查模型" : "YOLO11s 定位模型";
+async function loadSession(filename, digest, label) {
   let buffer;
   try {
     buffer = await loadModelBytes(filename, digest, label);
   } catch (error) {
     throw new Error(label + "下载或完整性校验失败。请检查网络后重试。（" + error.message + "）");
   }
-  self.postMessage({stage:"正在启动 " + label + "…"});
+  self.postMessage({id:jobId, stage:"正在启动 " + label + "…"});
   try {
     return await ort.InferenceSession.create(buffer, {executionProviders:["wasm"]});
   } catch (error) {
@@ -148,8 +143,8 @@ async function loadSession(filename, digest) {
   }
 }
 
-async function loadModels() {
-  self.postMessage({stage:"正在读取筛查模型配置…"});
+async function loadScreening() {
+  self.postMessage({id:jobId, stage:"正在读取筛查模型配置…"});
   let manifest;
   try {
     const response = await fetch(new URL("./models/dinov2-fetlock-84.json", import.meta.url), {signal:AbortSignal.timeout(30000)});
@@ -158,17 +153,11 @@ async function loadModels() {
   } catch (error) {
     throw new Error("筛查模型配置读取失败，请检查网络后重试。（" + error.message + "）");
   }
-  if (manifest.file !== "dinov2-fetlock-84.onnx" || !/^[a-f0-9]{64}$/.test(manifest.sha256) ||
+  if (manifest.file !== "dinov2-fetlock-84.onnx" || manifest.sha256 !== (await getCatalog()).screening_sha256 ||
       manifest.model_id !== "DINOv2-Small-refit84@" + manifest.sha256.slice(0,12) ||
       !(manifest.threshold > 0 && manifest.threshold < 1)) throw new Error("整片筛查配置无效");
-  const dino = await loadSession(manifest.file, manifest.sha256);
-  try {
-    const yolo = await loadSession("yolo11s-fetlock-640.onnx", yoloDigest);
-    return {dino, yolo, manifest};
-  } catch (error) {
-    await dino.release();
-    throw error;
-  }
+  const dino = await loadSession(manifest.file, manifest.sha256, "DINOv2 筛查模型");
+  return {dino, manifest};
 }
 
 function roundEven(value) {
@@ -286,8 +275,8 @@ function overlap(a,b) {
   return w*h / (area(a)+area(b)-w*h);
 }
 
-function decode(output, image, box) {
-  if (output.dims.length !== 3 || output.dims[0] !== 1 || output.dims[1] !== 5) throw new Error("定位模型输出格式无效");
+function decode(output, image, box, threshold) {
+  if (output.dims.length !== 3 || output.dims[0] !== 1 || output.dims[1] !== 5 || output.dims[2] !== 8400) throw new Error("定位模型输出格式无效");
   const data = output.data, count = output.dims[2], candidates = [], kept = [];
   for (let i=0; i<count; i++) {
     const score = data[4*count+i];
@@ -306,13 +295,25 @@ function decode(output, image, box) {
   })).filter(b => b.x2>b.x1 && b.y2>b.y1);
 }
 
-function prepare() {
-  models ??= loadModels().catch(error => { models = undefined; throw error; });
-  return models;
+// All requests run through the serial chain below. Never release a session during run().
+async function prepare(key) {
+  const spec = await detector(key);
+  screening ??= await loadScreening();
+  if (active?.spec.key !== key) {
+    if (active) {
+      const previous = active;
+      active = undefined;
+      await previous.yolo.release();
+      self.postMessage({id:jobId, stage:"已释放 " + previous.spec.label + " 定位模型"});
+    }
+    const yolo = await loadSession(spec.filename, spec.sha256, spec.label);
+    active = {spec, yolo};
+  }
+  return {...screening, ...active};
 }
 
-async function infer(blob) {
-  const {dino,yolo,manifest} = await prepare();
+async function infer(blob, key) {
+  const {dino, yolo, manifest, spec} = await prepare(key);
   const bitmap = await createImageBitmap(blob, {imageOrientation:"from-image", colorSpaceConversion:"none"});
   let image;
   try {
@@ -328,15 +329,17 @@ async function infer(blob) {
   const box = layout(image,640);
   const output = await yolo.run({[yolo.inputNames[0]]:detectionTensor(image,box)});
   return {screening:{model:manifest.model_id, score, threshold:manifest.threshold, predicted_positive:score >= manifest.threshold},
-    detections:decode(output[yolo.outputNames[0]],image,box), model:"YOLO11s-fetlock-640@"+yoloDigest.slice(0,12), threshold};
+    detections:decode(output[yolo.outputNames[0]], image, box, spec.threshold),
+    model:spec.model_id, sha256:spec.sha256, threshold:spec.threshold};
 }
 
 let pending = Promise.resolve();
-self.onmessage = ({data:{id,type,blob}}) => {
+self.onmessage = ({data:{id,type,blob,key="v2"}}) => {
   pending = pending.then(async () => {
+    jobId = id;
     try {
-      if (type === "prepare") { await prepare(); self.postMessage({id, result:true}); }
-      else self.postMessage({id, result:await infer(blob)});
+      if (type === "prepare") { await prepare(key); self.postMessage({id, result:true}); }
+      else self.postMessage({id, result:await infer(blob,key)});
     }
     catch (error) { self.postMessage({id, error: error instanceof Error ? error.message : String(error)}); }
   });

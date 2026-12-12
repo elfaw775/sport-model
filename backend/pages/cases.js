@@ -1,4 +1,5 @@
 // The Pages workbench keeps originals and their clinical record in one IndexedDB transaction.
+import {detector, checkResult} from "./detectors.js";
 import { editReview, exportReview } from "./review.js";
 import { exportLayer } from "./layer-export.js";
 
@@ -178,6 +179,7 @@ export async function handleCases(request, route, user, runInference) {
       } else {
         const data = await request.formData();
         record = blankRecord(data.get("horse_name"), "", user);
+        if (data.has("detector")) record.pending_detector = (await detector(data.get("detector"))).key;
         attach(record, await inspectUpload(data));
       }
       record.number = await transact("readwrite", store => idb(store.add(record)));
@@ -225,6 +227,25 @@ export async function handleCases(request, route, user, runInference) {
       Object.assign(record, {horse_name: horse, comment});
     }));
   }
+  if (action === "analyze" && method === "POST") {
+    const key = parts.length === 1 ? "v2" : imageId;
+    if (parts.length > 2 || (parts.length === 2 && (!key || key === "v2"))) fail(404, "定位器路径无效");
+    const spec = await detector(key);
+    const current = await transact("readonly", store => readRecord(store, number));
+    if (!current.has_image) fail(409, "请先上传用于分析的主影像");
+    if (current.status !== "uploaded") fail(409, "本病例已有分析结果");
+    const result = await runInference(current.images[0].blob, key);
+    checkResult(spec, result);
+    return json(await update(number, record => {
+      if (record.status !== "uploaded") fail(409, "本病例已有分析结果");
+      delete record.pending_detector;
+      Object.assign(record, {
+        screening: result.screening, detections: result.detections, model: result.model,
+        threshold: result.threshold, analyzed_at: new Date().toISOString(), status: "analyzed"
+      });
+      record.evidence_revision++;
+    }));
+  }
   if (parts.length === 1 && method === "POST") {
     if (action === "archive") return json(await update(number, record => {
       if (record.has_image && record.status !== "reviewed") fail(409, "请先分析并签署复核报告");
@@ -233,20 +254,6 @@ export async function handleCases(request, route, user, runInference) {
     if (action === "images") {
       const image = await inspectUpload(await request.formData());
       return json(await update(number, record => attach(record, image)), 201);
-    }
-    if (action === "analyze") {
-      const current = await transact("readonly", store => readRecord(store, number));
-      if (!current.has_image) fail(409, "请先上传用于分析的主影像");
-      if (current.status !== "uploaded") fail(409, "本病例已有分析结果");
-      const result = await runInference(current.images[0].blob);
-      return json(await update(number, record => {
-        if (record.status !== "uploaded") fail(409, "本病例已有分析结果");
-        Object.assign(record, {
-          screening: result.screening, detections: result.detections, model: result.model,
-          threshold: result.threshold, analyzed_at: new Date().toISOString(), status: "analyzed"
-        });
-        record.evidence_revision++;
-      }));
     }
   }
   const body = method === "DELETE" ? null : await request.json();

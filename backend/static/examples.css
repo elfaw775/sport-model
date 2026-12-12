@@ -1,12 +1,12 @@
 .examples-page {
   min-height: 100vh;
-  background: #f5f7f2;
+  background: #F1F3F2;
 }
 
 .examples-masthead {
   color: #f2f6ed;
-  background: var(--pine);
-  border-bottom: 3px solid #9ab48b;
+  background: #19242B;
+  border-bottom: 1px solid #31434D;
 }
 
 .examples-bar,
@@ -20,7 +20,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  min-height: 72px;
+  min-height: 52px;
 }
 
 .examples-brand,
@@ -31,7 +31,7 @@
 }
 
 .examples-brand strong {
-  font-size: clamp(18px, 2.2vw, 24px);
+  font-size: 18px;
   line-height: 1.1;
   letter-spacing: .035em;
 }
@@ -51,23 +51,23 @@
 }
 
 #example-book {
-  padding-block: clamp(26px, 5vw, 66px);
+  padding-block: 22px;
   overflow-wrap: anywhere;
 }
 
 .examples-heading {
-  margin: 0 0 clamp(22px, 3.5vw, 38px);
+  margin: 0 0 16px;
 }
 
 .examples-heading h1 {
   color: var(--pine);
-  font-size: clamp(30px, 3.5vw, 46px);
+  font-size: 24px;
   margin-bottom: 12px;
 }
 
-.examples-heading p:not(.eyebrow),
+.examples-heading p,
 .examples-loading {
-  color: #52675a;
+  color: var(--muted);
   max-width: 65ch;
   line-height: 1.75;
 }
@@ -85,7 +85,7 @@
   min-width: 0;
   padding: 0;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 6px;
   color: inherit;
   background: #fff;
 }
@@ -93,7 +93,7 @@
 a.example-card:hover,
 .example-card:focus-within {
   border-color: #8aa68f;
-  box-shadow: 0 4px 16px #12362211;
+  outline: 1px solid var(--accent);
   text-decoration: none;
 }
 
@@ -102,7 +102,7 @@ a.example-card:hover,
   width: 100%;
   height: clamp(180px, 20vw, 248px);
   object-fit: contain;
-  background: #14201b;
+  background: #10171C;
 }
 
 .example-card > div {
@@ -112,11 +112,11 @@ a.example-card:hover,
 .example-card h2,
 .example-findings h2 {
   margin-bottom: 8px;
-  color: #244d37;
+  color: var(--ink);
 }
 
-.example-card p:not(.eyebrow),
-.example-findings p:not(.eyebrow) {
+.example-card p,
+.example-findings p {
   margin-bottom: 12px;
   font-size: 14px;
   font-weight: 400;
@@ -145,21 +145,21 @@ a.example-card:hover,
   place-items: center;
   margin: 0;
   overflow: hidden;
-  border-radius: 10px;
-  background: #14201b;
+  border-radius: 6px;
+  background: #10171C;
 }
 
 #example-book .example-figure svg {
   display: block;
   width: 100%;
   height: auto;
-  max-height: min(70vh, 720px);
+  max-height: min(62vh, 680px);
   stroke: none;
 }
 
 .example-figure rect {
   fill: none;
-  stroke: #d9f39e;
+  stroke: #DAF77C;
   stroke-width: 2.5px;
   vector-effect: non-scaling-stroke;
 }
@@ -201,3 +201,35 @@ a.example-card:hover,
 .example-figure #example-reference text { fill: #aaf3fa; }
 .layer-switches label { display: inline-flex; align-items: center; gap: 6px; }
 .layer-switches input { accent-color: var(--pine); }
+
+.examples-heading h1{color:var(--ink);margin-block:7px 4px}
+.examples-heading p{margin:0}
+.version-links{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.version-links a{padding:8px 12px;border:1px solid var(--line);border-radius:4px;background:white}
+.version-links .experimental{color:#8A530B;border-color:#DFC398;background:#FBF4E8}
+.version-links [aria-current]{border-color:currentColor;box-shadow:inset 0 -2px currentColor}
+.example-findings h2{color:var(--muted);font-size:13px}
+.example-findings .reading-title{font-size:19px}
+.example-findings .model-version{margin-top:12px}
+.comparison,.local-run{border-top:1px solid var(--line);padding-top:16px;margin-top:16px}
+.comparison h3{font-size:15px;margin-bottom:5px}
+.example-findings .model-evidence{font-size:13px}
+.example-findings .model-evidence p{font-size:12px}
+.local-run output{display:block;margin-top:10px;font:12px/1.65 ui-monospace,monospace;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
+.local-run [data-state=verified]{color:var(--accent)}
+.local-run :is([data-state=failed],[data-state=different]){color:#973b25}
+.example-findings .example-actions{font-size:13px}
+.layer-switches label{min-height:36px}
+.layer-switches label:first-child{border-bottom:2px solid #8da32a}
+.layer-switches label:last-child{border-bottom:2px dashed #25858f}
+@media(max-width:560px){
+  .examples-bar,#example-book{width:calc(100% - 32px)}
+  #example-book{padding-top:12px}
+  .examples-brand small{display:none}
+  .examples-return,.version-links a{font-size:12px}
+  .version-links a{padding:10px 8px}
+  #example-book .example-figure svg{max-height:46vh}
+  .example-actions{margin-block:8px}
+  .layer-switches{gap:5px}
+  .layer-switches label{font-size:12px!important;min-height:44px}
+}

@@ -20,7 +20,14 @@ def test_released_onnx_matches_reference_pt_predictions_on_all_evaluation_films(
 
     root = Path(__file__).resolve().parents[2] / "training"
     assert detector.THRESHOLD == .20
-    with ZipFile(root / "results/comparison-2026-11-18/predictions.zip") as reference:
+    archive = root / "results/comparison-2026-11-18/predictions.zip"
+    if not archive.exists():
+        # Sparse Pages worktrees omit training/results. Read the exact tracked fixture in memory.
+        from io import BytesIO
+        import subprocess
+        archive = BytesIO(subprocess.check_output(
+            ["git", "cat-file", "blob", f"HEAD:{archive.relative_to(root.parent)}"], cwd=root.parent))
+    with ZipFile(archive) as reference:
         for split, count in (("val", 13), ("test", 12)):
             predictions = json.loads(reference.read(f"yolo/{split}_predictions.json"))
             assert len(predictions) == count
@@ -33,3 +40,33 @@ def test_released_onnx_matches_reference_pt_predictions_on_all_evaluation_films(
                     assert abs(box["score"] - target["score"]) < 1e-4, name
                     for key in ("x1", "y1", "x2", "y2"):
                         assert abs(box[key] - target[key]) < .1, name
+
+
+def test_experimental_locator_matches_public_reports_without_changing_default():
+    import hashlib
+    import json
+    from PIL import ImageOps
+    from backend.demo_library import demo_library
+    from backend.onnx_models import verified_session
+
+    root = Path(__file__).resolve().parents[2]
+    spec = detector.DETECTORS["v3"]
+    session = verified_session(detector.WEIGHTS.with_name(spec["filename"]), spec["sha256"])
+    assert session.get_inputs()[0].shape == [1, 3, 640, 640]
+    assert session.get_outputs()[0].shape == [1, 5, 8400]
+    assert session.get_modelmeta().custom_metadata_map["names"] == "{0: 'lesion'}"
+    _, files = demo_library(root / "training/data/sporthorse_v2")
+    base, preview = [json.loads((root / "backend/static" / name).read_text()) for name in
+                     ("example-reports.json", "example-reports-v3.json")]
+    assert [r["id"] for r in preview] == ["18", "75"]
+    assert [len(r["detections"]) for r in preview] == [2, 0]
+    for before, after in zip(base, preview, strict=True):
+        assert before["model"] == detector.MODEL_ID != after["model"]
+        assert after == dict(before, model=spec["model_id"], detections=after["detections"])
+        source = files[after["public_filename"]]
+        assert hashlib.sha256(source.read_bytes()).hexdigest() == after["image_sha256"]
+        with Image.open(source) as image:
+            actual = detector.detect(ImageOps.exif_transpose(image), key="v3")
+        assert len(actual) == len(after["detections"])
+        for box, expected in zip(actual, after["detections"]):
+            np.testing.assert_allclose([box[k] for k in expected], list(expected.values()), rtol=1e-5, atol=1e-6)

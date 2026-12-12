@@ -7,7 +7,7 @@ async function boot() {
   navigator.serviceWorker.addEventListener("message", event => {
     if (event.source !== navigator.serviceWorker.controller || event.data?.type !== "analyze-film") return;
     const reply = event.ports[0];
-    analyzeFilm(event.data.blob).then(result => reply.postMessage({result}),
+    analyzeFilm(event.data.blob, event.data.key).then(result => reply.postMessage({result}),
       error => reply.postMessage({error:error.message})).finally(() => reply.close());
   });
   const script = new URL("./service-worker.js", import.meta.url);

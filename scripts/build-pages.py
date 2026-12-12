@@ -1,4 +1,6 @@
 """Assemble the public workbench and the previous YOLO viewer into the Pages artifact."""
+import argparse
+import os
 from pathlib import Path
 import hashlib
 import json
@@ -9,12 +11,13 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from backend.demo_library import demo_library
+from backend.models.registry import DETECTORS, DINO_SHA256
 
 
-def write_model_chunks(models_dir):
+def write_model_chunks(models_dir, models):
     chunks = models_dir / "chunks"
     chunks.mkdir()
-    for model in sorted(models_dir.glob("*.onnx")):
+    for model, expected in models:
         digest = hashlib.sha256()
         parts = []
         with model.open("rb") as stream:
@@ -24,11 +27,42 @@ def write_model_chunks(models_dir):
                 (chunks / f"{part_hash}.bin").write_bytes(part)
                 parts.append({"sha256": part_hash, "bytes": len(part)})
         sha256 = digest.hexdigest()
+        if sha256 != expected:
+            raise SystemExit(f"Unverified ONNX export: {model.name}")
         manifest = {"file": model.name, "sha256": sha256, "bytes": model.stat().st_size, "parts": parts}
         (chunks / f"{sha256}.json").write_text(json.dumps(manifest), encoding="utf-8")
 
 
-def build():
+def package_models(output, enabled, runtime_bytes):
+    source = ROOT / "backend/models"
+    models = output / "models"
+    models.mkdir()
+    specs = [DETECTORS[key] for key in enabled]
+    dino = json.loads((source / "dinov2-fetlock-84.json").read_text())
+    if dino["file"] != "dinov2-fetlock-84.onnx" or dino["sha256"] != DINO_SHA256:
+        raise SystemExit("Unexpected screening model")
+    weights = [(dino["file"], DINO_SHA256)] + [(d["filename"], d["sha256"]) for d in specs]
+    for name in ["dinov2-fetlock-84.json", "DINOv2-LICENSE.txt"] + [name for name, _ in weights]:
+        shutil.copy2(source / name, models / name)
+    write_model_chunks(models, [(models / name, sha) for name, sha in weights])
+    catalog = dict(default="v2", runtime_bytes=runtime_bytes, screening_sha256=DINO_SHA256,
+                   screening_bytes=(models / dino["file"]).stat().st_size,
+                   detectors=[dict(spec, bytes=(models / spec["filename"]).stat().st_size) for spec in specs])
+    data = json.dumps(catalog, ensure_ascii=False, indent=2).encode()
+    (models / "detectors.json").write_bytes(data)
+    # Pin the generated allowlist in the JS module graph (including the service worker).
+    (output / "model-pins.js").write_text(
+        f'export const catalogHash = "{hashlib.sha256(data).hexdigest()}";\n', encoding="utf-8")
+    for spec in specs:
+        key = spec["key"]
+        name = "example-reports.json" if key == "v2" else f"example-reports-{key}.json"
+        rows = json.loads((output / "static" / name).read_text())
+        if [r["id"] for r in rows] != ["18", "75"] or any(
+                r["model"] != spec["model_id"] or r["threshold"] != spec["threshold"] for r in rows):
+            raise SystemExit(f"Unexpected example report metadata: {name}")
+
+
+def build(enable_v3=True):
     output = ROOT / "work/pages-build/sport-model"
     legacy = ROOT / "out"
     if not (legacy / "index.html").is_file():
@@ -41,19 +75,21 @@ def build():
     (output / ".nojekyll").touch()
     shutil.copytree(legacy, output / "legacy")
     static = ROOT / "backend/static"
-    shutil.copytree(static, output / "static", ignore=shutil.ignore_patterns("index.html"))
-    for name in ("boot.js", "service-worker.js", "cases.js", "review.js", "inference.js", "model-client.js", "layer-export.js"):
+    exclude = ["index.html"] if enable_v3 else ["index.html", "example-reports-v3.json"]
+    shutil.copytree(static, output / "static", ignore=shutil.ignore_patterns(*exclude))
+    for name in ("boot.js", "detectors.js", "service-worker.js", "cases.js", "review.js", "inference.js", "model-client.js", "layer-export.js"):
         shutil.copy2(ROOT / "backend/pages" / name, output)
     version = subprocess.check_output(["git", "rev-parse", "--short=12", "HEAD"], cwd=ROOT, text=True).strip()
     index = (static / "index.html").read_text().replace('./static/app.js', f'./boot.js?v={version}')
     (output / "index.html").write_text(index.replace('<meta charset="utf-8">', f'<meta charset="utf-8">\n  <meta name="workbench-version" content="{version}">'))
-    shutil.copytree(ROOT / "backend/models", output / "models")
-    write_model_chunks(output / "models")
+    examples = output / "static/examples.html"
+    examples.write_text(examples.read_text().replace('<html lang="zh-CN">', '<html lang="zh-CN" data-storage="browser">'))
     runtime = ROOT / "node_modules/onnxruntime-web/dist"
     ort = output / "ort"
     ort.mkdir()
     for name in ("ort.wasm.min.mjs", "ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm"):
         shutil.copy2(runtime / name, ort)
+    package_models(output, ["v2", "v3"] if enable_v3 else ["v2"], sum(p.stat().st_size for p in ort.iterdir()))
     shutil.copy2(ROOT / "backend/pages/ONNXRuntime-LICENSE.txt", ort / "LICENSE.txt")
     vendor = output / "vendor"
     vendor.mkdir()
@@ -77,4 +113,7 @@ def build():
 
 
 if __name__ == "__main__":
-    build()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--without-v3", action="store_true", help="Package only the default locator")
+    args = parser.parse_args()
+    build(not args.without_v3 and os.environ.get("SPORT_MODEL_ENABLE_V3") != "0")

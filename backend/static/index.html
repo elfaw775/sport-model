@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#153d33">
+  <meta name="theme-color" content="#19242B">
   <title>EQUIVISION · 运动马影像工作台</title>
   <link rel="stylesheet" href="./static/styles.css">
   <link rel="stylesheet" href="./static/viewer.css">
@@ -26,11 +26,9 @@
     <symbol id="image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1.5"/><path d="m4 18 5-5 3 3 4-6 5 7"/></symbol>
   </defs></svg>
   <div class="shell">
-    <aside class="sidebar">
+    <header class="workbar">
       <div class="brand"><span class="brand-icon"><svg><use href="#mark"/></svg></span><div>EQUIVISION<span class="dot">.</span><small>运动马影像工作台</small></div></div>
-      <div class="org"><span class="org-avatar">研</span><div><strong>运动马研究中心</strong><small>影像辅助诊疗</small></div></div>
       <div id="navigation" hidden>
-        <p class="nav-group">临床工作台</p>
         <nav aria-label="主导航">
           <a id="nav-work" href="#new"><svg><use href="#plus"/></svg>新建检查</a>
           <a id="nav-analysis" href="#analysis"><svg><use href="#scan"/></svg>待分析</a>
@@ -39,10 +37,10 @@
           <a id="nav-archive" href="#dashboard"><svg><use href="#book"/></svg>历史记录</a>
         </nav>
       </div>
-      <div class="side-foot"><div class="side-caption"><i></i> EQUINE RADIOLOGY</div><div id="identity" hidden><svg><use href="#user"/></svg><strong id="display-name"></strong><button type="button" id="logout">退出登录</button></div></div>
-    </aside>
+      <div id="identity" hidden><strong id="display-name"></strong><button type="button" id="logout">退出登录</button></div>
+    </header>
     <main>
-      <header class="top"><span>EQUIVISION <b>›</b> <strong id="crumb">工作台</strong></span><span class="research"><i></i> 研究原型</span></header>
+      <header class="top"><span>球节影像 <b>›</b> <strong id="crumb">工作台</strong></span><span class="research"><i></i> 研究原型</span></header>
       <div id="page" class="page" aria-busy="true"><p class="sub">正在连接工作台…</p></div>
       <noscript>请启用 JavaScript 以使用影像工作台。</noscript>
     </main>
