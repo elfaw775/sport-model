@@ -1,3 +1,5 @@
+import "./winter.js";
+import { bindViews } from "./projection-fields.js";
 import { mountViewer } from "./viewer.js";
 import { mountArchiveImages } from "./archive-images.js";
 import { readingGuide } from "./reading-guide.js";
@@ -22,10 +24,10 @@ let unmountViewer;
 const catalog = browserDemo ? await (await import("../detectors.js")).getCatalog() : null;
 const defaultDetectorKey = catalog?.default || "v2";
 const locator = key => catalog?.detectors.find(d => d.key === (key || defaultDetectorKey));
-const activeSlots = catalog?.slots || [
-  {id:"fetlock-fracture", site:"球节", lesion:"骨折", detector:defaultDetectorKey, status:"active"},
-  {id:"carpus-osteophyte", site:"腕关节", lesion:"新骨增生", detector:null, status:"planned"}
-];
+// Both transports use the registry packaged with their own models.
+const slots = browserDemo ? catalog.slots : await api("./api/model-slots").catch(() => []);
+const activeSlots = Array.isArray(slots) ? slots : [];
+const slotsAvailable = activeSlots.some(s => s.id === "fetlock-fracture" && s.status === "active" && s.detector);
 
 function downloadSize(key = defaultDetectorKey) {
   const mb = bytes => (bytes / 1000000).toFixed(1) + " MB";
@@ -106,32 +108,17 @@ function login() {
     : '<input name="username" autocomplete="username" required placeholder="请输入账号">';
   page.innerHTML = `<div class="login-grid">
     <section class="login-film">
-      <header class="login-film-head">
-        <div class="login-film-title"><svg class="winter-ornament" aria-hidden="true"><use href="#winter-star"/></svg><h1>运动马球节影像</h1></div>
-        <span class="login-film-tag">${browserDemo ? "公开样片 · 正位" : "临床研究工作台"}</span>
-      </header>
-      ${browserDemo ? `<figure class="login-film-stage">
-        <div class="film-corners" aria-hidden="true"></div>
-        <img src="./samples/XR-018.jpg" alt="18 号运动马球节正位 X 线片">
-        <figcaption>XR-018.jpg · 257 × 462 px · 球节正位</figcaption>
-      </figure>` :
-      `<div class="login-panel">
-        <h2>从主图到复核报告</h2>
-        <p>登记马匹与投照方向，上传球节 X 线主图并核对影像质量。可补充其他投照位影像，进行双片对照、标注与像素测量。</p>
-        <ol class="login-steps">
-          <li><b>01</b><span>上传球节原片并核对清晰度</span></li>
-          <li><b>02</b><span>自动整片筛查与病灶候选定位</span></li>
-          <li><b>03</b><span>人工复核原片并签署归档报告</span></li>
-        </ol>
-      </div>`}
-      <footer class="login-film-foot">
-        <p>DINOv2 整片筛查 · 球节骨折定位 · 仅供研究</p>
-        <a class="login-example-link" href="./static/examples.html">免登录查看只读示例 →</a>
-      </footer>
+      <winter-paddock variant="cover"></winter-paddock>
+      <div class="cover-title">
+        <span lang="en">EQUIVISION<span class="dot">.</span></span>
+        <h1>运动马影像工作台</h1>
+        <p>球节 X 线影像筛查与骨折定位</p>
+      </div>
+      <a class="login-example-link" href="./static/examples.html">免登录查看示例报告 ${icon("arrow")}</a>
     </section>
     <section class="card login-card">
       <div class="login-card-brand"><span class="tile-icon">${icon("mark")}</span><div><strong>运动马研究中心</strong><small>影像辅助诊疗工作台</small></div></div>
-      <h2>登录工作台</h2>
+      <h2>成员登录</h2>
       <p class="sub">${browserDemo ? "病例保存在本机浏览器，演示账号共享记录。" : "复核报告将使用登录成员姓名签署。"}</p>
       <form id="login-form"><label>账号${usernameField}</label><label>密码<input name="password" type="password" autocomplete="current-password" required placeholder="请输入密码"></label><p class="error" role="alert" hidden></p><button class="primary wide" type="submit">登录工作台 ${icon("arrow")}</button></form>
       ${members.length ? '<p class="credentials">团队试用密码：小写拼音账号后加 <code>sportsHorse</code>，注意大写 H。<br>' + (browserDemo ? '<a href="./legacy/">查看旧版检测记录</a>' : '四位成员共享就诊记录，复核按登录姓名署名。') + '</p>' : ''}
@@ -163,7 +150,12 @@ function visitFields(record={}) {
   return `<label>马匹名称 / 编号<input name="horse_name" id="horse-name" required maxlength="80" placeholder="例如：追风 或 H-001" value="${escape(record.horse_name)}"></label>
     <label>就诊备注 <span class="optional">选填</span><textarea name="comment" rows="4" maxlength="4000" placeholder="记录就诊原因、观察或后续安排">${escape(record.comment)}</textarea></label>`;
 }
-const projectionOptions = '<option value="">请选择投照方向</option><option>正位</option><option>侧位</option><option>斜位</option><option>其他</option>';
+const projectionOptions = '<option value="">请选择投照方向</option><option>正位</option><option>侧位</option><option>斜位</option><option>正位+侧位</option><option>正位+斜位</option><option>其他</option>';
+const viewFields = `<div class="view-list"><label class="view-row">
+  <span class="view-name">投照方向</span>
+  <select name="projection" required>${projectionOptions}</select>
+  <small aria-live="polite">上传后逐张识别正位和侧位，可手动修改</small>
+</label></div>`;
 const fileTypes = "image/png,image/jpeg,image/webp";
 const stages = ["上传影像", "模型分析", "查看结果", "人工复核", "确认复核", "病例归档"];
 let previewURL = "";
@@ -192,7 +184,7 @@ function clearPreview() {
 function imageFields() {
   return `<div class="file-field"><span class="file-symbol">${icon("upload")}</span><div><strong class="file-title">选择或拖入影像</strong><small>可多选 · JPG / PNG / WebP · 每张最多 10 MB</small></div>
     <input type="file" name="image" aria-label="补充影像文件" accept="${fileTypes}" multiple required></div>
-    <div class="upload-options"><label>本批影像投照方向<select name="projection" required>${projectionOptions}</select></label>
+    <div class="upload-options">${viewFields}
     <label class="check"><input type="checkbox" name="quality_confirmed" value="true" required>我已确认影像清晰，且属于同一次球节检查。</label>
     <small class="dim">主图用于分析，同次检查的其他影像作为附图保存。</small></div>`;
 }
@@ -237,10 +229,10 @@ function imagePayload(file, projection, quality) {
   return payload;
 }
 
-async function attachFiles(id, files, projection, quality) {
+async function attachFiles(id, files, projections, quality) {
   for (const [index, file] of files.entries()) {
     try {
-      await api(casePath(id) + "/images", {method:"POST", body:imagePayload(file, projection, quality)});
+      await api(casePath(id) + "/images", {method:"POST", body:imagePayload(file, projections[index], quality)});
     } catch (error) {
       return `未上传 ${files.length - index} 张影像。${file.name}：${formatError(error)}。请从“补充影像”重试。`;
     }
@@ -266,9 +258,9 @@ function createVisit() {
       <section class="intake-image"><div class="panel-title sample-header"><div><h2>检查影像</h2><small>首张为分析主图</small></div>
         <button type="button" class="secondary" id="draw-sample">${icon("image")}<span>随机抽取样片</span></button></div>
         <div class="image-drop">
-          <div class="drop-corners" aria-hidden="true"></div>
+          <winter-paddock variant="upload"></winter-paddock>
           <img id="image-preview" alt="所选主图预览" hidden>
-          <div class="drop-prompt"><span class="drop-icon">${icon("upload")}</span><strong>选择或拖入 X 线片</strong><span>JPG、PNG、WebP · 每张最多 10 MB</span></div>
+          <div class="drop-prompt"><span class="drop-icon">${icon("upload")}</span><strong>选择或拖入 X 线片</strong><span>支持多张 · JPG / PNG / WebP · 每张 10 MB 以内</span></div>
           <div class="preview-hint">点击重新选择影像</div>
           <input id="image-file" type="file" name="image" aria-label="选择检查影像" accept="${fileTypes}" multiple required>
         </div>
@@ -279,17 +271,21 @@ function createVisit() {
       </section>
       <section class="intake-settings"><h2>检查信息</h2>
         <label>马匹名称 / 编号<input id="horse-name" name="horse_name" maxlength="80" required placeholder="例如：追风 或 H-001"></label>
-        <label>投照方向<select name="projection" required>${projectionOptions}</select></label>
+        ${viewFields}
         <dl class="model-scope">
           <dt><label for="anatomical-site">检查部位</label></dt>
           <dd><select id="anatomical-site" name="anatomical_site">${activeSlots.map(slot =>
-            `<option value="${escape(slot.site)}"${slot.status !== "active" ? " disabled" : ""}>${escape(slot.status === "active" ? slot.site : `${slot.site} · ${slot.lesion}（筹备中）`)}</option>`
+            `<option value="${escape(slot.site)}"${slot.status !== "active" ? " disabled" : ""}>${escape(slot.status === "active" ? slot.site : `${slot.site} · ${slot.lesion}（暂不可用）`)}</option>`
           ).join("")}</select></dd>
           <dt><label for="lesion-focus">关注病变</label></dt>
           <dd><select id="lesion-focus" name="lesion_focus"><option value="骨折">骨折</option></select></dd>
         </dl>
+        ${!slotsAvailable ? '<p class="slot-warning" role="alert">暂时没有可用的检查项目，请刷新页面后重试。</p>' : ""}
+        ${activeSlots.some(s => s.id === "carpus-osteophyte" && s.status !== "active") ?
+          `<details class="slot-note"><summary>腕关节新骨增生为何暂不可用？</summary>
+          <p>已确认 5 张新骨生成、63 张无病变，另 1 张标为其他病变。阳性片较少，尚无独立验证结果，腕关节模型暂未上线。请勿用球节模型分析腕片。</p></details>` : ""}
         ${browserDemo ? `<div class="model-preflight"><button type="button" class="text-button" id="prepare-models">提前准备模型</button><small role="status">${downloadSize(selected)}</small></div>` : ""}
-        <label class="check"><input type="checkbox" name="quality_confirmed" value="true" required>已核对马匹、方向和影像清晰度</label>
+        <label class="check"><input type="checkbox" name="quality_confirmed" value="true" required>已核对马匹和影像清晰度，多张片来自同一次检查</label>
         ${errorBox}<button class="primary wide" type="submit"><span>上传影像</span> ${icon("arrow")}</button>
       </section>
     </form>
@@ -297,6 +293,7 @@ function createVisit() {
   const form = byId("visit-form");
   const prepare = byId("prepare-models");
   if (prepare) {
+    prepare.disabled = !slotsAvailable;
     const status = prepare.nextElementSibling;
     prepare.onclick = async () => {
       prepare.disabled = true;
@@ -312,6 +309,7 @@ function createVisit() {
     };
   }
   wireImages(form);
+  const getViews = bindViews(form);
   const input = form.elements.image;
   const draw = byId("draw-sample");
   const recommendations = form.querySelectorAll("[data-sample]");
@@ -332,7 +330,7 @@ function createVisit() {
     clear.hidden = input.files.length === 0;
     if (!form.hasAttribute("aria-busy")) {
       const submit = form.querySelector('[type="submit"]');
-      submit.disabled = Boolean(request);
+      submit.disabled = Boolean(request) || !slotsAvailable;
       submit.querySelector("span").textContent = currentSample ? "用此样片新建检查" : "上传影像";
     }
   }
@@ -341,11 +339,11 @@ function createVisit() {
     request = null;
     if (suggestedName && horseName.value === suggestedName) horseName.value = "";
     suggestedName = "";
-    if (form.elements.projection.value === currentSample?.projection) form.elements.projection.value = "";
     currentSample = null;
     form.elements.quality_confirmed.checked = false;
     refreshSamples();
   });
+  refreshSamples();
   clear.onclick = () => {
     input.value = "";
     input.dispatchEvent(new Event("change"));
@@ -374,9 +372,8 @@ function createVisit() {
       const selection = new DataTransfer();
       selection.items.add(new File([blob], sample.filename, {type:blob.type}));
       input.files = selection.files;
-      input.dispatchEvent(new Event("change"));
+      input.dispatchEvent(new CustomEvent("change", {detail:{sample}}));
       currentSample = {...sample, url:response.headers.get("Content-Location") || sample.url};
-      form.elements.projection.value = sample.projection;
       if (!horseName.value.trim()) {
         suggestedName = sample.horse_name;
         horseName.value = suggestedName;
@@ -402,12 +399,24 @@ function createVisit() {
     const horseName = form.elements.horse_name.value.trim();
     if (!horseName) throw new Error("请填写马匹名称或编号。");
     const [mainImage, ...additional] = Array.from(form.elements.image.files);
-    const projection = form.elements.projection.value;
+    const [projection, ...otherViews] = getViews();
+    const slot = activeSlots.find(item => item.site === form.elements.anatomical_site.value &&
+      item.lesion === form.elements.lesion_focus.value);
+    if (slot?.status !== "active" || slot.id !== "fetlock-fracture" || !slot.detector) {
+      throw new Error("此检查暂未启用，请选择球节骨折。");
+    }
     const quality = form.elements.quality_confirmed.checked;
     const payload = imagePayload(mainImage, projection, quality);
     payload.set("horse_name", horseName);
+    payload.set("slot_id", slot.id);
+    if (browserDemo) {
+      const {detectorForSlot} = await import("../detectors.js");
+      const spec = await detectorForSlot(slot.id);
+      if (spec.key !== selected) throw new Error("模型配置已变化，请刷新页面后重试。");
+      if (!active()) return;
+    }
     const record = await api("./api/cases", {method:"POST", body:payload});
-    const message = await attachFiles(record.id, additional, projection, quality);
+    const message = await attachFiles(record.id, additional, otherViews, quality);
     if (active()) {
       if (message) uploadMessage = {id:record.id, message};
       location.hash = caseLink(record.id);
@@ -637,8 +646,9 @@ function archiveAction(record, refresh) {
 
 function enableAttachment(form, record, onSaved) {
   wireImages(form);
+  const getViews = bindViews(form);
   action(form, "正在上传…", async active => {
-    const message = await attachFiles(record.id, Array.from(form.elements.image.files), form.elements.projection.value, form.elements.quality_confirmed.checked);
+    const message = await attachFiles(record.id, Array.from(form.elements.image.files), getViews(), form.elements.quality_confirmed.checked);
     const updated = await api(casePath(record.id));
     if (active()) {
       if (message) uploadMessage = {id:record.id, message};
@@ -858,6 +868,7 @@ async function render() {
   unmountViewer = undefined;
   if(dialog.open) dialog.close();
   document.body.dataset.auth = user ? "in" : "out";
+  document.body.classList.toggle("reading", !!user && /^#(?:case|report)\//.test(location.hash));
   byId("navigation").hidden = byId("identity").hidden = !user;
   byId("display-name").textContent = user?.display_name || "";
   page.setAttribute("aria-busy","false");

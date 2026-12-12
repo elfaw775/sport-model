@@ -21,8 +21,12 @@ def demo_library(dataset):
         if source is None:
             continue
         filename = f"XR-{index:03d}{source.suffix}"
-        view = re.search(r"-(正位|侧位|斜位)(?:[\s，,]|$)", source.stem)
+        # Keep combined views distinct. A frontal/lateral composite has no single direction.
+        match = re.search(r"-([正侧斜]位?(?:\+[正侧斜]位?)?)(?:[\s，,]|$)", source.stem)
+        view = match[1].replace("位", "") if match else ""
+        direction = {"正": "正位", "侧": "侧位", "斜": "斜位", "正侧": "正位+侧位",
+                     "侧正": "正位+侧位", "正斜": "正位+斜位", "斜正": "正位+斜位"}.get(view.replace("+", ""), "")
         files[filename] = source
-        catalog.append({"filename": filename, "projection": view[1] if view else "",
+        catalog.append({"filename": filename, "projection": direction,
                         "horse_name": f"演示马 {index:03d}", "url": f"/api/demo-images/{filename}"})
     return catalog, files

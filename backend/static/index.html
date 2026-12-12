@@ -46,8 +46,8 @@
           <a id="nav-archive" href="#dashboard"><svg><use href="#book"/></svg>历史记录</a>
         </nav>
       </div>
+      <winter-paddock variant="rail"></winter-paddock>
       <div class="side-foot">
-        <div class="side-caption"><svg class="winter-ornament" aria-hidden="true"><use href="#winter-star"/></svg><span>冬日版 · 研究工作台</span></div>
         <div id="identity" hidden><svg><use href="#user"/></svg><strong id="display-name"></strong><button type="button" id="logout">退出登录</button></div>
       </div>
     </aside>
@@ -57,7 +57,12 @@
           <span class="login-brand" aria-hidden="true"><svg class="winter-ornament"><use href="#winter-star"/></svg><span>EQUIVISION<span class="dot">.</span></span></span>
           <span class="crumb-site">球节影像 <b>›</b> </span><strong id="crumb">工作台</strong>
         </span>
-        <span class="research"><i></i> 研究原型</span>
+        <div class="top-actions">
+          <button type="button" id="snow-toggle" aria-pressed="true" aria-label="飘雪动画">
+            <svg aria-hidden="true"><use href="#winter-star"/></svg><span>暂停飘雪</span>
+          </button>
+          <span class="research"><i></i> 研究原型</span>
+        </div>
       </header>
       <div id="page" class="page" aria-busy="true"><p class="sub">正在连接工作台…</p></div>
       <noscript>请启用 JavaScript 以使用影像工作台。</noscript>

@@ -25,9 +25,11 @@ export async function getSlots() {
 }
 
 export async function detectorForSlot(slotId) {
-  const data = await getCatalog();
-  const slot = (data.slots || []).find(item => item.id === slotId && item.status === "active");
-  return detector(slot?.detector || data.default);
+  const slot = (await getSlots()).find(item => item.id === slotId);
+  if (!slotId || slot?.status !== "active" || !slot.detector) {
+    throw new Error("所选部位与病变尚未启用定位模型。");
+  }
+  return detector(slot.detector);
 }
 
 export async function detector(key) {

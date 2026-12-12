@@ -57,6 +57,26 @@ def upload(client, content=None, **metadata):
                        files={"image": ("../xray.png", picture() if content is None else content, "image/png")})
 
 
+def test_model_slots_disallow_unsupported_uploads_before_writing(client):
+    slots = {s["id"]: s for s in client.get("/api/model-slots").json()}
+    assert slots["fetlock-fracture"]["status"] == "active"
+    assert slots["fetlock-fracture"]["detector"] == "v2"
+    assert slots["carpus-osteophyte"]["status"] == "planned"
+    assert slots["carpus-osteophyte"]["detector"] is None
+    login(client)
+    for slot_id in ("carpus-osteophyte", "unknown", "", " ", ["carpus-osteophyte", "fetlock-fracture"]):
+        assert upload(client, slot_id=slot_id).status_code == 422
+    assert client.post("/api/visits", json={"horse_name": "追风", "slot_id": "carpus-osteophyte"}).status_code == 422
+    assert client.get("/api/cases").json() == []
+    for metadata in ({}, {"slot_id": "fetlock-fracture"}):
+        response = upload(client, **metadata)
+        assert response.status_code == 201 and response.json()["slot_id"] == "fetlock-fracture"
+    path = "/api/cases/" + response.json()["id"]
+    data = {"slot_id": "carpus-osteophyte", "projection": "正位", "quality_confirmed": "true"}
+    assert client.post(path + "/images", data=data, files={"image": ("w.png", picture())}).status_code == 422
+    assert len(client.get(path).json()["images"]) == 1
+
+
 @pytest.mark.parametrize("name,ref_score,positive", [
     ("16-侧位.jpg", 0.9996267822680424, True),
     ("7-RF-正位.jpg", 0.002013474966457373, False),
@@ -101,7 +121,7 @@ def test_demo_images_are_authenticated_and_read_only(client):
         assert item["filename"].endswith(source.suffix)
         assert response.headers["content-type"] == ("image/png" if source.suffix == ".png" else "image/jpeg")
         if "+" in source.stem:
-            assert item["projection"] == ""
+            assert item["projection"] == ("正位+斜位" if "斜" in source.stem else "正位+侧位")
         else:
             assert item["projection"] in ("正位", "侧位", "斜位") and item["projection"] in source.stem
     assert not installed
