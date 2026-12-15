@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
 import {registerHooks} from "node:module";
 import test from "node:test";
+import {catalogPins} from "./catalog-fixture.mjs";
 
 const hooks = registerHooks({
   resolve(name, context, next) {
-    if (name === "./model-pins.js") return {shortCircuit:true,url:"data:text/javascript,export const catalogHash=''"};
+    if (name === "./model-pins.js") return catalogPins("{}");
     return next(name, context);
   }
 });

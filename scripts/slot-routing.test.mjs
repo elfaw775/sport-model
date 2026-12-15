@@ -1,11 +1,30 @@
 import assert from "node:assert/strict";
-import {createHash} from "node:crypto";
 import {registerHooks} from "node:module";
 import test from "node:test";
+import {catalogPins} from "./catalog-fixture.mjs";
+
+async function offlineRegistry(t, body, pin) {
+  const hooks = registerHooks({
+    resolve(name, context, next) {
+      if (name === "./model-pins.js") return catalogPins(body, pin);
+      return next(name, context);
+    }
+  });
+  t.after(() => hooks.deregister());
+  const network = t.mock.method(globalThis, "fetch", url => assert.fail("Unexpected request " + url));
+  t.after(() => assert.equal(network.mock.callCount(), 0));
+  // Start with an empty registry cache for each simulated worker.
+  return import("../backend/pages/detectors.js?test=" + encodeURIComponent(t.name));
+}
+
+test("a mismatched embedded catalog hash fails closed without an HTTP fallback", async t => {
+  const {getCatalog} = await offlineRegistry(t, '{"default":"v2"}', "0".repeat(64));
+  await assert.rejects(getCatalog(), /清单校验失败/);
+});
 
 test("only an active slot with a packaged detector can resolve a model", async t => {
   const body = JSON.stringify({
-    default: "v2", screening: {file:"screen.onnx"},
+    default: "v2", screening: {file:"screen.onnx", model_id:"筛查#1 · 100%"},
     detectors: [{key: "v2", slot_id:"fetlock-fracture"}, {key:"v3", slot_id:"fetlock-fracture", experimental:true},
       {key:"other-model", slot_id:"experiment"}, {key:"other-screen", slot_id:"mismatched-screen"}],
     slots: [
@@ -19,20 +38,7 @@ test("only an active slot with a packaged detector can resolve a model", async t
       {id: "unpackaged", status: "active", detector: "missing"},
     ],
   });
-  // The Pages build normally supplies the pin and serves the catalog over HTTP.
-  const hash = createHash("sha256").update(body).digest("hex");
-  const hook = registerHooks({
-    resolve(name, context, next) {
-      if (name !== "./model-pins.js") return next(name, context);
-      return {shortCircuit: true, url: `data:text/javascript,export const catalogHash="${hash}"`};
-    }
-  });
-  t.after(() => hook.deregister());
-  t.mock.method(globalThis, "fetch", async url => {
-    assert.ok(url.pathname.endsWith("/models/detectors.json"));
-    return new Response(body);
-  });
-  const {detectorForSlot} = await import("../backend/pages/detectors.js");
+  const {detectorForSlot} = await offlineRegistry(t, body);
   assert.equal((await detectorForSlot("fetlock-fracture")).key, "v2");
   assert.equal((await detectorForSlot("experiment")).key, "other-model");
   assert.equal((await detectorForSlot("fetlock-fracture","v3")).key, "v3");

@@ -6,7 +6,7 @@ import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import puppeteer from "puppeteer-core";
-import {checkColdStart, checkExperimental, checkLayout} from "./check-pages-models.mjs";
+import {assertNoCatalogRequests, checkColdStart, checkExperimental, checkLayout} from "./check-pages-models.mjs";
 import { checkCaseViewer } from "./check-case-viewer.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -196,10 +196,11 @@ try {
     assert.equal(await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL),
       new URL("service-worker.js?v=" + version, base).href);
     const resources = await page.evaluate(() => performance.getEntriesByType("resource").map(r => r.name));
+    assertNoCatalogRequests(resources);
     for (const path of ["boot.js", "static/styles.css", "static/app.js", "static/winter.js",
                         "static/winter-ride.js", "static/winter-horse.js", "static/winter-gait.js", "static/winter-keys.js",
                         "static/study.css", "static/study-results.js", "static/model-picker.js",
-                        "detectors.js", "model-pins.js", "models/detectors.json"]) {
+                        "detectors.js", "model-pins.js"]) {
       assert.ok(resources.includes(new URL(path + "?v=" + version, base).href), path);
     }
   }
@@ -294,7 +295,7 @@ try {
   if (pagesURL) {
     await click("#prepare-models");
     await waitForModel("prepare");
-    experimentalFiles = await checkColdStart(page, base);
+    experimentalFiles = await checkColdStart(page);
     await checkLayout(page,"new",qaRoot);
     assert.deepEqual(await records(), []);
   }

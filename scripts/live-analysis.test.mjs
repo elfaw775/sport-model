@@ -3,6 +3,7 @@ import {createHash} from "node:crypto";
 import {readFile} from "node:fs/promises";
 import {registerHooks} from "node:module";
 import test from "node:test";
+import {catalogPins} from "./catalog-fixture.mjs";
 
 const read = name => readFile(new URL("../" + name, import.meta.url));
 const hash = data => createHash("sha256").update(data).digest("hex");
@@ -23,7 +24,7 @@ const scope = "https://example.org/sport-model/";
 globalThis.self = {registration:{scope}};
 const hooks = registerHooks({
   resolve(name, context, next) {
-    if (name === "./model-pins.js") return {shortCircuit:true, url:`data:text/javascript,export const catalogHash="${hash(catalog)}"`};
+    if (name === "./model-pins.js") return catalogPins(catalog);
     if (name === "./vendor/fflate.js") return next("fflate", context);
     if (name === "./static/polygon.js") return next("../static/polygon.js", context);
     return next(name, context);
@@ -32,7 +33,6 @@ const hooks = registerHooks({
 const {handleCases} = await import("../backend/pages/cases.js");
 const {readingGuide} = await import("../backend/static/reading-guide.js");
 const {exportReview} = await import("../backend/pages/review.js");
-const {getCatalog} = await import("../backend/pages/detectors.js");
 hooks.deregister();
 
 // Only expose the single read/write record operations used by these two endpoints.
@@ -51,10 +51,6 @@ globalThis.indexedDB = {open:() => request({transaction:() => {
   return tx;
 }})};
 
-test.before(async () => {
-  const mock = test.mock.method(globalThis, "fetch", async () => new Response(catalog));
-  try { await getCatalog(); } finally { mock.mock.restore(); }
-});
 test.beforeEach(() => {
   writes = 0;
   record = {number:1, status:"uploaded", evidence_revision:2, slot_id:slot, images:originals.map((raw,i) => ({

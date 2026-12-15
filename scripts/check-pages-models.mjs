@@ -39,9 +39,21 @@ export async function checkLayout(page, name, root) {
   await page.setViewport({width:1440,height:960});
 }
 
-export async function checkColdStart(page, base) {
+export function assertNoCatalogRequests(urls) {
+  const lookups = urls.filter(url => /\/models\/(?:detectors|dinov2-fetlock-84)\.json$/.test(new URL(url).pathname));
+  assert.deepEqual(lookups, [], "Model selection should use the embedded catalog");
+}
+
+export async function checkColdStart(page) {
   const urls = [...await resources(workerOf(page)), ...await resources(page)];
-  const catalog = await (await fetch(new URL("models/detectors.json",base))).json();
+  assertNoCatalogRequests(urls);
+  const {catalogText, catalogHash} = await page.evaluate(async () => {
+    const version = document.querySelector('meta[name="workbench-version"]').content;
+    const {catalogText, catalogHash} = await import("./model-pins.js?v=" + version);
+    return {catalogText, catalogHash};
+  });
+  assert.equal(createHash("sha256").update(catalogText).digest("hex"), catalogHash);
+  const catalog = JSON.parse(catalogText);
   assert.equal(catalog.default,"v2");
   const exp = catalog.detectors.find(d => d.key === "v3");
   const filesFor = hash => catalog.pack.files.find(f => f.sha256 === hash).parts.map(p => p.sha256 + ".bin");
@@ -56,9 +68,7 @@ export async function checkColdStart(page, base) {
   assert.equal(exp.model_id,model);
   const bytes = await readFile(new URL("../backend/models/" + exp.filename,import.meta.url));
   assert.equal(createHash("sha256").update(bytes).digest("hex"),digest);
-  const manifest = await (await fetch(new URL("models/chunks/"+digest+".json",base))).json();
-  assert.equal(manifest.sha256,digest);
-  const files = manifest.parts.map(p => p.sha256+".bin");
+  const files = filesFor(digest);
   assert.ok(!urls.some(url => files.some(file=>url.endsWith(file)) || /v3[^/]*\.(?:json|onnx)$/.test(new URL(url).pathname)), "Unexpected experimental download");
   console.log("Verified cold V2 preparation without V3 requests");
   return files;
@@ -110,12 +120,14 @@ export async function checkExperimental(browser, base, files, root) {
     const content = selector => page.$eval(selector, el=>el.textContent);
     const checkBytes = async () => {
       const urls = await resources(workerOf(page));
+      assertNoCatalogRequests([...urls, ...await resources(page)]);
       for (const file of files) assert.ok(urls.some(url=>url.endsWith("/"+file)), file);
       console.log(mode, "verified pinned manifest and",files.length,"parts",digest);
     };
     if (mode === "examples") {
       await page.goto(base + "static/examples.html#18");
       await wait("#run-example");
+      assertNoCatalogRequests(await resources(page));
       assert.ok((await content(".model-version")).includes(v2));
       assert.equal((await page.$$("#example-ai rect")).length, 1);
       assert.match(await content("#example-book"), /预计算报告/);
@@ -245,6 +257,7 @@ export async function checkExperimental(browser, base, files, root) {
       assert.ok(!(await resources(page)).some(url => /analyze-samples|sample-results|example-reports/.test(url)));
       console.log("Verified live inference by default, failure/retry, overlays, signed evidence, HTML, zero detections and V3 → V2 release");
     }
+    assertNoCatalogRequests([...await resources(page), ...await resources(workerOf(page))]);
     assert.deepEqual(errors,[]);
     await context.close();
   }

@@ -1,8 +1,9 @@
-"""Check the two read-only examples. Use scripts/build-example-reports.py --check for CPU replay."""
+"""Check the embedded model catalog and two read-only examples. Use scripts/build-example-reports.py --check for CPU replay."""
 from hashlib import sha256
 from importlib.util import module_from_spec, spec_from_file_location
 import json
 from pathlib import Path
+import re
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -30,11 +31,30 @@ class SampleResultsTests(unittest.TestCase):
         for name in REPORTS.values():
             (self.output / "static" / name).write_bytes((ROOT / "backend/static" / name).read_bytes())
 
-    def package(self):
+    def package(self, enabled=tuple(REPORTS)):
         # Exercise the actual catalog writer without packaging weights or touching the public build.
         with patch.object(pages, "write_model_chunks", return_value=[]), patch.object(pages, "model_pack", return_value={}):
-            pages.package_models(self.output, list(REPORTS), 4)
+            pages.package_models(self.output, list(enabled), 4)
         return json.loads((self.output / "models/detectors.json").read_bytes())
+
+    def check_embedded_catalog(self, enabled):
+        catalog = self.package(enabled)
+        # Verify the final module after versioning rewrites linked asset URLs.
+        pages.version_assets(self.output, "test-build")
+        data = (self.output / "models/detectors.json").read_bytes()
+        module = (self.output / "model-pins.js").read_text(encoding="utf-8")
+        pins = re.findall(r"^export const (catalogHash|catalogText)\s*=\s*(.+);$", module, re.MULTILINE)
+        self.assertCountEqual([key for key, _ in pins], ["catalogHash", "catalogText"])
+        values = {key: json.loads(literal) for key, literal in pins}
+        self.assertEqual(values["catalogText"].encode("utf-8"), data)
+        self.assertEqual(values["catalogHash"], sha256(data).hexdigest())
+        self.assertEqual([d["key"] for d in catalog["detectors"]], enabled)
+
+    def test_embedded_catalog_v2_only(self):
+        self.check_embedded_catalog(["v2"])
+
+    def test_embedded_catalog_with_v3(self):
+        self.check_embedded_catalog(["v2", "v3"])
 
     def test_only_two_read_only_examples_are_pinned(self):
         catalog = self.package()

@@ -77,10 +77,15 @@ function startWorker() {
       if (job.key === preparedKey) announce((job.retried ? retryLabel : "") + data.stage);
       return;
     }
+    // A native request timeout can arrive before either watchdog fires.
+    // Accept the message-only format from older workers during a rollout.
+    const timeout = data.errorName === "TimeoutError" || /^signal timed out\.?$/i.test(data.error);
+    if (timeout && job.type === "prepare") return timedOut(source, "模型准备超时");
     clearTimeout(job.deadline);
     jobs.delete(data.id);
     watchWorker();
-    if (data.error) job.reject(new Error(data.error));
+    if (timeout) job.reject(new Error("本机推理超时，请重新开始分析。"));
+    else if (data.error) job.reject(new Error(data.error));
     else job.resolve(data.result);
   };
   return source;

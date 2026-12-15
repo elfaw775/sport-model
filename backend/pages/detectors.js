@@ -1,4 +1,4 @@
-import {catalogHash} from "./model-pins.js";
+import {catalogHash, catalogText} from "./model-pins.js";
 
 export async function sha256(bytes) {
   const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
@@ -7,12 +7,11 @@ export async function sha256(bytes) {
 
 let catalog;
 async function readCatalog() {
-  const response = await fetch(new URL("./models/detectors.json", import.meta.url),
-    {cache:"no-store", signal:AbortSignal.timeout(30000)});
-  if (!response.ok) throw new Error("定位模型清单暂时不可用，请刷新页面。");
-  const bytes = await response.arrayBuffer();
+  // Workers can start long after the page loads. Use the same pinned config
+  // in each context without a fresh network dependency at analysis time.
+  const bytes = new TextEncoder().encode(catalogText);
   if (await sha256(bytes) !== catalogHash) throw new Error("定位模型清单校验失败，请刷新页面。");
-  return JSON.parse(new TextDecoder().decode(bytes));
+  return JSON.parse(catalogText);
 }
 
 export function getCatalog() {

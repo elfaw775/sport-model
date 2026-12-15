@@ -16,6 +16,7 @@ async function loadAsset(filename, digest, label) {
       self.postMessage({id:jobId, stage:label + " · " + message});
     }, catalog.pack);
   } catch (error) {
+    if (error?.name === "TimeoutError") throw error;
     throw new Error(label + "下载或完整性校验失败。请检查网络后重试。（" + error.message + "）");
   }
 }
@@ -30,6 +31,7 @@ async function loadSession(filename, digest, label) {
   try {
     return await ort.InferenceSession.create(buffer, {executionProviders:["wasm"]});
   } catch (error) {
+    if (error?.name === "TimeoutError") throw error;
     throw new Error(label + "浏览器运行时启动失败，请检查网络并关闭占用内存的标签页后重试。（" + error.message + "）");
   }
 }
@@ -37,18 +39,8 @@ async function loadSession(filename, digest, label) {
 async function loadScreening() {
   self.postMessage({id:jobId, stage:"正在读取筛查模型配置…"});
   const catalog = await getCatalog();
-  let manifest = catalog.screening;
-  if (!manifest) {
-    // Compatibility with the original single-screening-model catalog.
-    const response = await fetch(new URL("./models/dinov2-fetlock-84.json", import.meta.url), {signal:AbortSignal.timeout(30000)});
-    if (!response.ok) throw new Error("筛查模型配置读取失败，HTTP " + response.status);
-    manifest = await response.json();
-    if (manifest.file !== "dinov2-fetlock-84.onnx" ||
-        manifest.model_id !== "DINOv2-Small-refit84@" + catalog.screening_sha256.slice(0,12)) {
-      throw new Error("历史筛查模型配置无效");
-    }
-  }
-  if (!manifest.model_id || !manifest.file || manifest.sha256 !== catalog.screening_sha256 ||
+  const manifest = catalog.screening;
+  if (!manifest?.model_id || !manifest.file || manifest.sha256 !== catalog.screening_sha256 ||
       !(manifest.threshold > 0 && manifest.threshold < 1)) throw new Error("整片筛查配置无效");
   const dino = await loadSession(manifest.file, manifest.sha256, "DINOv2 筛查模型");
   return {dino, manifest};
@@ -236,6 +228,8 @@ self.onmessage = ({data:{id,type,blob,key}}) => {
       if (type === "prepare") { await prepare(key); self.postMessage({id, result:true}); }
       else self.postMessage({id, result:await infer(blob,key)});
     }
-    catch (error) { self.postMessage({id, error: error instanceof Error ? error.message : String(error)}); }
+    catch (error) {
+      self.postMessage({id, errorName:error?.name, error:error instanceof Error ? error.message : String(error)});
+    }
   });
 };

@@ -129,6 +129,9 @@ async function api(path, options = {}) {
 }
 
 function formatError(error) {
+  if (error.name === "TimeoutError" || /^signal timed out\.?$/i.test(error.message)) {
+    return "请求超时，请刷新页面后重试。";
+  }
   return error instanceof TypeError ? "无法连接工作台，请检查服务后重试。" : error.message;
 }
 

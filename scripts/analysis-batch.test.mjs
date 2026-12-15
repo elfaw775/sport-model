@@ -1,21 +1,18 @@
 import assert from "node:assert/strict";
-import {createHash} from "node:crypto";
 import {registerHooks} from "node:module";
 import test from "node:test";
 import {unzipSync} from "fflate";
+import {catalogPins} from "./catalog-fixture.mjs";
 
 const slot = "fetlock-fracture";
 const spec = {slot_id:slot, key:"v2", sha256:"1".repeat(64), model_id:"locator@1", threshold:.2};
 const screening = {model_id:"screen@2", threshold:.3};
 const body = JSON.stringify({screening});
-const pin = createHash("sha256").update(body).digest("hex");
 
 // Map build-time paths to the same code the Pages packager would copy.
 const hooks = registerHooks({
   resolve(name, context, next) {
-    if (name === "./model-pins.js") {
-      return {shortCircuit:true, url:`data:text/javascript,export const catalogHash="${pin}"`};
-    }
+    if (name === "./model-pins.js") return catalogPins(body);
     if (name === "./vendor/fflate.js") return next("fflate", context);
     if (name === "./static/polygon.js") return next("../static/polygon.js", context);
     return next(name, context);
@@ -43,12 +40,6 @@ const output = index => ({
   detections:index===1 ? [] : [{x1:1,y1:2,x2:12,y2:20,score:.65}]
 });
 const predict = (_blob, _key, progress) => output(progress.index);
-
-test.before(async () => {
-  const mock = test.mock.method(globalThis,"fetch",async () => new Response(body));
-  try { await (await import("../backend/pages/detectors.js")).getCatalog(); }
-  finally { mock.mock.restore(); }
-});
 
 test("runs serially and publishes all films together with primary-only v1 fields", async () => {
   const record = visit(), calls = [];
@@ -293,4 +284,36 @@ test("a detector switch retires the old preload, and stop cancels even the retry
   await tick(360000);
   assert.equal(workers[2].terminated,true);
   assert.equal(workers.length,3);
+});
+
+test("an early native timeout shares the preparation retry and never replays an inference", async t => {
+  const {analyzeFilm, workers, tick} = await fakeClient(t);
+  const messages = [];
+  const result = analyzeFilm(new Blob(["16"]), "v2", text => messages.push(text));
+  workers[0].reply({errorName:"TimeoutError", error:"The operation timed out."});
+  await tick(0);
+  assert.equal(workers[0].terminated, true);
+  assert.equal(workers.length, 2);
+  assert.ok(messages.some(text => text.includes("自动重试 1/1")));
+  workers[1].reply({result:true});
+  await tick(0);
+  assert.deepEqual(workers[1].requests.map(r => r.type), ["prepare", "analyze"]);
+  const rejected = assert.rejects(result, /本机推理超时/);
+  workers[1].reply({errorName:"TimeoutError", error:"signal timed out"});
+  await rejected;
+  await tick(360000);
+  assert.equal(workers.length, 2);
+  assert.equal(workers[1].requests.length, 2);
+});
+
+test("message-only signal timeouts stop after the one automatic retry", async t => {
+  const {prepareModels, workers, tick} = await fakeClient(t);
+  const failed = assert.rejects(prepareModels(undefined,"v2"), /自动重试后模型准备超时.*手动重试/);
+  workers[0].reply({error:"signal timed out"});
+  await tick(0);
+  workers[1].reply({error:"signal timed out"});
+  await failed;
+  await tick(360000);
+  assert.equal(workers.length, 2);
+  assert.ok(workers.every(worker => worker.terminated));
 });

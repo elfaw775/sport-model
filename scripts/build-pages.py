@@ -97,9 +97,11 @@ def package_models(output, enabled, runtime_bytes):
             raise SystemExit(f"Unexpected example report metadata: {name}")
     data = json.dumps(catalog, ensure_ascii=False, separators=(",", ":")).encode()
     (models / "detectors.json").write_bytes(data)
-    # Pin the generated allowlist in the JS module graph (including the service worker).
+    # Ship the same bytes to the page and both workers in their versioned JS graph.
+    # Keep the public JSON for older clients and release verification.
     (output / "model-pins.js").write_text(
-        f'export const catalogHash = "{hashlib.sha256(data).hexdigest()}";\n', encoding="utf-8")
+        f'export const catalogHash = "{hashlib.sha256(data).hexdigest()}";\n'
+        f'export const catalogText = {json.dumps(data.decode("utf-8"), ensure_ascii=False)};\n', encoding="utf-8")
 
 
 # A version on boot.js alone does not propagate to imported modules. Keep the

@@ -3,6 +3,7 @@ import {createHash} from "node:crypto";
 import {readFile} from "node:fs/promises";
 import {registerHooks} from "node:module";
 import test from "node:test";
+import {catalogPins} from "./catalog-fixture.mjs";
 
 const reports = {};
 const digest = bytes => createHash("sha256").update(bytes).digest("hex");
@@ -25,7 +26,7 @@ test("public examples are pinned to the selected detector and never write a case
   const hook = registerHooks({
     resolve(name, context, next) {
       if (name === "../detectors.js") return {shortCircuit:true, url:new URL("../backend/pages/detectors.js", import.meta.url).href};
-      if (name === "./model-pins.js") return {shortCircuit:true, url:`data:text/javascript,export const catalogHash="${digest(catalog)}"`};
+      if (name === "./model-pins.js") return catalogPins(catalog);
       return next(name, context);
     }
   });
@@ -40,7 +41,6 @@ test("public examples are pinned to the selected detector and never write a case
   globalThis.window = {addEventListener(){}};
   t.after(() => {delete globalThis.document; delete globalThis.location; delete globalThis.window;});
   t.mock.method(globalThis, "fetch", async url => {
-    if (url.pathname.endsWith("/models/detectors.json")) return new Response(catalog);
     requested = url.pathname.split("/").pop();
     if (requested === "example-reports.json") return new Response(reports.v2);
     if (requested === "example-reports-v3.json") return new Response(reports[swap ? "v2" : "v3"]);
