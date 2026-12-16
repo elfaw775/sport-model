@@ -36,22 +36,31 @@ def iou(box, target):
     return overlap / max(area-overlap, 1e-12)
 
 
+def match_boxes(boxes, targets, cutoff):
+    """Greedy one-to-one matches in descending score order, retaining target identities."""
+    remaining = list(range(len(targets)))
+    fp = duplicates = 0
+    for hit in sorted(boxes, key=lambda item: -item["score"]):
+        if hit["score"] < cutoff:
+            continue
+        box = [hit[key] for key in ("x1","y1","x2","y2")]
+        overlaps = [iou(box, target) for target in targets]
+        best = max(remaining, key=overlaps.__getitem__, default=None)
+        if best is not None and overlaps[best] >= .5:
+            remaining.remove(best)
+        else:
+            fp += 1
+            duplicates += int(max(overlaps, default=0) >= .5)
+    return remaining, fp, duplicates
+
+
 def counts(predictions, labels, cutoff):
-    assert predictions.keys() == labels.keys()
+    if predictions.keys() != labels.keys():
+        raise ValueError("Prediction and label sets differ")
     tally = Counter(tp=0,fp=0,fn=0)
     for name, targets in labels.items():
-        remaining = list(targets)
-        for hit in sorted(predictions[name], key=lambda item: -item["score"]):
-            if hit["score"] < cutoff:
-                continue
-            box = [hit[key] for key in ("x1","y1","x2","y2")]
-            overlaps = [iou(box,target) for target in remaining]
-            if overlaps and max(overlaps) >= .5:
-                tally["tp"] += 1
-                remaining.pop(overlaps.index(max(overlaps)))
-            else:
-                tally["fp"] += 1
-        tally["fn"] += len(remaining)
+        remaining, fp, _ = match_boxes(predictions[name], targets, cutoff)
+        tally.update(tp=len(targets)-len(remaining), fp=fp, fn=len(remaining))
     return dict(tally)
 
 

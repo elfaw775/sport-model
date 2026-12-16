@@ -106,7 +106,7 @@ python -m uvicorn backend.app:app --host 127.0.0.1 --port 8765
 | --- | --- |
 | [Frontend](frontend/) | [Shared viewer](frontend/static/) · [In-browser inference and storage](frontend/pages/) · [Tests](frontend/tests/) |
 | [Backend](backend/) | [Case API](backend/app.py) · [Study analysis](backend/analysis.py) · [Model weights](backend/models/) |
-| [Research](training/) | [Datasets and splits](training/data/) · [Detector training](training/scripts/) · [Screening experiments](image-study/) |
+| [Research](training/) | [YOLO and DINO CUDA experiments](training/retrain/) · [Datasets and splits](training/data/) · [Screening experiments](image-study/) |
 | [Tools](scripts/) | [Site packaging](scripts/build-pages.py) · [Report verification](scripts/build-example-reports.py) · [Backups](scripts/backup_cases.py) |
 
 [Architecture](docs/development.md#运行架构) · [Tests and builds](docs/development.md#测试与复现) · [Licensing](docs/development.md#许可) · [Report an issue](https://github.com/elfaw775/sport-model/issues)

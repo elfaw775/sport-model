@@ -19,39 +19,11 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+from training.scripts.dino_encoder import frozen_encoder
 
 ARCHIVE = ROOT / "training/data/carpus_v1.zip"
 ARCHIVE_SHA = "d78580e7c96325e81043b69423d272ecd29f305edf025e937d818a49c1fe6c68"
 OUT = ROOT / "work/carpus-probe"
-
-
-def frozen_encoder():
-    import onnx
-    import onnxruntime as ort
-    from backend.models.registry import DINO_SHA256
-    from backend.screening import WEIGHTS
-
-    raw = WEIGHTS.read_bytes()
-    if hashlib.sha256(raw).hexdigest() != DINO_SHA256:
-        raise ValueError("Unexpected encoder export")
-    model = onnx.load_model_from_string(raw)
-    graph = model.graph
-    # Take the 768-D normalized CLS + pooled patches immediately before the
-    # fetlock scaler in export_dino_screen.py. Remove that entire head before ORT.
-    head = graph.node[-5:]
-    if [n.op_type for n in head] != ["Sub", "Div", "MatMul", "Add", "Sigmoid"]:
-        raise ValueError("Unexpected classification head")
-    feature = head[0].input[0]
-    del graph.node[-5:]
-    del graph.output[:]
-    graph.output.append(onnx.helper.make_tensor_value_info(feature, onnx.TensorProto.DOUBLE, [1, 768]))
-    for tensor in list(graph.initializer):
-        if tensor.name in {"mean", "scale", "coef", "intercept"}:
-            graph.initializer.remove(tensor)
-    onnx.checker.check_model(model)
-    options = ort.SessionOptions()
-    options.intra_op_num_threads = 3
-    return ort.InferenceSession(model.SerializeToString(), options, providers=["CPUExecutionProvider"])
 
 
 def dataset():

@@ -1,0 +1,154 @@
+fold	group	source	file	sha256
+0	1	negative	images/train/2-正位.png	84f6a3a78ffe68bcc7043454c4a46b71e7b78b7d2805e54fe75d57948c87f8f9
+0	1	negative	images/val/1-侧位.png	451ff62f8fe474b89021967445e7e46c3e5447a21ed9dfc03b65e10710e7ab87
+0	1	old	images/train/1-RF-正位.jpg	f343cfe1e365ad954b802569d3b4e584524b9f271ebb203506f4763ddfade9bd
+0	1	old	images/train/2-LF-侧位.jpg	45aa3591fddbe8618e830b6d6b42197baf7f368010fa2b70eed054ae0df84160
+0	6	negative	images/train/6-LF-侧位.jpg	3ad02df60b1812677915e0a7dc989b354685e47507da6b7ec62f0623fd9ceb2c
+0	6	old	images/train/6-正位.jpg	cbcc87138b91feeefc04de7f0aef2d61b486c277cc5b50f66b8825ca9ca3244f
+0	22	old	images/train/22-LF-正位.jpg	02b90664fd29a64b6f1c47572a0c1e3ddb05bec76ed8c5f8dfda6d5dc270a69d
+0	28	old	images/train/28-LF-正位.jpg	f2172e12a16eacb34a79b1e8e14f848635d94f743fd8437af734b9040ca07040
+0	33	old	images/train/33-正位.jpg	50d0400c9eb987d13db162cae99b9e2638513061e28feb55542be5b05ca79bb0
+0	36	old	images/train/36-RH-正+侧，P1骨折.jpg	09ff10035ec99a8e58d40820187c9f6c7b30c792593680862cf006fcab3bef72
+0	51	old	images/train/51-正位.jpg	2aff413956b7ce2ebf8e260608e3d77a67ce7609aaa5ead5e1ff1d1a7d7eec3c
+0	62	old	images/test/62-RF-正位+侧位.jpg	bf417d6e81528b7186e6b2610e82957ad9695027de8428bccfe8fdaacc17087d
+0	64	old	images/train/64-RF-正位+斜位.jpg	97dbbe1c236a4025d11aa04234ba8d6f711b6937f386140da052ab38b53203a8
+0	65	old	images/train/65-LF-正位+斜位.jpg	968ffa6ca1b32d3553212a0695cc943ba53c975efb40751d126e756dea37922a
+0	67	old	images/train/67-正位 p1骨折.jpg	003cb6c5dd503ed786c9b7ab8f1fcc311d7005339ef82e7f2881ed8144f10f13
+0	68	old	images/train/68-侧位 籽骨基底部骨折.jpg	bd36dfa0013d8bbcced8b75f2c71e865b32291c52b8bc4090d0c115f321e2c1a
+0	76	old	images/train/76-正位  p1骨折.jpg	defb6494c56be313144c027b68a19e24d671563c14bd56fad2a215f8ecbb175e
+0	83	new	images/train/83-RH-正位.jpg	14861f598086951179dd5fbb845cc4b7f55a51d4d166f225c339e0f0e533fd09
+0	85	new	images/train/85-RF-侧位.jpg	2216ae3cd360ca872b9d4d87aa92689239e8f0a13a06286576551d6653fec666
+0	85	new	images/train/85-RF-正位.jpg	adc4547a2a4f72d79e74f33298f5276975e5adcbd4491e9f111aadab0d4816d3
+0	90	new	images/train/90-侧位.jpg	421c914e90263ba49812c8f758f54750eafa45924d4f51e98de79d39b1c10eae
+0	91	new	images/train/91-侧位.jpg	cbe92144207ff38199c334939d2d4ffe0a7c83466339e13e3b894920003d1b45
+0	105	new	images/train/105-RF-正位.jpg	9aac63cabe66b523453b718bb8a5c145d00154ed4994787edf19635f30c2a569
+0	107	new	images/train/107-LF-正位.jpg	33cd60489860f081094855874010eddb166299f3627c5108b86ffa746e9b2f36
+0	110	new	images/train/110-正位.jpg	d673ea61a65ecfd180a93127483f99e54ccf48be9d6120a0ad646a42da126b61
+0	121	new	images/train/121-正位.jpg	c3ee6c2dd1838dce916970898484ab2112ac1ce07efb7850fd38be8eff283051
+0	130	new	images/train/130-正位 粉碎性骨折.jpg	6842d7d8abff0da6bf19973f24fc06c244c1ff4282531266094995d35328d68e
+0	132	new	images/train/132-侧位 P1 额状面骨折.jpg	a6ddfe926bd6de4b8e7fab14831576ed212c18d724f9c57926c2b29cd6a65eea
+0	133	new	images/train/133-正位 P1 极短不完全矢状骨折.jpg	016ac1fc41a5eb014e019ff178d2868b1c3f6a4f3f0ecf6d1e1409b4a0c15179
+0	146	new	images/train/146-正位 球节前驱性裂隙骨折.jpg	c9a3aac358d9799b870d341164a29b8cd87e973650d872dc95c6427fb76e5283
+0	153	new	images/train/153-正位 籽骨体中部骨折.jpg	304ddf1a2aaf4aeb779a817a167e5af938b6882e07763c630087a365ab8c5875
+1	4	old	images/train/4-RH-侧位 .jpg	297621c5dc877d80d2611347014b6157c97147989ac92fb4e3d10d473176caf4
+1	5	negative	images/train/5-LF-正位.jpg	5841f73a9bd1dbbaa3e3147d4cc4e00e4fc8d6060c1f87c98af07362d838c021
+1	5	old	images/train/5-LH-正位.jpg	f913a859877a52499726cbeb943543a645512e206b2f0b79c7f53e7bd641936c
+1	8	negative	images/test/8-RF-侧位.jpg	4db702e810ef9f8575e95a7d9762449c2430ad26769351b162a1da74304abac9
+1	11	negative	images/train/11-RH-正位.jpg	535ec78415c0e325456095e5bd45d6daa2cfd290f97a6a8bab34d2c43d38096f
+1	11	old	images/train/11-LF-正位.jpg	a7dac865292dece9f331ab2080736abca75baff96fcf1cb00f3c00163ddcc0b8
+1	13	negative	images/train/13-LF-侧位.jpg	ecc2005691a6bd4221f1eb561a112a1ec7968d49869ad4d35df10cadff38197a
+1	13	old	images/train/13-RF-侧位.jpg	ed0130a313c84b6cf049149cd15454073d294782fc1fe9d277461fd5cfebada9
+1	21	old	images/train/21-RF-正位.jpg	4bba96b961fdf6d3698ea0dcfc4a6dcd148214b53042b1df731ada25a5418575
+1	25	old	images/train/25-前肢-正位.jpg	e9e64854b5ec489186d1bd853470024e2218eaa982c0514e974bb4c1a7b90f99
+1	40	old	images/train/40-正位.jpg	ba5f3d307d30d8ff99513801e6a2f8aa2e09b9916cc247023821d1db67babffa
+1	45	old	images/train/45-正位.jpg	7b29d3949bb83bd3f8a057c0007e73947d5e3da8f9994a9bcd5d6d7ce8dd9b8c
+1	50	old	images/val/50-正位.jpg	a4da244ba0831ac012ff4454d2f1c221c2a0c5e2520b6247ce748ee1d86670fb
+1	55	old	images/train/55-正位.jpg	c3bfb186001a04cb185668d5565dc8a7da9ecad5291ff391a22f0f8cdd0ea9b3
+1	58	old	images/val/58-正位.jpg	dee0bd7ab66a740ef4d6c26970769185bc2df24f43865a1a2b4c5c7aa67a3036
+1	59	old	images/train/59-侧位+正位.jpg	4054acd41482136df86fed33413c34e47829fdab6c34fda3b1f02fa1e77af2cf
+1	70	old	images/train/70-侧位 p1骨折.jpg	292aec469abda9a39dd94d7ae88e75dbe000ee07727525ae10960093c8124921
+1	79	old	images/train/79-正位 外侧籽骨粉碎性横骨折.jpg	5147ee37e7e9c6a826eb4cd1019b59b2c24447062e6931670c42749f0a4341b1
+1	88	new	images/train/88-侧位.jpg	e7c5dfd5ffd95cc32e56891fa350e0f75f1f7d53f963562fcf4abb7deefab47a
+1	89	new	images/train/89-侧位.jpg	d4ca226c3e6eafb306e40c9015144e4c8e4ee21c3d5490c21185d7fb3accb256
+1	97	new	images/train/97-正位.jpg	f6a06456767099e56970862de89698c8354a28f0d08a1a12424ff7a7213e91c7
+1	98	new	images/train/98-正位.jpg	40d4d2ad8993ffadef5f8d8f5985681e71411b96565e1c77bc39d816f65a7ab1
+1	102	new	images/train/102-RF-正位.jpg	7d267bd794af6f1f1a8ae83e6a2fa49cff689207edfa7a982cc100529a37c95d
+1	106	new	images/train/106-正位.jpg	36e052012cbc10cba75b8e76bd61e9b8312dc28ba6d2d1aa09d4fd8da8aa1ac6
+1	123	new	images/train/123-侧位.jpg	33f39ff9987367fc73776a82b543b37d5076c54160489803f116f5ce42c8d5ec
+1	125	new	images/train/125-正位 p1不完全矢状骨折.jpg	4649d2f1760795f2fc628f115710215a68c3879b2d1f50622b9de91ea74424bd
+1	129	new	images/train/129-正位 P1 完全矢状骨折.jpg	396a4cc498a22da5da708d46777dd703d29ec289cfbc8103f04e2d97e11f9a4b
+1	139	new	images/train/139-正位 内侧髁骨折.jpg	8a751b1c116fc8f211ea93b8cf6a5fc3528480e95cf940a864cc4acc5c084209
+1	145	new	images/train/145-正位 球节前驱性裂隙骨折.jpg	b756e24d6c4d542b65c90e58fa6868e113ad1f5306216b3ac1b3758078791d61
+1	154	new	images/train/154-正位 单轴粉碎性籽骨骨折.jpg	a4e25737e9cd4c3d2943bf4af1838ebd161658236710f3c48e8ece36fb9826ac
+1	158	new	images/train/158-侧位 近籽骨陈旧性骨折.jpg	323cbddeac5f844c8c54804eb2f2e79435901fea422a8405a43ff18047dcf91d
+2	7	negative	images/test/7-RF-正位.jpg	cdaddcf82b6ae2763c0f8cfb2bb61a330165dc5d1d9c93e571969f047a72a232
+2	7	old	images/test/7-LF-正位.jpg	822f21e0971827e70b3767a3f7fa494227d216f5f1e7201682984a9029eb5f21
+2	15	negative	images/train/15-RF-侧位.jpg	178f20a15b228159d2c33a7c24c32f51ec1ebac24aa7d106521484a71578fb1f
+2	15	old	images/train/15-正位.jpg	af187a2884be66e676ff51840256f25958c94eaecd18182af3bceb7e4580255f
+2	16	old	images/test/16-侧位.jpg	73467a39e9d8f6b567b00b4d035b2cdbfc799c20b83bff1786e87e61c063a47c
+2	17	negative	images/val/17-LH-侧位.jpg	3b60e26eb9feb91732df9d8da3ff1e9e76a2e8090356373db228470492f4011b
+2	17	old	images/train/17-正位.jpg	ba34b900108bea92e80dfdf878893caa9cb3c0155de4fe23e1e357f0e8af755f
+2	30	old	images/train/30-LF-正位.jpg	0b06bb17925a1ad97f37ed579a8c5e7d194dd0c5b7c0ad0c661f204c862a6eb7
+2	31	old	images/train/31-LF-正位.jpg	d4e5d1d1f9f89a3ff29ab79cbf5bc951e9548c7a39ff6cbf69d0d0ea91c68c3b
+2	34	old	images/test/34-LF-正+侧，P1骨折.jpg	0abf1047952eb3a82fa0c18192b8e1f9ab263583834acabe88ad7f0c5326f820
+2	35	old	images/train/35-正位.jpg	3df714651e16f94b2e8687d451eeb13491b525c87b17b074b407dfba6ae5b3dd
+2	41	old	images/val/41-侧位.jpg	06574b4e9749076f4aca12d787a558faec8c70f3756b7d3793535706cf3a8e8b
+2	47	old	images/train/47-正位.jpg	fe0974017c5ce2ddf95b53ffde16aa854f88bb72a8039a1b23d151b16f3d72b5
+2	54	old	images/train/54-正+侧，P1 复杂骨折.jpg	c42262f9f539419dee81c536f02294f73fdb41e1fb4171330e29424fa6b7f6a9
+2	56	old	images/test/56-正位.jpg	a9c7756384ca1f8b7419d6890b7953ee6a4ad90f0c3c52dca1a3030585ca9067
+2	57	old	images/val/57-LF-正+侧，近端籽骨顶端骨折.jpg	327b617922dea3bf82d8bdadf7c71bbd733716ef80767226eb53f130371f5f90
+2	81	new	images/train/81-正位.jpg	b7d801d555ab596a64af24ffccb86588949a48fe55fd0d00c3a1dbc58020afb7
+2	92	new	images/train/92-侧位.jpg	81ef904f2279f4c5ae98da1b02bda0078d761e7d3a3050d7dca716a17d6e7ab8
+2	94	new	images/train/94-侧位.jpg	d823f551addb361c46375a4b63c11383f1b5eb55ccfcf5dbe995f6894d1f250b
+2	96	new	images/train/96-侧位.jpg	c373779b309fd7cf1fd4c1642ac1523fc130a5ef8bef0bc4e3103f51007e7165
+2	100	new	images/train/100-RH-侧位.jpg	2a904d8411f5915f161faf895e81b01a0fc31026d9b0ac5bdf13591052485ab0
+2	108	new	images/train/108-RF-正位.jpg	063a61acf5850246d916634203b2d3c40cafa85a7f82884d8b07be44a6379498
+2	109	new	images/train/109-正位.jpg	8ecba63ed0aef74cd75f9f2b0afaeed8559f7b0b0c3c96216633a940410160a4
+2	118	new	images/train/118-LF-侧位.jpg	cd92d9836c347f7144449efaabc85ed3e0b1ce8e362cb64fc24b43c09a409502
+2	118	new	images/train/118-LF-正位.jpg	9cda397e48ff2e45add61c5b779697a2f850a571a0061f190be4025cb3f99779
+2	131	new	images/train/131-侧位 P1 额状面骨折.jpg	bad27b0debfa5e234c5c831b022f01b320114345ac187b57d7716a9a29ed61bb
+2	141	new	images/train/141-正位 P1 矢状裂隙骨折.jpg	11031a0489de42234a390a6cc489a8983b670edcc4a29109a3966d573ddfa4fd
+2	144	new	images/train/144-正位 P1 矢状裂隙骨折.jpg	55d6fb4ceba82f3515fb88d9477e6273c938eddceddb5a7347a27fbb17c4720c
+2	147	new	images/train/147-正位 球节前驱性裂隙骨折.jpg	48aba875c7a8818076a5d4c2bf051f1b0e69d7d92b1f13906865fea8cb448365
+2	157	new	images/train/157-正位 粉碎型籽骨基底骨折.jpg	a86d22ad5f3b6b3ed504c979afb65560dce61e86f04b8105474a375f4564c0cc
+3	9	negative	images/train/9-LH-正位.jpg	1550bc50033c19165687a58289d092c49542e005a57ff5eebe7090502fd5a9a8
+3	10	negative	images/val/10-LH-侧位.jpg	5599d1c9eaebdb3a154d2c55dfa5a9f61d9b7688a6cc005f51f31762dfa8388c
+3	10	old	images/train/10-LF-侧位.jpg	94da7a3e2c83b4853271fd7b0d95f450a22820a08378b1d28e9d6f7ed5d05819
+3	19	negative	images/train/19-RH-侧位.jpg	16b11705188c24ca2692bacd7964c43e92da7a6b2ed75513161e2b4d45900c50
+3	19	old	images/train/19-正位.jpg	25835d9f807ba112e86ab9bdd6e711015c2cda3013d2dd54464c7f279434c6e2
+3	23	old	images/test/23-LF-正位.jpg	5fd6eee81a38c8f399e413bcdeae326a1ff990ec849b0d082dfa33c0379acce5
+3	24	old	images/test/24-LH-侧位.jpg	1b2cb270a7f29cae755a68e8331760b22ee783d61f12e46d066bae9fc29db1f5
+3	29	new	images/train/148-正位 球节前驱性裂隙骨折.jpg	a09b4b1a1f4eef51952dff2b9b34cea40fdba60563d4f8c1e3a23bb99ca27e19
+3	29	old	images/val/29-RF-正位.jpg	4cc98449f76f5ff4ec0bd0b97107ed8e98cb23d6afef155cfb216ecba498473b
+3	44	old	images/train/44-正位.jpg	5632fc35715e8d9ea610ff891b5f9a6ae6dcc6f3bddbd58137dc37dc58396b7b
+3	61	old	images/test/61-LF-正位+斜位.jpg	eeab84651ab5156005598f8ef5a0773f7473aa34701bda966a71d312e348cb8a
+3	66	old	images/train/66-侧位 p1骨折.jpg	bf7d11621bd1234267ed480467f866a0b0802d23eb2f9332077eabae0a4fa524
+3	71	old	images/train/71-侧位 P1近端跖外侧撕脱骨折.jpg	01a785439dbc3d11097698d1067808ec88e4de4df7e5758de3bb292330294b4d
+3	72	old	images/train/72-侧位 p1近端背内侧软骨碎片骨折.jpg	04c13903c55e371771692a0c4baf644e9ee79bc0c5cb66d14a34bce1f28f8421
+3	73	old	images/val/73-侧位 p1骨折.jpg	7f4696f7d1783db1128ef524d634d78a7a85011a8aa308d4623d25734a1877d2
+3	75	old	images/test/75-正位 p1骨折.jpg	a85ca23dd1b3cd40bf4def711702469a5aea773ce8cb4208bed8d571ced0855d
+3	78	old	images/train/78-侧位.jpg	1c1eb24eb112b75ed8f02644fb6883b448362063a0fe42eb36f3a788e4228f93
+3	82	new	images/train/82-正位.jpg	4456e1208ed3e5d91179d2d91a5e55b93297d0969e49496dbbdc0a865814241e
+3	86	new	images/train/86-正位.jpg	7a9676048581e585e81300ddbc794b635c18c7b2e9a0ec0958d8b0ef00b843e2
+3	104	new	images/train/104-RF-正位.jpg	85c5277cfa49512ab385f2676ecadbb11c725100af59e11fe8d5ffbcf5b62dda
+3	111	new	images/train/111-正位.jpg	e692084390696f7b3b7bdfb3bc33c03e094ce50ed23c8e50b42eec8eacb865ce
+3	112	new	images/train/112-正位.jpg	5ec52fefaed152345a1903bce23464810fb26b47b3cb08360ccdb116fbeb4526
+3	119	new	images/train/119-正位.jpg	95b621059232918ea729095ad39fc8e20afe5d62152edb091511e43e9e6bec94
+3	126	new	images/train/126-正位 p1不完全矢状骨折.jpg	bae13e3245c1267b4b9586b9e1c9df61480325569b3646b34c7f9a257a79d272
+3	127	new	images/train/127-正位 p1极短型不完全矢状骨折.jpg	5237b21f0b81857a5a9bfadb405b94f40065a9471e8e83f64b0c1fd1de21f91d
+3	128	new	images/train/128-正位 P1 完全矢状骨折.jpg	e244dcd4c1783ebd47986e9e8fc2c888fbdadfa9712cc4e51c6462f1e26fbea9
+3	137	new	images/train/137-正位 跖骨外侧髁完全骨折.jpg	9678151014dbd19585487c9368f1442823be2fa5a1180c0763f397fb4441aeed
+3	138	new	images/train/138-正位 髁中部延伸的不完全骨折.jpg	e3777d2b132f8001abb5f65d155a1da48f32597ccc2e4b46de22dbbe8671aabf
+3	149	new	images/train/149-正位 裂隙骨折.jpg	b76faab4fd9873be91e7c851a63b7e5c57a1a26ab67907ee8e522f6f0fc2e12e
+3	156	new	images/train/156-正位 近籽骨远轴侧撕脱骨折.jpg	ec9d4c78cca7fab3dfbd53420086f28efe407439ead646afcb4f0341a37a03ba
+4	12	negative	images/train/12-RH-侧位.jpg	2bddcea1bcfbd6d24050d1ebfe6dccfeae4cdf81015ed463d265b7abba34fbb4
+4	12	old	images/train/12-LF-侧位.jpg	e8974cd945fba2c6cc1ad70f0d75861b579c9eaab12968439d8d089355ee4de9
+4	14	old	images/train/14-LH-侧位+正位.jpg	edcaada369c8798b960e4c52e842089dae30a8af6f7d56070b35a082dc7b5ab2
+4	18	negative	images/train/18-LH-正位.jpg	2f4a7fb9a9bdbd89cd157b0050aaaf0c8f4e8c1e765220559c29c7cbcefcb09f
+4	18	old	images/val/18-正位.jpg	84213e27e8b3e2c36d42afde1d1dbd5404370e0f2ecee427f45f3a9d797146dd
+4	20	negative	images/train/20-RH-正位.jpg	3d6c6710edc1b9134061c60cc2bfd88e030753df8d936ee124de9b58e2a5db53
+4	20	old	images/train/20-侧位.jpg	a31b2aafa8acdf14dfa65d93f3fd8e61439c7e86f4f7cb2c4a2a1835547a0379
+4	26	old	images/val/26-LF-正位.jpg	38f31e74cb9230808fb950054bcc02cd9ab8f0e7968264ca65c4f7b1eb76bebe
+4	32	old	images/train/48-正位.jpg	019799a786c5d2bc2fe250b9c2182ec7975075b2e4a2fd4f98f3b3f890476522
+4	32	old	images/val/32-RF-正位.jpg	321d17a4c38a48a9f0f779438175f9db769f6841f748dbf08fb7b53728d0e3e6
+4	37	old	images/train/37-侧位.jpg	c038f4463038919082d188116589a0d7e8a815dc78e993ffd5550bfa7cb4b290
+4	38	old	images/test/38-正位.jpg	7ea43fac35a8b8909f30a1625e1c006c03051f7a9d712075db47dbea9849320e
+4	39	old	images/val/39-正位.jpg	595a5a37f469fff9b4b31b0433104be7e8df27931a7e4e97e2c9d7c1416f40b9
+4	52	old	images/train/52-正位.jpg	7ec253e6a38ff6e56abde9809ca1b17b50826c5d9eccbdd09287cb4c9cd388e3
+4	63	old	images/train/63-LH-正位+斜位.jpg	d2e3c23271dd2ff9f64b60f49fc45a37b0f1cc9fb81e043239f032d18894f45e
+4	69	old	images/train/69-侧位 籽骨基底部骨折.jpg	dfe98682d2a862f920cce24707e6738b72abaaa367a50d0b882f98b2ab2ba7b3
+4	74	old	images/train/74-正位 外侧髁骨折.jpg	bbbb6ae982442af8fd07a5b701aeeebf165c495703c906468bd0d247a73c16fa
+4	87	new	images/train/87-正位.jpg	dbce4e33e93b9494c3cc7e81cb3fa202e0cc88db45fbab4c0dad76dd0875a25d
+4	93	new	images/train/93-正位.jpg	b1de0d7cc0a1d71d0fdb4b15619b2c05688131669591fe11a00f8efe86e94f8d
+4	99	new	images/train/99-正位.jpg	15d7e0cef4895459b2237a28951ef4093490b6496305a5c360c0902303c7db6b
+4	103	new	images/train/103-LF-正位.jpg	4e2236066e3e95578063691200dbdd267e1dc7cf2cc6798787db60e6d9ce8ad4
+4	114	new	images/train/114-RF-正位.jpg	1c97a9edbff020fd862f0558f526220af80938665040ce3a5f30a3cd989080a6
+4	124	new	images/train/124-侧位.jpg	14b734239d3493ab33c5c81db7c9052d9ce687846158e308d20311d83f7d2b1e
+4	134	new	images/train/134-正位 P1 极短不完全矢状骨折.jpg	26c82af2dcb97a83330f814553d7780c20fd62c95445c5dbd7f04c82df866bc2
+4	135	new	images/train/135-侧位 P1 极短不完全矢状骨折.jpg	74f8578c855c2db2f98c3fe479657580eb0c00c667cd758b032fed8bf58dddda
+4	136	new	images/train/136-正位 掌骨外侧髁不完全骨折.jpg	95463a85155c1a7d510e4aa5d5fb2875bb0429f54b982170115d2584bc289a81
+4	142	new	images/train/142-正位 P1 矢状裂隙骨折.jpg	71ede1924662a0868c922618d1a5593de7e267290f6aeef01b82344910151baf
+4	151	new	images/train/151-正位 管骨远端旁矢状沟区裂隙骨折.jpg	e840d063a10c1dc865b60d7c650802afc02f2ee9715f9f256405fc9ffd5491e3
+4	152	new	images/train/152-正位 籽骨尖部骨折.jpg	c9b1b00ae9f184d2773fe6f1799d67a0271822c8f5dc079640e8c89dfade723c
+4	155	new	images/train/155-侧位 双轴籽骨骨折.jpg	46f0e4f01993dac10dcce1a1222f807faac617860f2e4dcde9907a65833eb33d
+4	159	new	images/train/159-侧位 P1 背侧碎片骨折.jpg	f2d7b5794e75ba3352ddb28fd4e34178bcc52b067cac7bd122c2ad1d891b8274

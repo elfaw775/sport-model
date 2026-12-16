@@ -1,8 +1,6 @@
-# 马球节病变检测 · 训练归档
+# 运动马球节骨折 · 训练与评估
 
-> **2026-12-12 更新**　[本轮训练数据与启动命令](data/README.md) · [逐片索引](data/index_20261212.tsv)
->
-> 在仓库根目录运行 `python3 training/data/prepare_20261212.py`。球节骨折 v3 共 153 张，训练、验证、测试分别为 128、13、12 张。腕关节原片 69 张，5 张新骨生成，63 张经项目方确认为无病变，1 张其他病变单列。请使用脚本生成的 `carpus_v1_confirmed`，原始压缩包保持不变。下文保留历史实验与指标。
+> **[RTX 4070 CUDA 重训入口](retrain/README.md)**　YOLO11s 定位与 DINOv2 整片筛查共用 [153 张球节片的五折分组](retrain/folds.tsv)。先跑 `python -m training.retrain prepare --fetch` 校验输入，再做试跑与对照。正式发布继续使用 V2。
 
 ## 从哪里开始
 
@@ -14,7 +12,7 @@
 | 检查腕部结果稳定性 | [整片排序实验](data/README.md#腕关节整片筛查试验) |
 | 对照工作台实际运行的版本 | [推理说明](docs/使用说明.md) · [部署模型注册表](../backend/models/registry.py) · [共用界面](../frontend/static/) |
 
-本目录中的 `models/*.pt` 属于早期训练存档。工作台加载 [backend/models/](../backend/models/) 中校验过的 ONNX。旧版 Next.js 工具保留在 [legacy/](https://elfaw775.github.io/sport-model/legacy/)。训练、离线实验和工作台服务各用独立环境，尤其要分开训练依赖的 NumPy 1.x 与服务依赖的 NumPy 2.x。
+本目录中的 `models/*.pt` 属于早期训练存档。工作台加载 [backend/models/](../backend/models/) 中校验过的 ONNX。[旧版记录页](https://elfaw775.github.io/sport-model/legacy/)只读本机历史，旧版 Next.js 源码保留在仓库内。训练、离线实验和工作台服务各用独立环境，尤其要分开训练依赖的 NumPy 1.x 与服务依赖的 NumPy 2.x。
 
 ## 历史研究
 

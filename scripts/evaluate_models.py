@@ -3,6 +3,7 @@
 python scripts/evaluate_models.py
 Writes aggregate JSON to stdout. No training, threshold selection or persistent extracts.
 """
+import argparse
 import csv
 import json
 import math
@@ -20,7 +21,7 @@ sys.path.insert(0, str(ROOT))
 from backend import detector, screening
 from backend.models.registry import DETECTORS
 from training.data.prepare_20261212 import SHA256, manifest, prepare
-from training.scripts.compare_detectors import counts, truth
+from training.scripts.compare_detectors import counts, match_boxes, truth
 
 OOF = ROOT / "image-study/published/cv84/three-model-oof.csv"
 
@@ -184,6 +185,40 @@ def evaluate(folder):
     return report
 
 
+def compare_nms(folder):
+    """Replay identical raw V2 tensors. Preserve target IDs to expose any traded hits."""
+    from training.retrain.data import load
+
+    with redirect_stdout(sys.stderr):
+        films = load(folder)
+    session = detector.verified_session(detector.WEIGHTS, detector.WEIGHTS_SHA256)
+    groups = {}
+    for film in films:
+        group = "additions" if film.source == "new" else film.path.parent.name
+        if group == "train":
+            continue
+        summary = groups.setdefault(group, dict(before=Counter(), after=Counter(), lost=[], gained=[]))
+        with Image.open(film.path) as image:
+            tensor, scale, left, top = detector._prepare(image)
+            raw, = session.run(None, {session.get_inputs()[0].name: tensor})
+            missed = {}
+            for name, nms in (("before", .70), ("after", detector.V2["nms_iou"])):
+                boxes = detector._decode(raw, scale, left, top, *image.size, nms_iou=nms)
+                remaining, fp, duplicate = match_boxes(boxes, film.boxes, detector.THRESHOLD)
+                missed[name] = set(remaining)
+                summary[name].update(films=1, tp=len(film.boxes)-len(remaining), fp=fp,
+                                     duplicate_fp=duplicate, fn=len(remaining))
+            for key, ids in (("lost", missed["after"]-missed["before"]),
+                             ("gained", missed["before"]-missed["after"])):
+                summary[key].extend([film.key, i] for i in sorted(ids))
+    return dict(sha256=detector.WEIGHTS_SHA256, threshold=detector.THRESHOLD,
+                before_nms=.70, after_nms=detector.V2["nms_iou"], groups=groups)
+
+
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--compare-nms", action="store_true", help="Compare V2 before/after suppression")
+    args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
-        print(json.dumps(evaluate(Path(tmp)), ensure_ascii=False, allow_nan=False, indent=2))
+        result = compare_nms(Path(tmp)) if args.compare_nms else evaluate(Path(tmp))
+        print(json.dumps(result, ensure_ascii=False, allow_nan=False, indent=2))

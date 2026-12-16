@@ -90,7 +90,7 @@
 | --- | --- |
 | [前端](frontend/) | [共用阅片界面](frontend/static/) · [浏览器推理与存储](frontend/pages/) · [交互测试](frontend/tests/) |
 | [后端](backend/) | [病例接口](backend/app.py) · [逐片分析](backend/analysis.py) · [模型与权重](backend/models/) |
-| [模型研究](training/) | [数据与划分](training/data/) · [定位训练](training/scripts/) · [整片筛查研究](image-study/) |
+| [模型研究](training/) | [YOLO 与 DINO · CUDA 重训](training/retrain/) · [数据与划分](training/data/) · [整片筛查研究](image-study/) |
 | [工具](scripts/) | [站点打包](scripts/build-pages.py) · [报告复算](scripts/build-example-reports.py) · [病例备份](scripts/backup_cases.py) |
 
 [本地启动](docs/development.md#本地运行) · [架构图](docs/development.md#运行架构) · [测试与构建](docs/development.md#测试与复现) · [许可说明](docs/development.md#许可) · [反馈问题](https://github.com/elfaw775/sport-model/issues)

@@ -51,7 +51,7 @@ jobs:
         run: |
           pnpm test:backend
           python -m unittest discover -s scripts/tests
-          python -m unittest training.tests.test_carpus_probe training.tests.test_carpus_data
+          python -m unittest training.tests.test_carpus_probe training.tests.test_carpus_data training.tests.test_retrain
           python scripts/build-example-reports.py --check
 
       - name: Package V2 workbench and read-only archive
