@@ -21,9 +21,9 @@ export function modelPicker(slots, catalog, escape) {
       <div class="eval-body">
         ${fetlock ? `<section>
           <h3>球节骨折定位 <small>YOLO11s</small></h3>
-          <p>同一组历史测试片共 12 张、12 个标注框。按分数 ≥ 0.20、框重叠度 IoU ≥ 0.50 统计，V2 与 V3 的三项计数相同。</p>
-          <div class="eval-counts"><b>命中 3 框</b><b>误报 2 框</b><b>漏检 9 框</b></div>
-          <p>12 月 12 日的 V3 数据集共 153 张，训练 128 张、验证 13 张、测试 12 张。新增 69 张全部用于训练。工作台仍提供原有 84 张样片。</p>
+          <p>12 张历史测试片共标出 12 处参考病灶。V2 使用分数门槛 0.20，去重门槛 0.50，按 IoU ≥ 0.50 一对一匹配。</p>
+          <div class="eval-counts"><b>命中 3 框</b><b>误报 1 框</b><b>漏检 9 框</b></div>
+          <p>工作台提供 84 张样片。历史样本较少，有同源影像风险，以上结果仅用于版本复核。</p>
         </section>
         <section>
           <h3>球节整片筛查 <small>DINOv2</small></h3>

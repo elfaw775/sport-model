@@ -31,7 +31,7 @@ def _prepare(image):
     return np.ascontiguousarray(tensor), box_scale, left, top
 
 
-def _decode(output, scale, left, top, width, height, threshold=THRESHOLD):
+def _decode(output, scale, left, top, width, height, threshold=THRESHOLD, *, nms_iou=V2["nms_iou"]):
     if output.ndim != 3 or output.shape[:2] != (1, 5):
         raise ValueError("模型输出与单类别检测格式不一致")
     predictions = output[0].T
@@ -50,7 +50,7 @@ def _decode(output, scale, left, top, width, height, threshold=THRESHOLD):
         overlap = np.maximum(0, np.minimum(box[2:], boxes[remaining, 2:]) - np.maximum(box[:2], boxes[remaining, :2]))
         intersection = np.prod(overlap, axis=1)
         union = areas[current] + areas[remaining] - intersection
-        order = remaining[intersection <= 0.7 * union]
+        order = remaining[intersection <= nms_iou * union]
     return detections
 
 
@@ -61,4 +61,4 @@ def detect(image: Image.Image, *, key="v2") -> list[dict[str, float]]:
     output, = session.run(None, {session.get_inputs()[0].name: tensor})
     if list(output.shape) != spec["output_shape"]:
         raise ValueError("定位模型输出维度与登记不一致")
-    return _decode(output, scale, left, top, image.width, image.height, spec["threshold"])
+    return _decode(output, scale, left, top, image.width, image.height, spec["threshold"], nms_iou=spec["nms_iou"])

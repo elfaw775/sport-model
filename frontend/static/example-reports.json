@@ -14,6 +14,7 @@
     },
     "model": "YOLO11s-fetlock-640@61286f939c6a",
     "threshold": 0.2,
+    "nms_iou": 0.5,
     "detections": [
       {
         "x1": 1.1223115813866091,
@@ -48,6 +49,7 @@
     },
     "model": "YOLO11s-fetlock-640@61286f939c6a",
     "threshold": 0.2,
+    "nms_iou": 0.5,
     "detections": [],
     "reference_boxes": [
       {

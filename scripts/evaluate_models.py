@@ -150,7 +150,7 @@ def evaluate(folder):
         },
         "historical_localization": {
             "scope": "Reused val/test sets. Fixed registered thresholds, one-to-one IoU >= 0.50.",
-            "models": {key: {field: DETECTORS[key][field] for field in ("sha256", "threshold", "model_id")}
+            "models": {key: {field: DETECTORS[key][field] for field in ("sha256", "threshold", "model_id", "nms_iou")}
                        for key in ("v2", "v3")},
         },
     }

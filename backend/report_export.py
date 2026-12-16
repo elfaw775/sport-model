@@ -36,8 +36,9 @@ def film_analysis(result):
     else:
         parts.append("<p>此记录未保存整片筛查结果。</p>")
     boxes = result["detections"]
+    nms = f"<br>去重 IoU　{text(result['nms_iou'])}" if "nms_iou" in result else ""
     parts.append(f"<p>定位模型　{text(result['model'])}<br>候选阈值　{text(result['threshold'])}"
-                 f"<br>候选区域　{len(boxes)} 个</p>")
+                 f"{nms}<br>候选区域　{len(boxes)} 个</p>")
     if boxes:
         parts.append(table(("候选框", "分数", "左 X", "上 Y", "右 X", "下 Y"),
                            ((i, b.get("score"), *(round(b[k], 2) if k in b else None for k in ("x1", "y1", "x2", "y2")))

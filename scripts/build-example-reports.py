@@ -53,7 +53,7 @@ def build(labels):
             sha256 = hashlib.sha256(path.read_bytes()).hexdigest()
             for key, rows in examples.items():
                 spec = detector.DETECTORS[key]
-                rows.append(dict(common, model=spec["model_id"], threshold=spec["threshold"],
+                rows.append(dict(common, model=spec["model_id"], threshold=spec["threshold"], nms_iou=spec["nms_iou"],
                                  detections=detector.detect(original, key=key),
                                  reference_boxes=boxes, image_sha256=sha256))
     return examples

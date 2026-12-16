@@ -14,6 +14,31 @@ def test_decode_suppresses_duplicate_and_restores_non_square_coordinates():
     assert [result[0][axis] for axis in ("x1", "y1", "x2", "y2")] == [120, 60, 200, 100]
 
 
+def test_v2_removes_overlapping_neighbors_but_keeps_the_boundary_and_distant_findings():
+    # Same-sized boxes at dx=15/20 give overlaps .60/.50. Greedy suppression
+    # compares with retained boxes only. The low-score fourth box is ignored.
+    raw = np.array([[[40,55,60,130,180],[40]*5,[60]*5,[60]*5,[.9,.8,.7,.1,.6]]], dtype=np.float32)
+    kept = detector._decode(raw, 1, 0, 0, 210, 100)
+    assert [b["x1"] for b in kept] == [10,30,150]
+    assert [b["x1"] for b in detector._decode(raw, 1, 0, 0, 210, 100, nms_iou=.7)] == [10,25,150]
+    assert detector.V2["nms_iou"] == .50 and detector.DETECTORS["v3"]["nms_iou"] == .70
+
+
+def test_v2_published_operating_point_on_corrected_labels(tmp_path):
+    from training.data.prepare_20261212 import prepare
+    from training.scripts.compare_detectors import counts, truth
+
+    prepare("sporthorse_v3", tmp_path, set())
+    root = tmp_path / "sporthorse_v3"
+    for split, expected in [("val", (5, 3, 7)), ("test", (3, 1, 9))]:
+        labels = truth(split, root)
+        predictions = {}
+        for name in labels:
+            with Image.open(root / "images" / split / name) as image:
+                predictions[name] = detector.detect(image)
+        assert counts(predictions, labels, .2) == dict(zip(("tp", "fp", "fn"), expected))
+
+
 def test_released_onnx_matches_reference_pt_predictions_on_all_evaluation_films():
     import json
     from zipfile import ZipFile
@@ -34,7 +59,11 @@ def test_released_onnx_matches_reference_pt_predictions_on_all_evaluation_films(
             for name, all_boxes in predictions.items():
                 expected = [box for box in all_boxes if box["score"] >= .20]
                 with Image.open(root / "data/sporthorse_v2/images" / split / name) as image:
-                    actual = detector.detect(image)
+                    # The archived raw PT reference used the original NMS of 0.70.
+                    tensor, scale, left, top = detector._prepare(image)
+                    session = detector.verified_session(detector.WEIGHTS, detector.WEIGHTS_SHA256)
+                    raw, = session.run(None, {session.get_inputs()[0].name: tensor})
+                    actual = detector._decode(raw, scale, left, top, *image.size, nms_iou=.70)
                 assert len(actual) == len(expected), name
                 for box, target in zip(actual, expected):
                     assert abs(box["score"] - target["score"]) < 1e-4, name
@@ -62,7 +91,7 @@ def test_experimental_locator_matches_public_reports_without_changing_default():
     assert [len(r["detections"]) for r in preview] == [2, 0]
     for before, after in zip(base, preview, strict=True):
         assert before["model"] == detector.MODEL_ID != after["model"]
-        assert after == dict(before, model=spec["model_id"], detections=after["detections"])
+        assert after == dict(before, model=spec["model_id"], nms_iou=spec["nms_iou"], detections=after["detections"])
         source = files[after["public_filename"]]
         assert hashlib.sha256(source.read_bytes()).hexdigest() == after["image_sha256"]
         with Image.open(source) as image:

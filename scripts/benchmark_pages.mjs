@@ -1,4 +1,4 @@
-// Run after a Pages build with V3 enabled. Pulls ~141 MB of public assets, no local cases.
+// Run after a Pages build. Pulls ~141 MB of public assets, no local cases.
 // No browser Cache Storage, session creation, inference or rendering in these timings.
 import {readFile} from "node:fs/promises";
 import {loadModelBytes} from "../work/pages-build/sport-model/model-download.js";

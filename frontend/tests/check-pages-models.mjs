@@ -59,6 +59,8 @@ export async function checkColdStart(page) {
   assert.equal(createHash("sha256").update(catalogText).digest("hex"), catalogHash);
   const catalog = JSON.parse(catalogText);
   assert.equal(catalog.default,"v2");
+  assert.equal(catalog.detectors[0].nms_iou, .5);
+  assert.equal(catalog.detectors[0].threshold, .2);
   const exp = catalog.detectors.find(d => d.key === "v3");
   const filesFor = hash => catalog.pack.files.find(f => f.sha256 === hash).parts.map(p => p.sha256 + ".bin");
   for (const sha of [catalog.detectors[0].sha256,catalog.screening_sha256,catalog.wasm_sha256]) {
@@ -109,6 +111,40 @@ async function observe(page) {
       }
     };
   });
+}
+
+// The isolated test profile has no user records. Seed one old entry, then
+// verify its read-only archive still works without loading the previous app.
+export async function checkRelease(page, base) {
+  const result = await page.evaluate(async root => {
+    const version = document.querySelector('meta[name="workbench-version"]').content;
+    const client = await import(new URL("model-client.js?v=" + version, root).href);
+    const film = await fetch(new URL("samples/XR-057.jpg",root)).then(r => r.blob());
+    return client.analyzeFilm(film, "v2");
+  }, base);
+  assert.equal(result.model, v2);
+  assert.equal(result.nms_iou, .5);
+  assert.equal(result.detections.length, 1, "Film 56 has a duplicate at NMS 0.70");
+  await page.goto(base + "legacy/");
+  await page.waitForFunction(() => document.querySelector("#status")?.textContent.includes("尚无"));
+  await page.evaluate(() => new Promise((resolve, reject) => {
+    const request = indexedDB.open("horse_lesion", 1);
+    request.onupgradeneeded = () => request.result.createObjectStore("records", {keyPath:"id"});
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const tx = db.transaction("records","readwrite");
+      tx.objectStore("records").add({id:3, filename:"<b>legacy</b>", n:2, created_at:"2026-11-01",
+        thumb:document.createElement("canvas").toDataURL()});
+      tx.oncomplete = () => { db.close(); resolve(); };
+      tx.onerror = () => reject(tx.error);
+    };
+  }));
+  await page.reload();
+  await page.waitForSelector("#list a[download]");
+  assert.equal(await page.$eval("#list strong", el => el.textContent), "<b>legacy</b>");
+  assert.equal(await page.$("form, input, button, #list b"), null);
+  console.log("Verified V2 deduplication on XR-057 and the read-only local archive");
 }
 
 export async function checkExperimental(browser, base, files, root) {

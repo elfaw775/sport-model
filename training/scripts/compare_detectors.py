@@ -86,7 +86,7 @@ def shipped():
                 canvas.paste(image.convert("RGB").resize(size, Image.Resampling.BILINEAR), (left, top))
                 tensor = np.ascontiguousarray(np.asarray(canvas, dtype=np.float32).transpose(2, 0, 1)[None] / 255)
                 output, = session.run(None, {session.get_inputs()[0].name: tensor})
-                records[path.name] = detector._decode(output, scale, left, top, *image.size, threshold=.01)
+                records[path.name] = detector._decode(output, scale, left, top, *image.size, threshold=.01, nms_iou=.70)
         (folder / (split + "_predictions.json")).write_text(json.dumps(records,ensure_ascii=False))
 
 

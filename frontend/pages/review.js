@@ -170,7 +170,8 @@ function filmAnalysis(result) {
       result.source === "browser-live" ? field("结果来源","本机实时推理") : "") +
     field("定位模型",result.model) +
     (result.model?.includes("-exp-") ? field("版本说明","研究实验版，未验证马匹级泛化，不替代默认 V2。未证明更准确或临床可用。") : "") +
-    field("候选阈值",result.threshold) + field("候选区域",result.detections.length + " 个") + boxes +
+    field("候选阈值",result.threshold) + (result.nms_iou ? field("去重 IoU",result.nms_iou) : "") +
+    field("候选区域",result.detections.length + " 个") + boxes +
     field(result.source === "sample-precomputed" ? "结果载入时间" : "分析时间",result.analyzed_at);
 }
 

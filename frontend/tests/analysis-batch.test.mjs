@@ -5,7 +5,7 @@ import {unzipSync} from "fflate";
 import {catalogPins} from "./catalog-fixture.mjs";
 
 const slot = "fetlock-fracture";
-const spec = {slot_id:slot, key:"v2", sha256:"1".repeat(64), model_id:"locator@1", threshold:.2};
+const spec = {slot_id:slot, key:"v2", sha256:"1".repeat(64), model_id:"locator@1", threshold:.2, nms_iou:.5};
 const screening = {model_id:"screen@2", threshold:.3};
 const body = JSON.stringify({screening});
 
@@ -35,7 +35,7 @@ function visit() {
 }
 
 const output = index => ({
-  model:spec.model_id, threshold:spec.threshold, sha256:spec.sha256,
+  model:spec.model_id, threshold:spec.threshold, nms_iou:spec.nms_iou, sha256:spec.sha256,
   screening:{model:screening.model_id, score:index===1 ? .1 : .8, threshold:screening.threshold, predicted_positive:index!==1},
   detections:index===1 ? [] : [{x1:1,y1:2,x2:12,y2:20,score:.65}]
 });
@@ -71,6 +71,7 @@ test("a failed or unverified second result discards the whole batch", async () =
     ()=>{ throw new Error("offline"); },
     data=>data.sha256="bad",
     data=>data.screening.threshold=.31,
+    data=>data.nms_iou=.7,
     data=>data.screening.predicted_positive=false,
     data=>data.detections[0].y2=49
   ]) {

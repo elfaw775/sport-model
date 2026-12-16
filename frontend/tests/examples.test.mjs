@@ -20,7 +20,7 @@ test("public examples are pinned to the selected detector and never write a case
     slots:[{id:slot, detector:"v2", status:"active", screening:"screen.onnx"}],
     detectors:["v2","v3"].map(key => ({
       key, slot_id:slot, experimental:key === "v3", report_sha256:digest(reports[key]),
-      model_id:JSON.parse(reports[key])[0].model, threshold:.2, bytes:10
+      model_id:JSON.parse(reports[key])[0].model, threshold:.2, nms_iou:key === "v2" ? .5 : .7, bytes:10
     })), runtime_bytes:1, screening_bytes:1
   });
   const hook = registerHooks({

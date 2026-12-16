@@ -52,11 +52,9 @@ jobs:
           pnpm test:backend
           python -m unittest discover -s scripts/tests
           python -m unittest training.tests.test_carpus_probe training.tests.test_carpus_data
+          python scripts/build-example-reports.py --check
 
-      - name: Build archived viewer and package the workbench
-        env:
-          SPORT_MODEL_ENABLE_V3: '1'
-          NEXT_PUBLIC_BASE_PATH: /${{ github.event.repository.name }}/legacy
+      - name: Package V2 workbench and read-only archive
         run: pnpm build:pages
 
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0

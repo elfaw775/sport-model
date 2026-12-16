@@ -83,6 +83,8 @@ def training_zip(case, image, raw, mime, marks, layer):
             "layer": layer, "slot_id": case["slot_id"]}
     if image.get("analysis"):
         info["detector_sha256"] = image["analysis"]["sha256"]
+        if "nms_iou" in image["analysis"]:
+            info["nms_iou"] = image["analysis"]["nms_iou"]
     document = {
         "licenses": [{"name": "", "id": 0, "url": ""}],
         "info": info,

@@ -57,7 +57,7 @@ async function loadReports() {
   }
   for (const row of rows) {
     const screen = row.screening;
-    if (spec && (row.model !== spec.model_id || row.threshold !== spec.threshold ||
+    if (spec && (row.model !== spec.model_id || row.threshold !== spec.threshold || row.nms_iou !== spec.nms_iou ||
         screen?.model !== catalog.screening?.model_id || screen?.threshold !== catalog.screening?.threshold)) {
       throw new Error("示例报告与模型版本或阈值不一致。");
     }

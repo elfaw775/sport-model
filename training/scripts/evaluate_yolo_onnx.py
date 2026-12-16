@@ -24,7 +24,7 @@ def main():
             with Image.open(path) as image:
                 tensor, scale, left, top = detector._prepare(image)
                 output, = session.run(None, {session.get_inputs()[0].name: tensor})
-                predictions[path.name] = detector._decode(output, scale, left, top, *image.size, threshold=.01)
+                predictions[path.name] = detector._decode(output, scale, left, top, *image.size, threshold=.01, nms_iou=.70)
         (args.output / f"{split}_predictions.json").write_text(json.dumps(predictions, ensure_ascii=False))
     (args.output / "metrics.json").write_text(json.dumps(score_run(args.output), indent=2) + "\n")
 

@@ -58,11 +58,10 @@ Windows PowerShell 建环境用 `py -3.12 -m venv .venv`，激活用 `.\.venv\Sc
 export SPORT_MODEL_TEAM_DIR="$HOME/equivision-private"
 python -m backend.team add reader01 "阅片人甲"
 python -m backend.team add reviewer02 "复核人乙"
-export SPORT_MODEL_ENABLE_V3=1
 python -m uvicorn backend.app:app --host 127.0.0.1 --port 8765
 ```
 
-- 每次启动都保留 `SPORT_MODEL_TEAM_DIR`，缺失该变量会启动独立的演示版。Windows PowerShell 用 `$env:SPORT_MODEL_TEAM_DIR = "$HOME/equivision-private"`。不需要实验版时省略 V3 开关。开启后仍默认 V2，每次检查可主动选用 V3。
+- 每次启动都保留 `SPORT_MODEL_TEAM_DIR`，缺失该变量会启动独立的演示版。Windows PowerShell 用 `$env:SPORT_MODEL_TEAM_DIR = "$HOME/equivision-private"`。团队与公开版均固定使用 V2 定位和 DINOv2 筛查。
 - 使用 [成员命令](../backend/team.py) 管理账号。例如 `python -m backend.team disable reader01` 会撤销登录并保留病例。另有 `enable` 和 `passwd`。公开 Pages 的演示密码在私有库中无效。
 - 命令默认仅监听本机。跨设备访问时通过受限网络和 HTTPS 反向代理连接同一服务，保留外部主机名与协议，设置 `SPORT_MODEL_SECURE_COOKIE=1`。数据库放在服务器的持久化本地磁盘，避免网盘共享数据库文件。
 - 服务完成首次启动后，可在相同环境执行 `python scripts/backup_cases.py "$HOME/equivision-private/snapshot-01.sqlite3"`。[在线备份](../scripts/backup_cases.py) 校验完整性，保留原片和账号密码哈希，剔除会话，拒绝覆盖。将副本另存至受保护的独立介质。恢复时停服，在新建的私有目录中将备份命名为 `team.sqlite3`，切换目录变量后重启。成员须重新登录。
@@ -89,16 +88,16 @@ node scripts/study-audit.mjs
 
 ## 构建与发布
 
-在已激活的虚拟环境中，从仓库根目录构建。先导出旧版查看器至 `frontend/legacy/out/`，再合并工作台、运行时、模型分片和样片。
+在已激活的虚拟环境中，从仓库根目录构建。工作台、模型分片和样片会与只读历史页一起打包。发布检查会重组并校验分片，检测多余模型和旧版可执行入口。
 
 ```bash
-NEXT_PUBLIC_BASE_PATH=/sport-model/legacy SPORT_MODEL_ENABLE_V3=1 pnpm build:pages
+pnpm build:pages
 python -m http.server 8766 --bind 127.0.0.1 --directory work/pages-build
 ```
 
 打开 [Pages 本地预览](http://127.0.0.1:8766/sport-model/)。构建产物位于 `work/pages-build/sport-model/`，修改源码后重新生成。提交到面向 `main` 的 PR 时执行测试和构建，发布由 `main` 的工作流完成。
 
-预览站点运行时，可另开终端执行 `PAGES_SMOKE_URL=http://127.0.0.1:8766/sport-model/ pnpm test:visits`。旧版查看器单独挂在 [legacy/](https://elfaw775.github.io/sport-model/legacy/)，可用 `TEST_URL=http://127.0.0.1:8766/sport-model/legacy/ node frontend/legacy/smoke.mjs` 验收。
+预览站点运行时，可另开终端执行 `PAGES_SMOKE_URL=http://127.0.0.1:8766/sport-model/ pnpm test:visits`。[旧版记录](https://elfaw775.github.io/sport-model/legacy/)只读本浏览器历史，可下载旧预览图。离线对照可单独运行 `python scripts/build-pages.py --with-v3`，正式发布固定使用 `pnpm build:pages`。
 
 ## 模型下载
 
@@ -106,7 +105,7 @@ python -m http.server 8766 --bind 127.0.0.1 --directory work/pages-build
 
 单个分片连续 15 秒没有收到数据会重试，最多尝试 3 次。准备阶段收到浏览器超时报错、连续 90 秒无响应或满 3 分钟仍未就绪时，工作台会重启线程并自动重试一次，优先复用已缓存的分片和断点。第二轮再超时会停止，保留原病例。手动停止和已开始的影像推理不会触发自动重试。
 
-也可在新建检查页或待分析病例中点「导入离线模型包」，选择团队提供的 `EQUIVISION-V2-V3.zip` 原文件，无需解压。工作台网页仍需联网。包内只有模型、推理运行时和许可文件，不含病例。启用 V3 的 Pages 构建会生成 `work/EQUIVISION-V2-V3.zip`，网站不会重复托管这个文件。
+也可在新建检查页或待分析病例中点「导入离线模型包」，选择团队提供的 `EQUIVISION-V2.zip` 原文件，无需解压。工作台网页仍需联网。包内只有模型、推理运行时和许可文件，不含病例。正式构建生成 `work/EQUIVISION-V2.zip`，网站不会重复托管这个文件。
 
 ## 许可
 

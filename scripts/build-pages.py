@@ -1,6 +1,5 @@
-"""Assemble the public workbench and the previous YOLO viewer into the Pages artifact."""
+"""Package the workbench and a read-only archive. V3 is opt-in for local comparisons."""
 import argparse
-import os
 import re
 from pathlib import Path
 import hashlib
@@ -91,7 +90,7 @@ def package_models(output, enabled, runtime_bytes):
         spec["report_sha256"] = hashlib.sha256(payload).hexdigest()
         rows = json.loads(payload)
         if [r["id"] for r in rows] != ["18", "75"] or any(
-                r["model"] != spec["model_id"] or r["threshold"] != spec["threshold"] or
+                r["model"] != spec["model_id"] or r["threshold"] != spec["threshold"] or r.get("nms_iou") != spec["nms_iou"] or
                 r["screening"]["model"] != dino["model_id"] or r["screening"]["threshold"] != dino["threshold"]
                 for r in rows):
             raise SystemExit(f"Unexpected example report metadata: {name}")
@@ -125,20 +124,18 @@ def version_assets(output, version):
 
 def build(enable_v3=False):
     output = ROOT / "work/pages-build/sport-model"
-    legacy = ROOT / "frontend/legacy/out"
-    if not (legacy / "index.html").is_file():
-        raise SystemExit("Build frontend/legacy first with pnpm build (see docs/development.md).")
     if output.exists():
         if not (output / ".nojekyll").is_file():
             raise SystemExit(f"Previous output directory cannot be identified: {output}")
         shutil.rmtree(output)
     output.mkdir(parents=True)
     (output / ".nojekyll").touch()
-    shutil.copytree(legacy, output / "legacy")
+    (output / "legacy").mkdir()
+    shutil.copy2(ROOT / "frontend/pages/legacy.html", output / "legacy/index.html")
     static = ROOT / "frontend/static"
     exclude = ["index.html"] if enable_v3 else ["index.html", "example-reports-v3.json"]
     shutil.copytree(static, output / "static", ignore=shutil.ignore_patterns(*exclude))
-    for name in ("boot.js", "detectors.js", "service-worker.js", "cases.js", "analysis.js", "review.js", "inference.js", "model-client.js",
+    for name in ("boot.js", "detectors.js", "service-worker.js", "cases.js", "analysis.js", "review.js", "decode.js", "inference.js", "model-client.js",
                  "model-download.js", "model-pack.js", "layer-export.js"):
         shutil.copy2(ROOT / "frontend/pages" / name, output)
     version = subprocess.check_output(["git", "rev-parse", "--short=12", "HEAD"], cwd=ROOT, text=True).strip()
@@ -182,5 +179,5 @@ if __name__ == "__main__":
     parser.add_argument("--with-v3", action="store_true", help="Also package the experimental V3 locator")
     parser.add_argument("--without-v3", action="store_true", help="Package only the active V2 locator (default)")
     args = parser.parse_args()
-    enable_v3 = (args.with_v3 or os.environ.get("SPORT_MODEL_ENABLE_V3") == "1") and not args.without_v3
+    enable_v3 = args.with_v3 and not args.without_v3
     build(enable_v3)

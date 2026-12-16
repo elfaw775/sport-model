@@ -62,7 +62,7 @@ def proposals(image, session, window):
     raw, = session.run(None, {session.get_inputs()[0].name: tensor})
     if raw.shape != (1, 5, 8400) or not np.isfinite(raw).all():
         raise ValueError("Unexpected V2 output")
-    boxes = detector._decode(raw, scale, left, top, *crop.size, threshold=min(GRID))
+    boxes = detector._decode(raw, scale, left, top, *crop.size, threshold=min(GRID), nms_iou=.70)
     for b in boxes:
         for k, offset in zip(FIELDS, (x, y, x, y)):
             b[k] += offset

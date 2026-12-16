@@ -13,10 +13,10 @@ MODEL_SLOTS = [
 DETECTORS = {
     "v2": dict(slot_id=FETLOCK_SLOT["id"], filename="yolo11s-fetlock-640.onnx",
                sha256="61286f939c6a6c4a591d5034e33794ba0af99b5f1f29aac279bb15974c025b0a",
-               threshold=0.20, experimental=False, label="现役 V2（默认）", note="球节病灶定位"),
+               threshold=0.20, nms_iou=0.50, experimental=False, label="V2", note="球节病灶定位"),
     "v3": dict(slot_id=FETLOCK_SLOT["id"], filename="yolo11s-fetlock-v3-exp-640.onnx",
                sha256="9ac2e46b90628bddae8e7542b01fa5b9828d6086e172d555446808f5633919db",
-               threshold=0.20, experimental=True, label="实验版 V3（球节骨折）",
+               threshold=0.20, nms_iou=0.70, experimental=True, label="实验版 V3（球节骨折）",
                note="研究实验版，未验证马匹级泛化，不替代默认 V2。未证明更准确或临床可用。"),
 }
 for key, spec in DETECTORS.items():

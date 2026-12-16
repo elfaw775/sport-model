@@ -102,7 +102,7 @@ async function cocoArchive(record, image, marks, layer) {
   const filename = record.id + "-" + image.id + "." + ext;
   const labels = {
     info:{case_id:record.id, image_id:image.id, original_filename:image.filename, layer,
-      slot_id:caseSlot(record), detector_sha256:image.analysis?.sha256,
+      slot_id:caseSlot(record), detector_sha256:image.analysis?.sha256, nms_iou:image.analysis?.nms_iou,
       result_source:image.analysis?.source, image_sha256:image.analysis?.image_sha256},
     licenses:[{id:0,name:"",url:""}], categories,
     images:[{id:1,width:image.width,height:image.height,file_name:filename,license:0, flickr_url:"",coco_url:"",date_captured:0}],

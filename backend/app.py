@@ -382,8 +382,9 @@ def create_case(database, owner, horse_name, comment, spec):
         (owner, horse_name.strip(), comment.strip(), timestamp(), spec["slot_id"], spec["key"])).lastrowid
 
 
-def create_app(data_dir=None):
-    enabled = ("v2", "v3") if os.environ.get("SPORT_MODEL_ENABLE_V3") == "1" else ("v2",)
+def create_app(data_dir=None, *, research_v3=False):
+    # The shipped ASGI app stays V2-only, including on machines with an old opt-in variable.
+    enabled = ("v2", "v3") if research_v3 else ("v2",)
     private = "SPORT_MODEL_TEAM_DIR" in os.environ
     custom = any(key in os.environ for key in
                  ("SPORT_MODEL_USERNAME", "SPORT_MODEL_PASSWORD", "SPORT_MODEL_DISPLAY_NAME"))
@@ -838,6 +839,12 @@ def create_app(data_dir=None):
             "Cache-Control": "private, no-store",
             "Content-Disposition": f'attachment; filename="{identifier}-{image_id}-annotations.png"',
         })
+
+    if not research_v3:
+        @api.get("/static/example-reports-v3.json", include_in_schema=False)
+        @api.get("/example-reports-v3.json", include_in_schema=False)
+        def unpublished_reports():
+            raise HTTPException(status_code=404, detail="此版本未发布")
 
     api.mount("/static", StaticFiles(directory=ROOT / "frontend/static"), name="assets")
     api.mount("/", StaticFiles(directory=ROOT / "frontend/static", html=True), name="workstation")

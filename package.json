@@ -8,7 +8,7 @@
     "test": "node --test frontend/tests/*.test.mjs scripts/tests/*.test.mjs",
     "test:backend": "python -m pytest -q backend/tests",
     "test:visits": "node frontend/tests/smoke-visits.mjs",
-    "build:pages": "pnpm build && python scripts/build-pages.py",
+    "build:pages": "python scripts/build-pages.py --without-v3 && python scripts/check-pages-release.py",
     "dev": "next dev frontend/legacy",
     "build": "next build frontend/legacy",
     "start": "npx serve frontend/legacy/out"

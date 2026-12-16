@@ -52,7 +52,7 @@ export async function detector(key) {
 
 export function checkResult(spec, result, image, screening) {
   if (result?.model !== spec.model_id || result.threshold !== spec.threshold ||
-      result.sha256 !== spec.sha256 || !Array.isArray(result.detections)) {
+      result.sha256 !== spec.sha256 || result.nms_iou !== spec.nms_iou || !Array.isArray(result.detections)) {
     throw new Error("实际推理模型与所选版本不一致，请刷新页面。");
   }
   const film = result.screening;

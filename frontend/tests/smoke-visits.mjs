@@ -6,7 +6,7 @@ import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import puppeteer from "puppeteer-core";
-import {assertNoCatalogRequests, checkColdStart, checkExperimental, checkLayout} from "./check-pages-models.mjs";
+import {assertNoCatalogRequests, checkColdStart, checkExperimental, checkLayout, checkRelease} from "./check-pages-models.mjs";
 import { checkCaseViewer } from "./check-case-viewer.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -460,6 +460,7 @@ try {
     return {status:response.status, attachment:response.headers.get("content-disposition"), text:await response.text()};
   });
   assert.equal(downloadedReport.status, 200);
+  assert.ok(downloadedReport.text.includes("去重 IoU"));
   assert.ok(downloadedReport.attachment.includes(second + "-report.html"));
   assert.ok(downloadedReport.text.includes(conclusion) && downloadedReport.text.includes("复核前已更新"));
   assert.equal(await changeCase(second, {comment: draft.comment}), 200);
@@ -703,6 +704,7 @@ try {
   await findText(sample.filename);
   await click("#open-report"); await findText("需核对侧位片。");
   if (experimentalFiles) await checkExperimental(browser, base, experimentalFiles, qaRoot);
+  else if (pagesURL) await checkRelease(page, base);
   assert.deepEqual(errors, []);
   console.log("PASS: random draw and replacement from 84 films, shared visits, primary-film review with and without candidate boxes, all four reading-guide branches and legacy records, two-film comparison, annotations, live inference, signatures, archive, search and mobile layout.");
 } finally {

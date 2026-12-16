@@ -75,7 +75,7 @@ def infer(payload, position, spec, analyzed_at):
             ):
                 raise ValueError("候选区域与影像尺寸或模型配置不符")
         result = dict(slot_id=spec["slot_id"], detector=spec["key"], model=spec["model_id"],
-                      sha256=spec["sha256"], threshold=spec["threshold"], analyzed_at=analyzed_at,
+                      sha256=spec["sha256"], threshold=spec["threshold"], nms_iou=spec["nms_iou"], analyzed_at=analyzed_at,
                       screening=film, detections=boxes)
         return json.dumps(result, allow_nan=False)
     except Exception as error:

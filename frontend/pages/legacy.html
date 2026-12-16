@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>旧版检测记录 · EQUIVISION</title>
+<style>
+  * { box-sizing:border-box }
+  body { margin:0; font:16px/1.6 system-ui,sans-serif; color:#163c31; background:#f7f6ef }
+  header { background:#173e32; color:#fff }
+  nav,main { width:min(96%,980px); margin:auto; padding:22px }
+  nav { display:flex; align-items:center; justify-content:space-between; gap:18px; flex-wrap:wrap }
+  nav strong { letter-spacing:.12em }
+  nav a { color:#f6e3b2 }
+  h1 { margin-bottom:0; font-size:clamp(1.5rem,4vw,2rem) }
+  p { margin:.4em 0 1.5em; color:#52665e }
+  #list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr)); gap:18px }
+  article { padding:18px; background:white; border:1px solid #dddcd0; border-radius:14px; overflow-wrap:anywhere }
+  article a { display:block; color:#245644 }
+  article img { border-radius:6px; margin-bottom:8px; width:100%; height:240px; object-fit:contain; background:#0b1512 }
+</style>
+<header><nav><strong>EQUIVISION</strong><a href="../#new">进入影像工作台 ↗</a></nav></header>
+<main>
+  <h1>旧版检测记录</h1>
+  <p>仅显示此浏览器保存的历史结果。可下载原有预览图，新的检查请在工作台完成。</p>
+  <p id="status" role="status">正在读取本机记录…</p>
+  <div id="list"></div>
+</main>
+<script type="module">
+  const status = document.querySelector("#status");
+  const list = document.querySelector("#list");
+  const failed = () => { status.textContent = "无法读取旧版记录，请检查此浏览器的本地存储权限。"; };
+  function show(records) {
+    status.textContent = records.length ? "共 " + records.length + " 条记录 · 只读" : "此浏览器尚无旧版记录。";
+    for (const record of records.sort((a,b) => String(b.created_at).localeCompare(String(a.created_at)))) {
+      const card = document.createElement("article");
+      const title = document.createElement("strong");
+      title.textContent = record.filename || "未命名影像";
+      const meta = document.createElement("p");
+      meta.textContent = [record.created_at, record.n + " 个候选框"].join(" · ");
+      card.append(title, meta);
+      const match = /^data:image\/(jpeg|png|webp);base64,/i.exec(record.thumb);
+      if (match) {
+        const link = document.createElement("a");
+        const img = document.createElement("img");
+        img.alt = "历史检测结果";
+        img.loading = "lazy";
+        link.href = img.src = record.thumb;
+        link.download = "equivision-" + record.id + "." + match[1];
+        link.append(img, "下载预览图 ↓");
+        card.append(link);
+      }
+      list.append(card);
+    }
+  }
+  try {
+    const request = indexedDB.open("horse_lesion");
+    let missing = false;
+    request.onupgradeneeded = () => { missing = true; request.transaction.abort(); };
+    request.onerror = event => { event.preventDefault(); missing ? show([]) : failed(); };
+    request.onsuccess = () => {
+      const db = request.result;
+      try {
+        if (!db.objectStoreNames.contains("records")) return show([]);
+        const read = db.transaction("records","readonly").objectStore("records").getAll();
+        read.onsuccess = () => show(read.result);
+        read.onerror = failed;
+      } catch { failed(); }
+      finally { db.close(); }
+    };
+  } catch { failed(); }
+</script>
+</html>

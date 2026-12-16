@@ -17,19 +17,18 @@
 
 **EQUIVISION** 把运动马球节 X 线片、AI 提示和人工复核放在同一个阅片界面。**DINOv2** 判断整张片是否值得关注，**YOLO11s** 标出疑似骨折区域。阅片人可以逐张核对、补画标注，最后签署报告。
 
-## 两张原片，三种视图
+## 两张原片，试试对照阅片
 
 点击胶片即可打开只读报告，无需登录或下载模型。黄绿色实线是 AI 候选框，青色虚线是数据集参考框。
 
 <p align="center">
-  <a href="https://elfaw775.github.io/sport-model/static/examples.html#18"><img width="32%" src="docs/images/case-18-v2.png" alt="18 号正位片，默认 V2 给出 1 个候选框"></a>
-  <a href="https://elfaw775.github.io/sport-model/static/examples.html?detector=v3#18"><img width="32%" src="docs/images/case-18-v3.png" alt="同一张 18 号片，实验版 V3 给出 2 个重叠候选框"></a>
-  <a href="https://elfaw775.github.io/sport-model/static/examples.html#75"><img width="32%" src="docs/images/case-75-ref.png" alt="75 号正位片，打开数据集参考框可见 2 处人工标注"></a>
+  <a href="https://elfaw775.github.io/sport-model/static/examples.html#18"><img width="48%" src="docs/images/case-18-v2.png" alt="18 号正位片，默认 V2 给出 1 个候选框"></a>
+  <a href="https://elfaw775.github.io/sport-model/static/examples.html#75"><img width="48%" src="docs/images/case-75-ref.png" alt="75 号正位片，打开数据集参考框可见 2 处人工标注"></a>
 </p>
 
-**18 号 · 两个框就是两处病灶吗？** [V2](https://elfaw775.github.io/sport-model/static/examples.html#18) 画了一个大框，[V3](https://elfaw775.github.io/sport-model/static/examples.html?detector=v3#18) 画了两个重叠的小框。勾选「数据集参考框」，可以看到这张片只有一处参考标注。
+**18 号 · 模型框准了吗？** [打开这张片](https://elfaw775.github.io/sport-model/static/examples.html#18)，勾选「数据集参考框」，对照 V2 提示与人工标注的位置和范围。
 
-**75 号 · 没画框就能跳过吗？** [打开这张片](https://elfaw775.github.io/sport-model/static/examples.html#75)，整片筛查提示可疑，两个定位器却都没有画框。打开参考图层，会看到两处标注。**零候选框仍需人工复核。**
+**75 号 · 没画框就能跳过吗？** [打开这张片](https://elfaw775.github.io/sport-model/static/examples.html#75)，整片筛查提示可疑，V2 没有画框。打开参考图层，会看到两处标注。**零候选框仍需人工复核。**
 
 <details>
 <summary><strong>播放 18 号片的图层切换演示</strong></summary>
@@ -50,7 +49,7 @@
 [打开工作台](https://elfaw775.github.io/sport-model/#new)　演示账号 `wangyiyi`　密码 `wangyiyisportsHorse`
 
 1. **选片**　进入「新建检查」，在上传区下方的胶片条里直接选 **16 号侧位片**。也可以从 84 张样片中随机抽取，或上传同次检查的多张影像。
-2. **分析**　核对投照方向和质量，点「用此样片新建检查」→「开始分析」。默认 V2 会在 16 号片上标出两个候选区域。首次运行约需下载 141 MB，可[提前准备模型](docs/development.md#模型下载)。
+2. **分析**　核对投照方向和质量，点「用此样片新建检查」→「开始分析」。V2 会在 16 号片上标出两个候选区域。首次运行约需下载 141 MB，可[提前准备模型](docs/development.md#模型下载)。
 3. **复核与归档**　对照原片，按需测量或补画标注。填写所见与结论，签署后归档。两项都留空时，系统会再请你确认。
 
 <a href="https://elfaw775.github.io/sport-model/#new"><img width="100%" src="docs/images/workbench-review.png" alt="工作台实拍。左侧切换同次检查的影像，中央叠加模型框和人工标注，右侧管理标注、测量和报告"></a>
@@ -77,11 +76,11 @@
 | 任务 | 样本 | 实测结果 |
 | --- | --- | --- |
 | DINOv2 整片筛查 | 84 张历史片，五折交叉验证 | 提示 **66 / 68** 张阳性片，16 张阴性片中误报 0 张 |
-| YOLO11s 病灶定位 | 12 张历史留出片，共 12 处病灶 | V2、V3 各命中 **3 / 12** 处，各误报 2 框 |
+| YOLO11s 病灶定位 | 12 张历史留出片，共 12 处病灶 | V2 命中 **3 / 12** 处，误报 1 框，漏检 9 处 |
 
 筛查按片计，定位按病灶计。仅用图像高度也能判对 81 / 84 张历史片，采集条件可能影响筛查结果。**本项目用于研究与教学，尚未验证对新马匹的泛化能力，不能作为临床诊断依据。**
 
-[查看评测方法与局限](docs/evaluation.md) · [试用实验版 V3](https://elfaw775.github.io/sport-model/?detector=v3#new) · [核对模型版本](backend/models/registry.py)
+[查看评测方法与局限](docs/evaluation.md) · [核对模型版本](backend/models/registry.py)
 
 ## 项目导航
 

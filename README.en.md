@@ -22,14 +22,13 @@
 Open any frame to inspect a read-only report. No login or model download is required. Solid lime outlines show AI candidates. Dashed cyan outlines show dataset references.
 
 <p align="center">
-  <a href="https://elfaw775.github.io/sport-model/static/examples.html#18"><img width="32%" src="docs/images/case-18-v2.png" alt="Film 18, one V2 candidate box"></a>
-  <a href="https://elfaw775.github.io/sport-model/static/examples.html?detector=v3#18"><img width="32%" src="docs/images/case-18-v3.png" alt="Film 18, two overlapping V3 candidate boxes"></a>
-  <a href="https://elfaw775.github.io/sport-model/static/examples.html#75"><img width="32%" src="docs/images/case-75-ref.png" alt="Film 75, two manual annotations visible with the reference layer enabled"></a>
+  <a href="https://elfaw775.github.io/sport-model/static/examples.html#18"><img width="48%" src="docs/images/case-18-v2.png" alt="Film 18, one V2 candidate box"></a>
+  <a href="https://elfaw775.github.io/sport-model/static/examples.html#75"><img width="48%" src="docs/images/case-75-ref.png" alt="Film 75, two manual annotations visible with the reference layer enabled"></a>
 </p>
 
-**Film 18 · Do two boxes mean two lesions?** [V2](https://elfaw775.github.io/sport-model/static/examples.html#18) draws one large box. [V3](https://elfaw775.github.io/sport-model/static/examples.html?detector=v3#18) draws two smaller, overlapping boxes. Turn on **数据集参考框** to see the single reference annotation.
+**Film 18 · How well does the box fit?** [Open the report](https://elfaw775.github.io/sport-model/static/examples.html#18) and toggle **数据集参考框** to compare the V2 candidate with the reference annotation.
 
-**Film 75 · Can you skip a film with no boxes?** [Open the report](https://elfaw775.github.io/sport-model/static/examples.html#75). Screening flags this film, yet neither detector draws a box. The reference layer shows two annotations. **Films with zero detections still need review.**
+**Film 75 · Can you skip a film with no boxes?** [Open the report](https://elfaw775.github.io/sport-model/static/examples.html#75). Screening flags this film, yet V2 draws no box. The reference layer shows two annotations. **Films with zero detections still need review.**
 
 <details>
 <summary><strong>Watch the layers change on film 18</strong></summary>
@@ -77,11 +76,11 @@ Select **跃过雪栏** on the sign-in screen to make the horse jump. The filmst
 | Task | Evaluation set | Findings |
 | --- | --- | --- |
 | DINOv2 screening | Five-fold cross-validation on 84 historical films | Flagged **66 of 68** positive films and 0 of 16 negative films |
-| YOLO11s localization | 12 historical holdout films with 12 annotated lesions | V2 and V3 each matched **3 of 12** lesions and returned 2 false boxes |
+| YOLO11s localization | 12 historical holdout films with 12 annotated lesions | V2 matched **3 of 12** lesions, missed 9 and returned 1 false box |
 
 Screening counts films. Localization counts lesions. Image height alone classified 81 of the 84 historical films correctly, suggesting possible acquisition bias. **For research and teaching only. Performance on unseen horses remains unverified. Do not use these outputs for clinical diagnosis.**
 
-[Evaluation methods and limitations](docs/evaluation.md) · [Try experimental V3](https://elfaw775.github.io/sport-model/?detector=v3#new) · [Model registry](backend/models/registry.py)
+[Evaluation methods and limitations](docs/evaluation.md) · [Model registry](backend/models/registry.py)
 
 ## Run locally
 

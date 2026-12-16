@@ -1,3 +1,4 @@
+import {decode} from "./decode.js";
 import * as ort from "./ort/ort.wasm.min.mjs";
 import {loadModelBytes} from "./model-download.js";
 import {detector, detectorForSlot, getCatalog} from "./detectors.js";
@@ -154,33 +155,6 @@ function detectionTensor(image, box) {
   return new ort.Tensor("float32", values, [1,3,edge,edge]);
 }
 
-function overlap(a,b) {
-  const area = box => (box.x2-box.x1)*(box.y2-box.y1);
-  const w = Math.max(0,Math.min(a.x2,b.x2)-Math.max(a.x1,b.x1));
-  const h = Math.max(0,Math.min(a.y2,b.y2)-Math.max(a.y1,b.y1));
-  return w*h / (area(a)+area(b)-w*h);
-}
-
-function decode(output, image, box, threshold) {
-  if (output.dims.length !== 3 || output.dims[0] !== 1 || output.dims[1] !== 5 || output.dims[2] !== 8400) throw new Error("定位模型输出格式无效");
-  const data = output.data, count = output.dims[2], candidates = [], kept = [];
-  for (let i=0; i<count; i++) {
-    const score = data[4*count+i];
-    if (!(score >= threshold && Number.isFinite(score))) continue;
-    const x = data[i], y = data[count+i], w = data[2*count+i], h = data[3*count+i];
-    if (w>0 && h>0 && [x,y,w,h].every(Number.isFinite)) candidates.push({x1:x-w/2, y1:y-h/2, x2:x+w/2, y2:y+h/2, score});
-  }
-  candidates.sort((a,b) => b.score-a.score);
-  for (const candidate of candidates) {
-    if (!kept.some(prior => overlap(prior,candidate) > .7)) kept.push(candidate);
-  }
-  const unscale = (x, pad, length, original) => Math.max(0, Math.min(original,(x-pad)*original/length));
-  return kept.map(b => ({
-    x1:unscale(b.x1,box.left,box.width,image.width), x2:unscale(b.x2,box.left,box.width,image.width),
-    y1:unscale(b.y1,box.top,box.height,image.height), y2:unscale(b.y2,box.top,box.height,image.height), score:b.score
-  })).filter(b => b.x2>b.x1 && b.y2>b.y1);
-}
-
 // All requests run through the serial chain below. Never release a session during run().
 async function prepare(key) {
   const spec = await detector(key);
@@ -216,8 +190,8 @@ async function infer(blob, key) {
   const box = layout(image,640);
   const output = await yolo.run({[yolo.inputNames[0]]:detectionTensor(image,box)});
   return {screening:{model:manifest.model_id, score, threshold:manifest.threshold, predicted_positive:score >= manifest.threshold},
-    detections:decode(output[yolo.outputNames[0]], image, box, spec.threshold),
-    model:spec.model_id, sha256:spec.sha256, threshold:spec.threshold};
+    detections:decode(output[yolo.outputNames[0]], image, box, spec),
+    model:spec.model_id, sha256:spec.sha256, threshold:spec.threshold, nms_iou:spec.nms_iou};
 }
 
 let pending = Promise.resolve();

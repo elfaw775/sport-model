@@ -23,6 +23,14 @@ def study(client, monkeypatch):
     return path
 
 
+def test_prior_env_does_not_reenable_v3(tmp_path, monkeypatch):
+    monkeypatch.setenv("SPORT_MODEL_ENABLE_V3", "1")
+    with TestClient(create_app(tmp_path)) as server:
+        assert server.get("/api/model-catalog").json()["detectors"] == [detector.V2]
+        assert server.get("/static/example-reports-v3.json").status_code == 404
+        assert server.get("/example-reports-v3.json").status_code == 404
+
+
 def test_server_only_offers_the_registered_v2_pipeline(client, tmp_path):
     catalog = client.get("/api/model-catalog").json()
     assert catalog["slots"] == client.get("/api/model-slots").json()
@@ -141,9 +149,8 @@ def test_companion_detections_must_fit_that_image(client, monkeypatch, study):
     assert all(image["analysis"] is None for image in client.get(study).json()["images"])
 
 
-def test_opt_in_v3_uses_real_models_and_retains_signed_provenance(client, tmp_path, monkeypatch):
-    monkeypatch.setenv("SPORT_MODEL_ENABLE_V3", "1")
-    with TestClient(create_app(tmp_path)) as enabled:
+def test_opt_in_v3_uses_real_models_and_retains_signed_provenance(client, tmp_path):
+    with TestClient(create_app(tmp_path, research_v3=True)) as enabled:
         spec = detector.DETECTORS["v3"]
         catalog = enabled.get("/api/model-catalog").json()
         assert catalog["default"] == "v2" and catalog["detectors"] == [detector.V2, spec]
@@ -162,6 +169,7 @@ def test_opt_in_v3_uses_real_models_and_retains_signed_provenance(client, tmp_pa
             evidence = image["analysis"]
             assert evidence["detector"] == "v3" and evidence["sha256"] == spec["sha256"]
             assert evidence["threshold"] == spec["threshold"]
+            assert evidence["nms_iou"] == spec["nms_iou"]
             assert evidence["screening"]["model"].startswith("DINOv2-Small-refit84@")
             assert len(evidence["detections"]) == count
         assert result["detections"][0]["score"] == pytest.approx(.42664352, abs=1e-4)
@@ -175,8 +183,7 @@ def test_opt_in_v3_uses_real_models_and_retains_signed_provenance(client, tmp_pa
 
 
 def test_pending_v3_never_falls_back_silently(client, tmp_path, monkeypatch):
-    monkeypatch.setenv("SPORT_MODEL_ENABLE_V3", "1")
-    with TestClient(create_app(tmp_path)) as enabled:
+    with TestClient(create_app(tmp_path, research_v3=True)) as enabled:
         login(enabled)
         for key in (["v3", "v3"], "", "V3", "future"):
             assert upload(enabled, detector=key).status_code == 422
@@ -197,14 +204,13 @@ def test_pending_v3_never_falls_back_silently(client, tmp_path, monkeypatch):
 
 
 def test_default_route_ignores_query_model_and_v3_failures_preserve_originals(client, tmp_path, monkeypatch):
-    monkeypatch.setenv("SPORT_MODEL_ENABLE_V3", "1")
     monkeypatch.setattr(screening, "classify", lambda _: None)
     def detect(image, *, key="v2"):
         if key == "v3" and image.width == 60:
             raise ValueError("experimental detector unavailable")
         return []
     monkeypatch.setattr(detector, "detect", detect)
-    with TestClient(create_app(tmp_path)) as enabled:
+    with TestClient(create_app(tmp_path, research_v3=True)) as enabled:
         login(enabled)
         path = "/api/cases/" + upload(enabled).json()["id"]
         before = append_image(enabled, path, picture(60, 80)).json()
