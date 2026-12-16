@@ -188,7 +188,9 @@ try {
   let experimentalFiles;
   await page.goto(base);
   await visible("#login-form");
-  assert.equal(await page.$("#sample-reel, #sample-toggle, .sample-choice"), null);
+  assert.equal(await page.$("#sample-reel, .sample-choice"), null);
+  assert.equal(await page.evaluate(() => performance.getEntriesByType("resource")
+    .some(entry => entry.name.includes("/api/demo-images/"))), false, "No sample downloads before login");
   await checkLoginHorse(page);
   if (pagesURL) {
     assert.ok(await page.$('meta[name="workbench-version"]'), "Expected a Pages workbench with browser-local storage");
@@ -242,7 +244,6 @@ try {
   const uploadPrimary = async (name, filename, sample = false) => {
     const form = "#visit-form";
     if (sample) {
-      await click("#sample-toggle");
       await click(`[data-sample="${filename}"]`);
     } else {
       const picker = await page.waitForSelector(form + ' [name="image"]');
@@ -262,10 +263,14 @@ try {
     return (await records()).find(record => record.horse_name === name).id;
   };
   await loginMember("wangyiyi");
-  const collapsed = () => page.$eval("#sample-toggle", button =>
-    button.getAttribute("aria-expanded") === "false" && document.getElementById("sample-reel").hidden);
-  assert.ok(await collapsed());
-  assert.equal(await page.$("#sample-reel img[src]"), null, "Do not load thumbnails before opening");
+  await visible("#sample-reel");
+  assert.equal(await page.$("#sample-toggle"), null);
+  assert.equal(await page.$$eval("#sample-reel img", async images => {
+    await Promise.all(images.map(image => image.decode()));
+    return images.filter(image => image.naturalWidth && image.getClientRects().length).length;
+  }), 4, "All four samples should load without a click");
+  assert.equal(await page.$("#sample-reel [aria-pressed=true]"), null);
+  assert.equal(await page.$eval("#image-file", input => input.files.length), 0);
   await page.waitForFunction(() => document.querySelector(".image-drop winter-paddock")?.shadowRoot
     ?.querySelectorAll(".fall").length === 3);
   if (!await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches)) {
@@ -294,7 +299,7 @@ try {
   await page.waitForFunction(() => !document.querySelector("#visit-form .view-list").textContent.includes("正在本机"));
   await page.select('#visit-form [name="projection"]', "侧位");
   assert.deepEqual(await viewValues(), ["侧位", "正位+斜位"]);
-  assert.ok(await collapsed());
+  await visible("#sample-reel");
   await click("#clear-image");
   assert.deepEqual(await viewValues(), [""]);
   await visible(".image-drop winter-paddock");
@@ -615,9 +620,8 @@ try {
     assert.equal(picked.quality, false);
     return {sample, horse:picked.horse};
   };
-  assert.ok(await collapsed());
-  await click("#sample-toggle");
   await visible("#sample-reel");
+  await page.setViewport({width:390,height:844});
   await click(".sample-next");
   await page.waitForFunction(() => document.querySelector(".sample-picker").scrollLeft > 0);
   assert.equal(await page.$eval("#image-file", input => input.files.length), 0);
@@ -626,10 +630,10 @@ try {
   await page.focus(".sample-choice");
   await page.keyboard.press("End");
   assert.equal(await page.evaluate(() => document.activeElement.dataset.id), "8");
-  await page.keyboard.press("Escape");
-  assert.ok(await collapsed());
-  assert.equal(await page.evaluate(() => document.activeElement.id), "sample-toggle");
-  await click("#sample-toggle");
+  await page.keyboard.press("Home");
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.id), "16");
+  assert.equal(await page.$eval("#image-file", input => input.files.length), 0);
+  await page.setViewport({width:1440,height:960});
   const featuredName = "16-侧位.jpg";
   const choices = await page.$$eval("#featured-samples [data-sample]", buttons => buttons.map(button => ({
     id:button.dataset.id, file:button.dataset.sample, visible:button.getClientRects().length > 0
@@ -650,8 +654,7 @@ try {
   ]);
   await visible("#image-preview");
   await visible(`[data-sample="${featuredName}"][aria-pressed=true]`);
-  await click("#sample-toggle");
-  assert.ok(await collapsed());
+  await visible("#sample-reel");
   assert.equal(await page.$eval("#image-file", input => input.files[0].name), featuredName);
   const featuredUrl = featuredResponse.headers()["content-location"];
   const featuredIndex = catalog.findIndex(sample => sample.url === featuredUrl);
@@ -662,7 +665,7 @@ try {
     Math.random = () => { Math.random = original; return value; };
   }, (featuredIndex + 0.5) / catalog.length);
   const firstDraw = await drawSample(featuredName);
-  assert.ok(await collapsed());
+  await visible("#sample-reel");
   assert.notEqual(firstDraw.sample.url, featuredUrl);
   assert.equal(firstDraw.horse, firstDraw.sample.horse_name);
   await page.locator("#horse-name").fill("随机样片复核");

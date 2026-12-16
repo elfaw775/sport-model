@@ -311,7 +311,6 @@ async function attachFiles(record, files, projections, quality) {
 
 // This control belongs to the signed-in intake form. Browsing never selects a film.
 function bindSampleReel(form) {
-  const toggle = form.querySelector("#sample-toggle");
   const panel = form.querySelector("#sample-reel");
   const strip = panel.querySelector(".sample-picker");
   const before = panel.querySelector(".sample-prev");
@@ -320,21 +319,7 @@ function bindSampleReel(form) {
     before.disabled = strip.scrollLeft <= 1;
     after.disabled = strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 1;
   }
-  function expand(open) {
-    panel.hidden = !open;
-    toggle.setAttribute("aria-expanded", String(open));
-    if (!open) return;
-    for (const img of strip.querySelectorAll("img:not([src])")) img.src = img.dataset.src;
-    updateArrows();
-  }
-  toggle.onclick = () => expand(panel.hidden);
   panel.addEventListener("keydown", event => {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      expand(false);
-      toggle.focus();
-      return;
-    }
     const item = event.target.closest("[data-sample]");
     if (!item || event.altKey || event.metaKey || event.ctrlKey) return;
     const next = {ArrowLeft:item.previousElementSibling, ArrowRight:item.nextElementSibling,
@@ -352,6 +337,7 @@ function bindSampleReel(form) {
   }
   before.onclick = () => step(-1);
   after.onclick = () => step(1);
+  updateArrows();
   strip.addEventListener("scroll", updateArrows, {passive:true});
   new ResizeObserver(updateArrows).observe(strip);
   // Let touch screens scroll natively. Capture a mouse drag only after it leaves click tolerance.
@@ -379,7 +365,6 @@ function bindSampleReel(form) {
     strip.scrollLeft += event.deltaY * scale;
     if (strip.scrollLeft !== x) event.preventDefault();
   }, {passive:false});
-  return () => expand(false);
 }
 
 function createVisit() {
@@ -392,7 +377,7 @@ function createVisit() {
   ];
   const sampleChoices = featured.map(({id, file, alias, projection, caption}) => `
     <button type="button" class="sample-choice" data-id="${id}" data-sample="${alias || file}" data-projection="${projection}" aria-pressed="false">
-      <img draggable="false" decoding="async" alt="" data-src="./api/demo-images/${file}">
+      <img draggable="false" decoding="async" alt="" src="./api/demo-images/${file}">
       <span><strong>${id} 号</strong><small>${caption || projection}</small></span>
     </button>`).join("");
   // Decoration loads separately so it cannot hold up the intake form.
@@ -411,13 +396,11 @@ function createVisit() {
         </div>
         <div class="file-status">${icon("image")}<span class="file-title" aria-live="polite">尚未选择影像</span>
           <button type="button" class="text-button" id="clear-image" hidden>清除所选影像</button></div>
-        <section id="featured-samples" aria-labelledby="sample-toggle">
+        <section id="featured-samples" aria-labelledby="sample-title">
           <div class="sample-picker-head">
-            <button type="button" id="sample-toggle" aria-expanded="false" aria-controls="sample-reel">
-              ${icon("image")}选择体验样片<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
-            </button>
+            <h3 id="sample-title">${icon("image")}体验样片</h3>
             <a id="quick-examples" href="./static/examples.html" target="_blank" rel="noopener">快速展示 · 2 份预计算报告 ↗</a></div>
-          <div id="sample-reel" hidden>
+          <div id="sample-reel">
             <button type="button" class="sample-prev" aria-label="向前滚动样片"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
             <div class="sample-picker" role="group" aria-label="球节体验样片">${sampleChoices}</div>
             <button type="button" class="sample-next" aria-label="向后滚动样片"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
@@ -477,7 +460,7 @@ function createVisit() {
   const getViews = bindViews(form, () => scope.current()?.site === "球节");
   const input = form.elements.image;
   const draw = byId("draw-sample");
-  const closeReel = bindSampleReel(form);
+  bindSampleReel(form);
   const recommendations = form.querySelectorAll("[data-sample]");
   const clear = byId("clear-image");
   const title = form.querySelector(".file-title");
@@ -488,12 +471,11 @@ function createVisit() {
     const localFiles = input.files.length > 0 && !currentSample;
     const samplesAvailable = scope.current()?.site === "球节";
     draw.disabled = Boolean(request) || localFiles || !samplesAvailable;
-    if (!samplesAvailable) closeReel();
     byId("featured-samples").hidden = !samplesAvailable;
     draw.querySelector("span").textContent = currentSample ? "换一张样片" : "随机抽取样片";
     for (const button of recommendations) {
       const selected = currentSample && (button.dataset.sample === currentSample.filename ||
-        new URL(button.querySelector("img").dataset.src, document.baseURI).href === new URL(currentSample.url, document.baseURI).href);
+        button.querySelector("img").src === new URL(currentSample.url, document.baseURI).href);
       button.setAttribute("aria-pressed", String(Boolean(selected)));
     }
     clear.hidden = input.files.length === 0;
@@ -503,8 +485,7 @@ function createVisit() {
       submit.querySelector("span").textContent = currentSample ? "用此样片新建检查" : "上传影像";
     }
   }
-  input.addEventListener("change", event => {
-    if (input.files.length && !event.detail?.sample) closeReel();
+  input.addEventListener("change", () => {
     request?.abort();
     request = null;
     if (suggestedName && horseName.value === suggestedName) horseName.value = "";

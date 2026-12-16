@@ -49,7 +49,7 @@ Public reports open with precomputed findings. Select **在本机浏览器实测
 
 [Open the workbench](https://elfaw775.github.io/sport-model/#new) · Username `wangyiyi` · Password `wangyiyisportsHorse`
 
-1. **Choose a film.** On the Chinese-language **新建检查** screen, open **选择体验样片** and select the lateral view of **film 16**. You can also draw a random film from 84 samples or upload multiple views.
+1. **Choose a film.** On the **新建检查** screen, select the lateral view of **film 16** directly from the filmstrip below the upload area. You can also draw a random film from 84 samples or upload multiple views.
 2. **Analyze.** Check the projection and quality, then select **用此样片新建检查** followed by **开始分析**. The default V2 detector draws two boxes on film 16. The first run downloads about 141 MB.
 3. **Review and sign.** Compare the original views, measure or annotate as needed, then sign and archive. Leaving both report fields blank requires a second confirmation.
 
@@ -68,7 +68,7 @@ Public reports open with precomputed findings. Select **在本机浏览器实测
 <details>
 <summary><strong>Try the winter scene</strong></summary>
 
-Select **跃过雪栏** on the sign-in screen to make the horse jump. A perforated filmstrip opens on demand during intake. The viewer uses a dark background and distinct colors for findings and measurements. The top control pauses the snow and frost effects.
+Select **跃过雪栏** on the sign-in screen to make the horse jump. The filmstrip shows four samples during intake. Swipe to browse them on narrow screens. The viewer uses a dark background and distinct colors for findings and measurements. The top control pauses the snow and frost effects.
 
 </details>
 

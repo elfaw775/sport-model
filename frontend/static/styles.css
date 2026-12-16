@@ -662,6 +662,7 @@ form > label:not(:first-child), .field-row { margin-top: 13px; }
 .file-status .text-button { margin-left: auto; flex: none; }
 
 #featured-samples {
+  container-type: inline-size;
   margin-top: 13px;
   border-top: 1px solid var(--line);
   padding-top: 12px;
@@ -673,25 +674,18 @@ form > label:not(:first-child), .field-row { margin-top: 13px; }
   flex-wrap: wrap;
   gap: 4px 12px;
 }
-#sample-toggle {
+#sample-title {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  min-height: 36px;
-  padding: 6px 10px;
-  border: 1px solid var(--line-pine);
-  border-radius: 7px;
-  background: var(--surface);
+  margin: 0;
   color: var(--pine);
-  font-size: 13.5px;
-  font-weight: 650;
+  font-size: 14px;
 }
-#sample-toggle:hover, #sample-toggle[aria-expanded=true] { background: var(--surface-sage); }
-#sample-toggle svg { width: 16px; height: 16px; }
-#sample-toggle[aria-expanded=true] svg:last-child { transform: rotate(180deg); }
+#sample-title svg { width: 16px; height: 16px; }
 #quick-examples { font-size: 12.5px; }
 
-/* Only the expanded sample picker uses a filmstrip. Keep both scroll controls outside the images. */
+/* Keep both scroll controls outside the filmstrip images. */
 #sample-reel {
   display: grid;
   grid-template-columns: 36px minmax(0,1fr) 36px;
@@ -765,6 +759,12 @@ form > label:not(:first-child), .field-row { margin-top: 13px; }
 .sample-choice strong { font-size: 12.5px; }
 .sample-choice small { font-size: 11px; color: #cad8d0; }
 .sample-choice[aria-pressed=true] strong::before { content: "✓ "; }
+/* Fit all four films when each can keep its image and caption legible. */
+@container (min-width: 520px) {
+  #sample-reel { display: block; padding-inline: 12px; }
+  #sample-reel > button { display: none; }
+  .sample-choice { flex: 1 1 0; }
+}
 @media (max-width:580px) {
   #sample-reel { grid-template-columns: 31px minmax(0,1fr) 31px; }
 }
