@@ -188,6 +188,7 @@ try {
   let experimentalFiles;
   await page.goto(base);
   await visible("#login-form");
+  assert.equal(await page.$("#sample-reel, #sample-toggle, .sample-choice"), null);
   await checkLoginHorse(page);
   if (pagesURL) {
     assert.ok(await page.$('meta[name="workbench-version"]'), "Expected a Pages workbench with browser-local storage");
@@ -241,6 +242,7 @@ try {
   const uploadPrimary = async (name, filename, sample = false) => {
     const form = "#visit-form";
     if (sample) {
+      await click("#sample-toggle");
       await click(`[data-sample="${filename}"]`);
     } else {
       const picker = await page.waitForSelector(form + ' [name="image"]');
@@ -260,6 +262,10 @@ try {
     return (await records()).find(record => record.horse_name === name).id;
   };
   await loginMember("wangyiyi");
+  const collapsed = () => page.$eval("#sample-toggle", button =>
+    button.getAttribute("aria-expanded") === "false" && document.getElementById("sample-reel").hidden);
+  assert.ok(await collapsed());
+  assert.equal(await page.$("#sample-reel img[src]"), null, "Do not load thumbnails before opening");
   await page.waitForFunction(() => document.querySelector(".image-drop winter-paddock")?.shadowRoot
     ?.querySelectorAll(".fall").length === 3);
   if (!await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches)) {
@@ -288,6 +294,7 @@ try {
   await page.waitForFunction(() => !document.querySelector("#visit-form .view-list").textContent.includes("正在本机"));
   await page.select('#visit-form [name="projection"]', "侧位");
   assert.deepEqual(await viewValues(), ["侧位", "正位+斜位"]);
+  assert.ok(await collapsed());
   await click("#clear-image");
   assert.deepEqual(await viewValues(), [""]);
   await visible(".image-drop winter-paddock");
@@ -608,6 +615,21 @@ try {
     assert.equal(picked.quality, false);
     return {sample, horse:picked.horse};
   };
+  assert.ok(await collapsed());
+  await click("#sample-toggle");
+  await visible("#sample-reel");
+  await click(".sample-next");
+  await page.waitForFunction(() => document.querySelector(".sample-picker").scrollLeft > 0);
+  assert.equal(await page.$eval("#image-file", input => input.files.length), 0);
+  await click(".sample-prev");
+  await page.waitForFunction(() => document.querySelector(".sample-picker").scrollLeft < 1);
+  await page.focus(".sample-choice");
+  await page.keyboard.press("End");
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.id), "8");
+  await page.keyboard.press("Escape");
+  assert.ok(await collapsed());
+  assert.equal(await page.evaluate(() => document.activeElement.id), "sample-toggle");
+  await click("#sample-toggle");
   const featuredName = "16-侧位.jpg";
   const choices = await page.$$eval("#featured-samples [data-sample]", buttons => buttons.map(button => ({
     id:button.dataset.id, file:button.dataset.sample, visible:button.getClientRects().length > 0
@@ -628,6 +650,9 @@ try {
   ]);
   await visible("#image-preview");
   await visible(`[data-sample="${featuredName}"][aria-pressed=true]`);
+  await click("#sample-toggle");
+  assert.ok(await collapsed());
+  assert.equal(await page.$eval("#image-file", input => input.files[0].name), featuredName);
   const featuredUrl = featuredResponse.headers()["content-location"];
   const featuredIndex = catalog.findIndex(sample => sample.url === featuredUrl);
   assert.ok(featuredIndex >= 0, "Recommended film needs a matching catalog entry");
@@ -637,6 +662,7 @@ try {
     Math.random = () => { Math.random = original; return value; };
   }, (featuredIndex + 0.5) / catalog.length);
   const firstDraw = await drawSample(featuredName);
+  assert.ok(await collapsed());
   assert.notEqual(firstDraw.sample.url, featuredUrl);
   assert.equal(firstDraw.horse, firstDraw.sample.horse_name);
   await page.locator("#horse-name").fill("随机样片复核");
