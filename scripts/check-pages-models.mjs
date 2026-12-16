@@ -11,6 +11,10 @@ const workerOf = page => page.workers().find(w => new URL(w.url()).pathname.ends
 const timeout = 240000;
 
 export async function checkLayout(page, name, root) {
+  if (name === "new") {
+    assert.equal(await page.$eval("#sample-reel", panel => panel.hidden), true);
+    await page.click("#sample-toggle");
+  }
   for (const [width,height] of [[1440,960],[390,844]]) {
     await page.setViewport({width,height});
     await page.evaluate(async () => Promise.all([...document.images].map(im => im.decode().catch(() => {}))));
@@ -24,6 +28,7 @@ export async function checkLayout(page, name, root) {
       });
       return {
         width:document.documentElement.scrollWidth, breaks:breaks.map(el=>el.textContent),
+        scrollable:all(".sample-picker").some(el => el.scrollWidth > el.clientWidth),
         samples:all(".sample-choice").map(el => [el.offsetTop,el.getBoundingClientRect().bottom,el.querySelector("img").naturalWidth])
       };
     });
@@ -31,11 +36,13 @@ export async function checkLayout(page, name, root) {
     assert.deepEqual(result.breaks,[],name);
     if (name === "new") {
       assert.equal(result.samples.length,4);
-      assert.equal(new Set(result.samples.map(row => row[0])).size,width === 390 ? 2 : 1);
+      assert.equal(new Set(result.samples.map(row => row[0])).size,1);
+      assert.ok(result.scrollable, "The four samples must scroll within the strip");
       assert.ok(result.samples.every(([,bottom,w]) => w && (width === 390 || bottom <= height)));
     }
     await page.screenshot({path:path.join(root,`pages-${name}-${width}.png`)});
   }
+  if (name === "new") await page.click("#sample-toggle");
   await page.setViewport({width:1440,height:960});
 }
 
@@ -191,6 +198,7 @@ export async function checkExperimental(browser, base, files, root) {
       assert.equal(await page.$eval("#quick-examples",a => a.href), base + "static/examples.html?detector=v3");
       const upload = async (id,key) => {
         assert.equal(await pick(),key);
+        await click("#sample-toggle");
         await click(`.sample-choice[data-id="${id}"]`);
         await wait(".sample-choice[aria-pressed=true]");
         await click("[name=quality_confirmed]");
