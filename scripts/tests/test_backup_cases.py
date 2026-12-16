@@ -15,7 +15,7 @@ from scripts.backup_cases import backup
 
 def run_cli(folder, destination, **env):
     clean = {k: v for k, v in os.environ.items() if not k.startswith("SPORT_MODEL_")}
-    subprocess.run([sys.executable, Path(__file__).with_name("backup_cases.py"), destination],
+    subprocess.run([sys.executable, Path(__file__).resolve().parents[1] / "backup_cases.py", destination],
                    env={**clean, "SPORT_MODEL_DATA_DIR": str(folder), **env},
                    capture_output=True, check=True, timeout=15)
 

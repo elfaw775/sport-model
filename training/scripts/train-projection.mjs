@@ -9,13 +9,13 @@ import {createRequire} from "node:module";
 import {createHash} from "node:crypto";
 import {readFileSync, writeFileSync} from "node:fs";
 import assert from "node:assert/strict";
-import {projectionFeatures, classifyProjection} from "../../backend/static/projection.js";
+import {projectionFeatures, classifyProjection} from "../../frontend/static/projection.js";
 
 const require = createRequire(import.meta.url);
 const {unzipSync} = require("fflate");
 const jpeg = require("jpeg-js");
 const {PNG} = require("pngjs");
-const output = new URL("../../backend/static/projection-weights.js", import.meta.url);
+const output = new URL("../../frontend/static/projection-weights.js", import.meta.url);
 const source = readFileSync(new URL("../data/sporthorse_v3.zip", import.meta.url));
 assert.equal(createHash("sha256").update(source).digest("hex"),
   "76046bdfcdbcb8420c21cd5a836a1fc34d976f8a20bd7d1035405c188d3e882b");

@@ -8,7 +8,7 @@ import {catalogPins} from "./catalog-fixture.mjs";
 const reports = {};
 const digest = bytes => createHash("sha256").update(bytes).digest("hex");
 for (const key of ["v2", "v3"]) {
-  reports[key] = await readFile(new URL(`../backend/static/example-reports${key === "v3" ? "-v3" : ""}.json`, import.meta.url));
+  reports[key] = await readFile(new URL(`../static/example-reports${key === "v3" ? "-v3" : ""}.json`, import.meta.url));
 }
 const slot = "fetlock-fracture";
 const screen = JSON.parse(reports.v2)[0].screening;
@@ -25,7 +25,7 @@ test("public examples are pinned to the selected detector and never write a case
   });
   const hook = registerHooks({
     resolve(name, context, next) {
-      if (name === "../detectors.js") return {shortCircuit:true, url:new URL("../backend/pages/detectors.js", import.meta.url).href};
+      if (name === "../detectors.js") return {shortCircuit:true, url:new URL("../pages/detectors.js", import.meta.url).href};
       if (name === "./model-pins.js") return catalogPins(catalog);
       return next(name, context);
     }
@@ -50,7 +50,7 @@ test("public examples are pinned to the selected detector and never write a case
   async function visit(search) {
     location.search = search;
     requested = null;
-    await import(`../backend/static/examples.js?test=${++number}`);
+    await import(`../static/examples.js?test=${++number}`);
     return book.innerHTML;
   }
 

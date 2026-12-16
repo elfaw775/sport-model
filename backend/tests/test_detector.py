@@ -56,7 +56,7 @@ def test_experimental_locator_matches_public_reports_without_changing_default():
     assert session.get_outputs()[0].shape == [1, 5, 8400]
     assert session.get_modelmeta().custom_metadata_map["names"] == "{0: 'lesion'}"
     _, files = demo_library(root / "training/data/sporthorse_v2")
-    base, preview = [json.loads((root / "backend/static" / name).read_text()) for name in
+    base, preview = [json.loads((root / "frontend/static" / name).read_text()) for name in
                      ("example-reports.json", "example-reports-v3.json")]
     assert [r["id"] for r in preview] == ["18", "75"]
     assert [len(r["detections"]) for r in preview] == [2, 0]

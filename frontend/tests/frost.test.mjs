@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { crystals } from "../backend/static/frost.js";
+import { crystals } from "../static/frost.js";
 
 test("the header crystals grow, drift down, then dissolve before respawning", () => {
   const first = t => crystals(910,84,t)[0];

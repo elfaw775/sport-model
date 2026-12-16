@@ -10,8 +10,8 @@ const hooks = registerHooks({
     return next(name, context);
   }
 });
-const {loadModelBytes} = await import("../backend/pages/model-download.js");
-const {importModelPack} = await import("../backend/pages/model-pack.js");
+const {loadModelBytes} = await import("../pages/model-download.js");
+const {importModelPack} = await import("../pages/model-pack.js");
 hooks.deregister();
 
 const hash = bytes => createHash("sha256").update(bytes).digest("hex");

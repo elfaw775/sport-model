@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { audit, evaluate, validateDecisions } from "./study-audit.mjs";
+import { audit, evaluate, validateDecisions } from "../study-audit.mjs";
 
 test("missing negatives and missing predictions have distinct denominators", () => {
   const allMissed = evaluate([{label: 1}], () => 0);

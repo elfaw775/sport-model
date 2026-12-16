@@ -1,4 +1,4 @@
-"""Run with python -m unittest scripts.test_evaluate_models after installing backend dependencies."""
+"""Run with python -m unittest scripts.tests.test_evaluate_models after installing backend dependencies."""
 import csv
 import unittest
 from pathlib import Path

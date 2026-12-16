@@ -13,7 +13,7 @@ from PIL import Image, ImageOps
 from backend.demo_library import demo_library
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 spec = spec_from_file_location("build_pages", ROOT / "scripts/build-pages.py")
 pages = module_from_spec(spec)
 spec.loader.exec_module(pages)
@@ -29,7 +29,7 @@ class SampleResultsTests(unittest.TestCase):
         (self.output / "ort").mkdir()
         (self.output / "ort/ort-wasm-simd-threaded.wasm").write_bytes(b"wasm")
         for name in REPORTS.values():
-            (self.output / "static" / name).write_bytes((ROOT / "backend/static" / name).read_bytes())
+            (self.output / "static" / name).write_bytes((ROOT / "frontend/static" / name).read_bytes())
 
     def package(self, enabled=tuple(REPORTS)):
         # Exercise the actual catalog writer without packaging weights or touching the public build.

@@ -7,6 +7,7 @@ from PIL import Image
 
 from compare_detectors import WORK, score_run
 from backend import detector
+from backend.onnx_models import verified_session
 
 
 def main():
@@ -15,7 +16,7 @@ def main():
     parser.add_argument("--sha256", required=True)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
-    session = detector._session(args.model, args.sha256)
+    session = verified_session(args.model, args.sha256)
     args.output.mkdir(parents=True, exist_ok=False)
     for split in ("val", "test"):
         predictions = {}

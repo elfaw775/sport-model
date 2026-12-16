@@ -1,7 +1,7 @@
 // Audit already published predictions. Never fit a threshold on the evaluated fold.
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { namedProjection } from "../backend/static/projection-fields.js";
+import { namedProjection } from "../frontend/static/projection-fields.js";
 
 function table(path, sep) {
   const [header, ...lines] = readFileSync(new URL(path, import.meta.url), "utf8")

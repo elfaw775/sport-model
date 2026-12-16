@@ -18,9 +18,9 @@ const hooks = registerHooks({
     return next(name, context);
   }
 });
-const {analyzeImages, commitAnalysis, analysisFor} = await import("../backend/pages/analysis.js");
-const {editReview, exportReview} = await import("../backend/pages/review.js");
-const {exportLayer} = await import("../backend/pages/layer-export.js");
+const {analyzeImages, commitAnalysis, analysisFor} = await import("../pages/analysis.js");
+const {editReview, exportReview} = await import("../pages/review.js");
+const {exportLayer} = await import("../pages/layer-export.js");
 hooks.deregister();
 
 function visit() {
@@ -132,7 +132,7 @@ test("old results stay on primary only and never inherit current model provenanc
 
 // Isolate the module's cached preparation and worker for each fake-clock scenario.
 async function fakeClient(t) {
-  const client = await import("../backend/pages/model-client.js?test=" + encodeURIComponent(t.name));
+  const client = await import("../pages/model-client.js?test=" + encodeURIComponent(t.name));
   const workers = [];
   t.mock.timers.enable({apis:["setTimeout"]});
   const previous = globalThis.Worker;

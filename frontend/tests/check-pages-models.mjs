@@ -73,7 +73,7 @@ export async function checkColdStart(page) {
   }
   assert.equal(exp.sha256,digest);
   assert.equal(exp.model_id,model);
-  const bytes = await readFile(new URL("../backend/models/" + exp.filename,import.meta.url));
+  const bytes = await readFile(new URL("../../backend/models/" + exp.filename,import.meta.url));
   assert.equal(createHash("sha256").update(bytes).digest("hex"),digest);
   const files = filesFor(digest);
   assert.ok(!urls.some(url => files.some(file=>url.endsWith(file)) || /v3[^/]*\.(?:json|onnx)$/.test(new URL(url).pathname)), "Unexpected experimental download");
@@ -115,7 +115,7 @@ async function observe(page) {
 }
 
 export async function checkExperimental(browser, base, files, root) {
-  const reports = JSON.parse(await readFile(new URL("../backend/static/example-reports-v3.json",import.meta.url)));
+  const reports = JSON.parse(await readFile(new URL("../static/example-reports-v3.json",import.meta.url)));
   for (const mode of ["examples","workspace"]) {
     const context = await browser.createBrowserContext();
     const page = await context.newPage();

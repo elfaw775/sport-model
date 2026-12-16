@@ -839,8 +839,8 @@ def create_app(data_dir=None):
             "Content-Disposition": f'attachment; filename="{identifier}-{image_id}-annotations.png"',
         })
 
-    api.mount("/static", StaticFiles(directory=ROOT / "backend/static"), name="assets")
-    api.mount("/", StaticFiles(directory=ROOT / "backend/static", html=True), name="workstation")
+    api.mount("/static", StaticFiles(directory=ROOT / "frontend/static"), name="assets")
+    api.mount("/", StaticFiles(directory=ROOT / "frontend/static", html=True), name="workstation")
     return api
 
 

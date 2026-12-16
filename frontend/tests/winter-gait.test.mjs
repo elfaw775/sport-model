@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { horsePose, stride, contacts, crossing } from "../backend/static/winter-gait.js";
+import { horsePose, stride, contacts, crossing } from "../static/winter-gait.js";
 
 test("each supporting hoof travels with the snow through breakover", () => {
   for (const [index, [plant, duration, x]] of contacts.entries()) {

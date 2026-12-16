@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# 一键推送到 GitHub（需先在 GitHub 网页上创建一个空仓库，不要勾选 README）
+# 在仓库根目录初始化远端并首次推送到 GitHub（需先在 GitHub 网页上创建一个空仓库，不要勾选 README）
 #
 # 用法：
-#   ./deploy.sh https://github.com/<用户名>/<仓库名>.git
+#   ./frontend/legacy/deploy.sh https://github.com/<用户名>/<仓库名>.git
 #
 # 推送成功后：
 #   仓库 Settings → Pages → Build and deployment → Source 选 "GitHub Actions"
@@ -11,7 +11,7 @@ set -euo pipefail
 
 REMOTE="${1:-}"
 if [ -z "$REMOTE" ]; then
-  echo "用法: ./deploy.sh https://github.com/<用户名>/<仓库名>.git"
+  echo "用法: ./frontend/legacy/deploy.sh https://github.com/<用户名>/<仓库名>.git"
   exit 1
 fi
 

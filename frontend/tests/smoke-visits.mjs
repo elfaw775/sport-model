@@ -9,7 +9,7 @@ import puppeteer from "puppeteer-core";
 import {assertNoCatalogRequests, checkColdStart, checkExperimental, checkLayout} from "./check-pages-models.mjs";
 import { checkCaseViewer } from "./check-case-viewer.mjs";
 
-const root = fileURLToPath(new URL("../", import.meta.url));
+const root = fileURLToPath(new URL("../../", import.meta.url));
 const qaRoot = path.join(root, "work", "qa");
 await mkdir(qaRoot, { recursive: true });
 async function startTestService() {
@@ -288,7 +288,7 @@ try {
   const picker = await page.waitForSelector("#image-file");
   await picker.uploadFile(fixture("16-侧位.jpg"), fixture("23-LF-正位.jpg"));
   await visible("#image-preview");
-  const viewValues = () => page.$eval("#visit-form .view-row select", fields => fields.map(e => e.value));
+  const viewValues = () => page.$$eval("#visit-form .view-row select", fields => fields.map(e => e.value));
   assert.equal(await page.$eval(".image-drop winter-paddock", e => e.getClientRects().length), 0);
   await page.select('#visit-form [name="projection_1"]', "正位+斜位");
   await page.waitForFunction(() => !document.querySelector("#visit-form .view-list").textContent.includes("正在本机"));

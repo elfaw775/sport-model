@@ -14,7 +14,7 @@ async function offlineRegistry(t, body, pin) {
   const network = t.mock.method(globalThis, "fetch", url => assert.fail("Unexpected request " + url));
   t.after(() => assert.equal(network.mock.callCount(), 0));
   // Start with an empty registry cache for each simulated worker.
-  return import("../backend/pages/detectors.js?test=" + encodeURIComponent(t.name));
+  return import("../pages/detectors.js?test=" + encodeURIComponent(t.name));
 }
 
 test("a mismatched embedded catalog hash fails closed without an HTTP fallback", async t => {

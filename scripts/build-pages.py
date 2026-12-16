@@ -49,7 +49,7 @@ def model_pack(weights, manifests, enabled):
             package.writestr(zipfile.ZipInfo(file.name), file.read_bytes())
             info = package.getinfo(file.name)
             manifest["offset"] = info.header_offset + 30 + len(file.name.encode("ascii"))
-        for file in [ROOT / "backend/models/DINOv2-LICENSE.txt", ROOT / "backend/pages/ONNXRuntime-LICENSE.txt"]:
+        for file in [ROOT / "backend/models/DINOv2-LICENSE.txt", ROOT / "frontend/pages/ONNXRuntime-LICENSE.txt"]:
             package.writestr(zipfile.ZipInfo(file.name), file.read_bytes())
     return dict(name=name, bytes=target.stat().st_size, files=manifests)
 
@@ -125,9 +125,9 @@ def version_assets(output, version):
 
 def build(enable_v3=False):
     output = ROOT / "work/pages-build/sport-model"
-    legacy = ROOT / "out"
+    legacy = ROOT / "frontend/legacy/out"
     if not (legacy / "index.html").is_file():
-        raise SystemExit("Build the legacy Next.js export first (see README.md).")
+        raise SystemExit("Build frontend/legacy first with pnpm build (see docs/development.md).")
     if output.exists():
         if not (output / ".nojekyll").is_file():
             raise SystemExit(f"Previous output directory cannot be identified: {output}")
@@ -135,12 +135,12 @@ def build(enable_v3=False):
     output.mkdir(parents=True)
     (output / ".nojekyll").touch()
     shutil.copytree(legacy, output / "legacy")
-    static = ROOT / "backend/static"
+    static = ROOT / "frontend/static"
     exclude = ["index.html"] if enable_v3 else ["index.html", "example-reports-v3.json"]
     shutil.copytree(static, output / "static", ignore=shutil.ignore_patterns(*exclude))
     for name in ("boot.js", "detectors.js", "service-worker.js", "cases.js", "analysis.js", "review.js", "inference.js", "model-client.js",
                  "model-download.js", "model-pack.js", "layer-export.js"):
-        shutil.copy2(ROOT / "backend/pages" / name, output)
+        shutil.copy2(ROOT / "frontend/pages" / name, output)
     version = subprocess.check_output(["git", "rev-parse", "--short=12", "HEAD"], cwd=ROOT, text=True).strip()
     if enable_v3:
         version += '-v3'
@@ -154,7 +154,7 @@ def build(enable_v3=False):
     for name in ("ort.wasm.min.mjs", "ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm"):
         shutil.copy2(runtime / name, ort)
     package_models(output, ["v2", "v3"] if enable_v3 else ["v2"], sum(p.stat().st_size for p in ort.iterdir()))
-    shutil.copy2(ROOT / "backend/pages/ONNXRuntime-LICENSE.txt", ort / "LICENSE.txt")
+    shutil.copy2(ROOT / "frontend/pages/ONNXRuntime-LICENSE.txt", ort / "LICENSE.txt")
     vendor = output / "vendor"
     vendor.mkdir()
     fflate = ROOT / "node_modules/fflate"

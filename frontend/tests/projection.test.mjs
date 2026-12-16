@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {namedProjection, reconcileView} from "../backend/static/projection-fields.js";
-import {classifyProjection} from "../backend/static/projection.js";
+import {namedProjection, reconcileView} from "../static/projection-fields.js";
+import {classifyProjection} from "../static/projection.js";
 
 test("view names distinguish the exposure from lesion laterality", () => {
   for (const [name, expected] of [

@@ -66,9 +66,12 @@ def select_operating_point(predictions, labels):
 
 def shipped():
     from backend import detector
+    from backend.onnx_models import verified_session
     import numpy as np
-    session = detector._session(ROOT / "public/models/model-accurate.onnx",
-                                "2174b21e3a81b740a07d7369ef5677a91fc097ffd4beb92b0d832a421d0825cb")
+    session = verified_session(
+        ROOT / "frontend/legacy/public/models/model-accurate.onnx",
+        "2174b21e3a81b740a07d7369ef5677a91fc097ffd4beb92b0d832a421d0825cb",
+    )
     folder = WORK / "shipped"
     folder.mkdir(exist_ok=True)
     for split in ("val","test"):

@@ -16,7 +16,7 @@ from backend import detector, screening
 from backend.demo_library import demo_library
 
 EXAMPLES = (("18", "18-正位.jpg"), ("75", "75-正位 p1骨折.jpg"))
-OUTPUT = ROOT / "backend/static/example-reports.json"
+OUTPUT = ROOT / "frontend/static/example-reports.json"
 
 
 def reference_boxes(label, width, height):

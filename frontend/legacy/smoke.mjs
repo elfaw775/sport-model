@@ -3,9 +3,10 @@ import puppeteer from "puppeteer-core";
 import path from "node:path";
 import fs from "node:fs";
 
-const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const CHROME = process.env.CHROME_BIN || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const URL = process.env.TEST_URL || "http://127.0.0.1:8100/";
-const IMG = process.argv[2] || path.resolve(process.cwd(), "../datasets/sporthorse/images/test/56-正位.jpg");
+const root = path.resolve(import.meta.dirname, "../..");
+const IMG = process.argv[2] || path.join(root, "training/data/sporthorse_v2/images/test/56-正位.jpg");
 
 console.log("测试图片:", IMG, fs.existsSync(IMG) ? "✓" : "✗ 不存在");
 
@@ -63,9 +64,10 @@ try {
   console.log("\n----- 页面文本 -----");
   console.log(text.slice(0, 1500));
 
-  fs.mkdirSync("scripts", { recursive: true });
-  await page.screenshot({ path: "scripts/smoke.png" });
-  console.log("\n✅ 截图已保存: scripts/smoke.png");
+  const screenshot = path.join(root, "work/qa/legacy-viewer.png");
+  fs.mkdirSync(path.dirname(screenshot), { recursive: true });
+  await page.screenshot({ path: screenshot });
+  console.log("截图已保存", screenshot);
 } finally {
   await browser.close();
 }

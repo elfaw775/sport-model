@@ -1,0 +1,113 @@
+# 工作台开发与部署
+
+[项目主页](../README.md) · [本地运行](#本地运行) · [团队试用](#团队试用) · [测试与复现](#测试与复现) · [构建与发布](#构建与发布) · [模型下载](#模型下载)
+
+## 运行架构
+
+两种部署共用阅片、标注和报告界面。GitHub Pages 在浏览器里完成推理与存储，FastAPI 把同一套操作交给服务器。
+
+```mermaid
+flowchart TD
+    UI["frontend/static · 阅片、标注、报告"]
+    UI --> Web["frontend/pages · Pages 适配层"]
+    UI --> API["backend · FastAPI"]
+    Web --> Worker["Web Worker · ONNX Runtime Web"]
+    Web --> BrowserDB[("IndexedDB · 当前浏览器")]
+    API --> CPU["ONNX Runtime · CPU"]
+    API --> ServerDB[("SQLite · 服务主机")]
+    Registry["backend/models · 模型登记与权重"] --> CPU
+    Registry --> Build["scripts/build-pages.py · 校验与分片"]
+    Build --> Worker
+```
+
+### 代码入口
+
+| 要改什么 | 从这里开始 |
+| --- | --- |
+| 工作台与动效 | [共用界面](../frontend/static/app.js) · [阅片器](../frontend/static/viewer.js) · [逐片结果](../frontend/static/study-results.js) · [步态](../frontend/static/winter-gait.js) · [页顶冰晶](../frontend/static/frost.js) |
+| 模型版本与检查项目 | [注册表](../backend/models/registry.py) · [筛查参数](../backend/models/dinov2-fetlock-84.json) · [选择器](../frontend/static/model-picker.js) |
+| Pages 浏览器版 | [启动](../frontend/pages/boot.js) · [病例与 IndexedDB](../frontend/pages/cases.js) · [批量分析](../frontend/pages/analysis.js) · [推理线程](../frontend/pages/inference.js) |
+| FastAPI 服务版 | [接口与 SQLite](../backend/app.py) · [批量分析](../backend/analysis.py) · [后端测试](../backend/tests/) |
+| 数据、训练和复现 | [数据清单](../training/data/index_20261212.tsv) · [校验及训练命令](../training/data/README.md) · [训练归档](../training/README.md) |
+| 打包与发布 | [打包脚本](../scripts/build-pages.py) · [GitHub Actions](../.github/workflows/deploy.yml) · [旧版 Next.js 源码](../frontend/legacy/) |
+
+**存储范围**　Pages 版的原片、结果和病例只保存在当前浏览器的 IndexedDB。演示账号在同一浏览器内共享记录。FastAPI 版用 CPU 运行默认 V2，演示库默认位于 `var/cases.sqlite3`。多台设备须连接同一服务才能共享病例，浏览器记录不会自动同步过去。
+
+## 本地运行
+
+使用 Python 3.12。已有仓库可跳过克隆和切换目录两行。启动后打开[本地工作台](http://127.0.0.1:8765/#new)，用演示账号 `wangyiyi` 和密码 `wangyiyisportsHorse` 登录。
+
+```bash
+git clone https://github.com/elfaw775/sport-model.git
+cd sport-model
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r backend/requirements.txt
+python -m uvicorn backend.app:app --host 127.0.0.1 --port 8765
+```
+
+Windows PowerShell 建环境用 `py -3.12 -m venv .venv`，激活用 `.\.venv\Scripts\Activate.ps1`。上面的服务只监听本机。演示账号和 `SPORT_MODEL_DATA_DIR` 仅用于本地演示。
+
+## 团队试用
+
+一台主机运行 FastAPI，成员通过同一服务使用独立账号。原片、分析、标注、报告和账号都保存在该主机的 `team.sqlite3`。团队成员可以查看、修改和删除共享病例。报告分别记录草稿作者和签署人。遇到编辑冲突先复制未保存的内容，再刷新核对。
+
+在已安装依赖的环境里执行以下命令。若演示服务正在运行，先结束它以释放端口。首次创建账号时按提示输入密码，至少 12 个字符。账号与签署姓名均需唯一。
+
+```bash
+export SPORT_MODEL_TEAM_DIR="$HOME/equivision-private"
+python -m backend.team add reader01 "阅片人甲"
+python -m backend.team add reviewer02 "复核人乙"
+export SPORT_MODEL_ENABLE_V3=1
+python -m uvicorn backend.app:app --host 127.0.0.1 --port 8765
+```
+
+- 每次启动都保留 `SPORT_MODEL_TEAM_DIR`，缺失该变量会启动独立的演示版。Windows PowerShell 用 `$env:SPORT_MODEL_TEAM_DIR = "$HOME/equivision-private"`。不需要实验版时省略 V3 开关。开启后仍默认 V2，每次检查可主动选用 V3。
+- 使用 [成员命令](../backend/team.py) 管理账号。例如 `python -m backend.team disable reader01` 会撤销登录并保留病例。另有 `enable` 和 `passwd`。公开 Pages 的演示密码在私有库中无效。
+- 命令默认仅监听本机。跨设备访问时通过受限网络和 HTTPS 反向代理连接同一服务，保留外部主机名与协议，设置 `SPORT_MODEL_SECURE_COOKIE=1`。数据库放在服务器的持久化本地磁盘，避免网盘共享数据库文件。
+- 服务完成首次启动后，可在相同环境执行 `python scripts/backup_cases.py "$HOME/equivision-private/snapshot-01.sqlite3"`。[在线备份](../scripts/backup_cases.py) 校验完整性，保留原片和账号密码哈希，剔除会话，拒绝覆盖。将副本另存至受保护的独立介质。恢复时停服，在新建的私有目录中将备份命名为 `team.sqlite3`，切换目录变量后重启。成员须重新登录。
+
+## 测试与复现
+
+启用后端虚拟环境，使用 Node.js 22.15+ 和 pnpm 11.7。日常开发运行 `pnpm dev:workbench`。直接运行 `pnpm dev` 会打开历史 Next.js 查看器。
+
+```bash
+python -m pip install pytest==9.2.0 httpx==0.29.0
+pnpm install --frozen-lockfile
+pnpm test
+pnpm test:backend
+python -m unittest discover -s scripts/tests
+python -m unittest training.tests.test_carpus_data training.tests.test_carpus_probe
+python scripts/build-example-reports.py --check
+python scripts/evaluate_models.py
+node scripts/study-audit.mjs
+```
+
+- `pnpm test:visits` 使用 Chrome 和临时病例库跑完整流程。可通过 `CHROME_BIN` 和 `PYTHON` 指定可执行文件。[浏览器验收脚本](../frontend/tests/smoke-visits.mjs)
+- `python training/data/prepare_20261212.py` 校验两份数据包并解到 `work/datasets/20261212/`。腕片请读 `carpus_v1_confirmed`。YOLO 训练和整片研究分别建独立环境，保留现有数据划分。
+- 修改逐片结果结构时，同步检查两条分析路径、签署快照和导出。旧病例的顶层字段只代表主图，禁止用它们填充附图。
+
+## 构建与发布
+
+在已激活的虚拟环境中，从仓库根目录构建。先导出旧版查看器至 `frontend/legacy/out/`，再合并工作台、运行时、模型分片和样片。
+
+```bash
+NEXT_PUBLIC_BASE_PATH=/sport-model/legacy SPORT_MODEL_ENABLE_V3=1 pnpm build:pages
+python -m http.server 8766 --bind 127.0.0.1 --directory work/pages-build
+```
+
+打开 [Pages 本地预览](http://127.0.0.1:8766/sport-model/)。构建产物位于 `work/pages-build/sport-model/`，修改源码后重新生成。提交到面向 `main` 的 PR 时执行测试和构建，发布由 `main` 的工作流完成。
+
+预览站点运行时，可另开终端执行 `PAGES_SMOKE_URL=http://127.0.0.1:8766/sport-model/ pnpm test:visits`。旧版查看器单独挂在 [legacy/](https://elfaw775.github.io/sport-model/legacy/)，可用 `TEST_URL=http://127.0.0.1:8766/sport-model/legacy/ node frontend/legacy/smoke.mjs` 验收。
+
+## 模型下载
+
+首次在浏览器里运行 V2 需要下载约 141 MB 的模型和运行时。演示前可在「新建检查」页点「提前准备模型」。中途退出后，保留原浏览器的站点数据，从「待分析」打开原病例即可继续。模型清单随网页程序发布。
+
+单个分片连续 15 秒没有收到数据会重试，最多尝试 3 次。准备阶段收到浏览器超时报错、连续 90 秒无响应或满 3 分钟仍未就绪时，工作台会重启线程并自动重试一次，优先复用已缓存的分片和断点。第二轮再超时会停止，保留原病例。手动停止和已开始的影像推理不会触发自动重试。
+
+也可在新建检查页或待分析病例中点「导入离线模型包」，选择团队提供的 `EQUIVISION-V2-V3.zip` 原文件，无需解压。工作台网页仍需联网。包内只有模型、推理运行时和许可文件，不含病例。启用 V3 的 Pages 构建会生成 `work/EQUIVISION-V2-V3.zip`，网站不会重复托管这个文件。
+
+## 许可
+
+仓库尚未声明统一的项目许可证。第三方许可随组件提供，复用代码、权重或影像前请核对对应授权。[DINOv2 许可](../backend/models/DINOv2-LICENSE.txt) · [ONNX Runtime 许可](../frontend/pages/ONNXRuntime-LICENSE.txt)

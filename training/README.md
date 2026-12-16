@@ -9,10 +9,10 @@
 | 目标 | 入口 |
 | --- | --- |
 | 校验输入、分别准备两个关节的数据 | [十二月数据说明](data/README.md) · [逐片索引](data/index_20261212.tsv) |
-| 比较球节定位器与整片筛查 | 启用后端环境，在仓库根运行 `python scripts/evaluate_models.py`。[评测口径与结果](../README.md#如何读评测结果) |
+| 比较球节定位器与整片筛查 | 启用后端环境，在仓库根运行 `python scripts/evaluate_models.py`。[评测口径与结果](../docs/evaluation.md) |
 | 复核投照建议 | [训练脚本](scripts/train-projection.mjs) 文件头给出依赖和 `--check` 命令。只按文件名生成弱标签，测试时分别报告自动覆盖数和一致数。 |
 | 检查腕部结果稳定性 | [整片排序实验](data/README.md#腕关节整片筛查试验) |
-| 对照工作台实际运行的版本 | [推理说明](docs/使用说明.md) · [部署模型注册表](../backend/models/registry.py) · [共用界面](../backend/static/) |
+| 对照工作台实际运行的版本 | [推理说明](docs/使用说明.md) · [部署模型注册表](../backend/models/registry.py) · [共用界面](../frontend/static/) |
 
 本目录中的 `models/*.pt` 属于早期训练存档。工作台加载 [backend/models/](../backend/models/) 中校验过的 ONNX。旧版 Next.js 工具保留在 [legacy/](https://elfaw775.github.io/sport-model/legacy/)。训练、离线实验和工作台服务各用独立环境，尤其要分开训练依赖的 NumPy 1.x 与服务依赖的 NumPy 2.x。
 
@@ -85,7 +85,7 @@ python3 training/scripts/coco2yolo.py training/source/coco/instances_default.jso
 
 这次比较中，COCO 初始化的 YOLO11s 在 12 张测试片上的 mAP50 高于从 v1 微调的版本。分数门槛 0.15 时前者有 9 个误报框。少量测试片不足以判断不同初始化策略在新马匹上的效果。
 
-旧版 Next.js 查看器据此提供两个模型，位于 [public/models/](../public/models/) 下。
+旧版 Next.js 查看器据此提供两个模型，位于 [public/models/](../frontend/legacy/public/models/) 下。
 `model-fast.onnx`（yolo11n，10MB，默认）和 `model-accurate.onnx`（yolo11s，36MB）。
 
 > int8 量化试过：动态量化检测数从 4 掉到 1，静态量化（`quantize_onnx.py`，带校准）mAP 直接归零，

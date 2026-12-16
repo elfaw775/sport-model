@@ -1,4 +1,4 @@
-"""Boundary checks for the offline probe. Run python -m unittest scripts.test_probe_localization."""
+"""Boundary checks for the offline probe. Run python -m unittest scripts.tests.test_probe_localization."""
 import unittest
 from unittest.mock import Mock
 

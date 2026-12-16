@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { filmAnalysis, reportResults, reviewResultKeys, signalText } from "../backend/static/study-results.js";
-import { modelPicker } from "../backend/static/model-picker.js";
+import { filmAnalysis, reportResults, reviewResultKeys, signalText } from "../static/study-results.js";
+import { modelPicker } from "../static/model-picker.js";
 
 const screened = {screening:{predicted_positive:true, model:"screen", threshold:.4, score:.7}, detections:[]};
 const localized = {screening:{...screened.screening, predicted_positive:false, score:.1}, detections:[{score:.8}]};

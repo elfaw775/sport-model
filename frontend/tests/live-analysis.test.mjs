@@ -5,9 +5,9 @@ import {registerHooks} from "node:module";
 import test from "node:test";
 import {catalogPins} from "./catalog-fixture.mjs";
 
-const read = name => readFile(new URL("../" + name, import.meta.url));
+const read = name => readFile(new URL("../../" + name, import.meta.url));
 const hash = data => createHash("sha256").update(data).digest("hex");
-const examples = JSON.parse(await read("backend/static/example-reports.json"));
+const examples = JSON.parse(await read("frontend/static/example-reports.json"));
 const originals = await Promise.all(examples.map(row =>
   read("training/data/sporthorse_v2/images/" + (row.id === "18" ? "val/" : "test/") + row.filename)));
 assert.deepEqual(originals.map(hash), examples.map(row => row.image_sha256));
@@ -30,9 +30,9 @@ const hooks = registerHooks({
     return next(name, context);
   }
 });
-const {handleCases} = await import("../backend/pages/cases.js");
-const {readingGuide} = await import("../backend/static/reading-guide.js");
-const {exportReview} = await import("../backend/pages/review.js");
+const {handleCases} = await import("../pages/cases.js");
+const {readingGuide} = await import("../static/reading-guide.js");
+const {exportReview} = await import("../pages/review.js");
 hooks.deregister();
 
 // Only expose the single read/write record operations used by these two endpoints.
