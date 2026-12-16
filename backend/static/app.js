@@ -309,6 +309,79 @@ async function attachFiles(record, files, projections, quality) {
   return "";
 }
 
+// This control belongs to the signed-in intake form. Browsing never selects a film.
+function bindSampleReel(form) {
+  const toggle = form.querySelector("#sample-toggle");
+  const panel = form.querySelector("#sample-reel");
+  const strip = panel.querySelector(".sample-picker");
+  const before = panel.querySelector(".sample-prev");
+  const after = panel.querySelector(".sample-next");
+  function updateArrows() {
+    before.disabled = strip.scrollLeft <= 1;
+    after.disabled = strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 1;
+  }
+  function expand(open) {
+    panel.hidden = !open;
+    toggle.setAttribute("aria-expanded", String(open));
+    if (!open) return;
+    for (const img of strip.querySelectorAll("img:not([src])")) img.src = img.dataset.src;
+    updateArrows();
+  }
+  toggle.onclick = () => expand(panel.hidden);
+  panel.addEventListener("keydown", event => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      expand(false);
+      toggle.focus();
+      return;
+    }
+    const item = event.target.closest("[data-sample]");
+    if (!item || event.altKey || event.metaKey || event.ctrlKey) return;
+    const next = {ArrowLeft:item.previousElementSibling, ArrowRight:item.nextElementSibling,
+      Home:strip.firstElementChild, End:strip.lastElementChild}[event.key];
+    if (next) {
+      event.preventDefault();
+      next.focus();
+      next.scrollIntoView({block:"nearest", inline:"nearest"});
+    }
+  });
+  function step(direction) {
+    const [a,b] = strip.children;
+    const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
+    strip.scrollBy({left:direction * (b.offsetLeft - a.offsetLeft), behavior});
+  }
+  before.onclick = () => step(-1);
+  after.onclick = () => step(1);
+  strip.addEventListener("scroll", updateArrows, {passive:true});
+  new ResizeObserver(updateArrows).observe(strip);
+  // Let touch screens scroll natively. Capture a mouse drag only after it leaves click tolerance.
+  let drag;
+  strip.addEventListener("pointerdown", event => {
+    if (event.pointerType === "mouse" && event.button === 0) {
+      drag = {id:event.pointerId, x:event.clientX, left:strip.scrollLeft};
+    }
+  });
+  strip.addEventListener("pointermove", event => {
+    if (event.pointerId !== drag?.id || !(event.buttons & 1)) return;
+    const dx = event.clientX - drag.x;
+    if (!strip.hasPointerCapture(event.pointerId)) {
+      if (Math.abs(dx) < 5) return;
+      strip.setPointerCapture(event.pointerId);
+    }
+    strip.scrollLeft = drag.left - dx;
+  });
+  strip.onpointerup = strip.onpointercancel = strip.onlostpointercapture = () => { drag = null; };
+  // Leave horizontal trackpad gestures, zoom and page scrolling at either end native.
+  strip.addEventListener("wheel", event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
+    const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? strip.clientWidth : 1;
+    const x = strip.scrollLeft;
+    strip.scrollLeft += event.deltaY * scale;
+    if (strip.scrollLeft !== x) event.preventDefault();
+  }, {passive:false});
+  return () => expand(false);
+}
+
 function createVisit() {
   const selected = consumeSelection();
   const featured = [
@@ -319,7 +392,7 @@ function createVisit() {
   ];
   const sampleChoices = featured.map(({id, file, alias, projection, caption}) => `
     <button type="button" class="sample-choice" data-id="${id}" data-sample="${alias || file}" data-projection="${projection}" aria-pressed="false">
-      <img loading="lazy" decoding="async" alt="" src="./api/demo-images/${file}">
+      <img draggable="false" decoding="async" alt="" data-src="./api/demo-images/${file}">
       <span><strong>${id} 号</strong><small>${caption || projection}</small></span>
     </button>`).join("");
   // Decoration loads separately so it cannot hold up the intake form.
@@ -338,10 +411,18 @@ function createVisit() {
         </div>
         <div class="file-status">${icon("image")}<span class="file-title" aria-live="polite">尚未选择影像</span>
           <button type="button" class="text-button" id="clear-image" hidden>清除所选影像</button></div>
-        <section id="featured-samples" aria-labelledby="sample-picker-title">
-          <div class="sample-picker-head"><h3 id="sample-picker-title">选择体验样片</h3>
+        <section id="featured-samples" aria-labelledby="sample-toggle">
+          <div class="sample-picker-head">
+            <button type="button" id="sample-toggle" aria-expanded="false" aria-controls="sample-reel">
+              ${icon("image")}选择体验样片<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
             <a id="quick-examples" href="./static/examples.html" target="_blank" rel="noopener">快速展示 · 2 份预计算报告 ↗</a></div>
-          <div class="sample-picker">${sampleChoices}</div></section>
+          <div id="sample-reel" hidden>
+            <button type="button" class="sample-prev" aria-label="向前滚动样片"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+            <div class="sample-picker" role="group" aria-label="球节体验样片">${sampleChoices}</div>
+            <button type="button" class="sample-next" aria-label="向后滚动样片"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+          </div>
+        </section>
       </section>
       <section class="intake-settings"><h2>检查信息</h2>
         <label>马匹名称 / 编号<input id="horse-name" name="horse_name" maxlength="80" required placeholder="例如：追风 或 H-001"></label>
@@ -396,6 +477,7 @@ function createVisit() {
   const getViews = bindViews(form, () => scope.current()?.site === "球节");
   const input = form.elements.image;
   const draw = byId("draw-sample");
+  const closeReel = bindSampleReel(form);
   const recommendations = form.querySelectorAll("[data-sample]");
   const clear = byId("clear-image");
   const title = form.querySelector(".file-title");
@@ -406,11 +488,12 @@ function createVisit() {
     const localFiles = input.files.length > 0 && !currentSample;
     const samplesAvailable = scope.current()?.site === "球节";
     draw.disabled = Boolean(request) || localFiles || !samplesAvailable;
+    if (!samplesAvailable) closeReel();
     byId("featured-samples").hidden = !samplesAvailable;
     draw.querySelector("span").textContent = currentSample ? "换一张样片" : "随机抽取样片";
     for (const button of recommendations) {
       const selected = currentSample && (button.dataset.sample === currentSample.filename ||
-        button.querySelector("img").src === new URL(currentSample.url, document.baseURI).href);
+        new URL(button.querySelector("img").dataset.src, document.baseURI).href === new URL(currentSample.url, document.baseURI).href);
       button.setAttribute("aria-pressed", String(Boolean(selected)));
     }
     clear.hidden = input.files.length === 0;
@@ -420,7 +503,8 @@ function createVisit() {
       submit.querySelector("span").textContent = currentSample ? "用此样片新建检查" : "上传影像";
     }
   }
-  input.addEventListener("change", () => {
+  input.addEventListener("change", event => {
+    if (input.files.length && !event.detail?.sample) closeReel();
     request?.abort();
     request = null;
     if (suggestedName && horseName.value === suggestedName) horseName.value = "";
