@@ -72,7 +72,7 @@ async function checkLoginHorse(page) {
   await motion(true);
 }
 
-async function checkPagesRecovery(page, base) {
+async function checkPagesRecovery(page, base, guestMode) {
   const state = {attempts:0, completed:0, failureSeen:false};
   const errors = [];
   page.on("pageerror", error=>errors.push(error.message));
@@ -89,6 +89,11 @@ async function checkPagesRecovery(page, base) {
     Worker.prototype.postMessage = function(message,...rest) {
       if (message?.type === "analyze") {
         window.__recordInference("request");
+        if (window.__pauseNextAnalysis) {
+          window.__pauseNextAnalysis = false;
+          window.__releaseAnalysis = () => post.call(this,message,...rest);
+          return;
+        }
         if (++count === 2 && !sessionStorage.getItem("qa-second-film-failed")) {
           sessionStorage.setItem("qa-second-film-failed","true");
           window.__recordInference("failure");
@@ -114,22 +119,14 @@ async function checkPagesRecovery(page, base) {
     const html=reply.headers.get("content-type")?.includes("html");
     return {status:reply.status,data:html?await reply.text():await reply.json().catch(()=>null)};
   },route,method,payload);
-  await page.goto(base);
-  await visible('[name="username"]');
-  await page.select('[name="username"]',"wangyiyi");
-  await page.type('[name="password"]',"wangyiyisportsHorse");
-  await click('#login-form button[type="submit"]');
-  await visible("#visit-form");
-  // Pin a public primary sample through the same UI used in the exhibition.
-  await click('[data-sample="16-侧位.jpg"]');
-  await page.locator('#visit-form [name="horse_name"]').fill("发布验收：第二张影像失败后恢复");
-  await page.select('#visit-form [name="projection"]',"侧位");
-  if (!await page.$eval('#visit-form [name="quality_confirmed"]',e=>e.checked)) await click('#visit-form [name="quality_confirmed"]');
-  await click('#visit-form button[type="submit"]');
-  await visible("#analyze-form");
-  const route=await page.evaluate(()=>"./api/cases/"+location.hash.split("/").at(-1));
-  await click("#viewer-upload");
-  await page.$eval('#attach-form input[type="file"]',async input=>{
+  const demoLogin = async () => {
+    await visible('[name="username"]');
+    await page.select('[name="username"]',"wangyiyi");
+    await page.type('[name="password"]',"wangyiyisportsHorse");
+    await click('#login-form button[type="submit"]');
+    await visible("#visit-form");
+  };
+  const syntheticImage = (selector, name) => page.$eval(selector,async (input,filename)=>{
     const canvas=document.createElement("canvas");
     canvas.width=128; canvas.height=128;
     const context=canvas.getContext("2d");
@@ -137,10 +134,55 @@ async function checkPagesRecovery(page, base) {
     context.fillStyle="#aaa";context.fillRect(19,23,60,94);
     const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
     const data=new DataTransfer();
-    data.items.add(new File([blob],"qa-synthetic.png",{type:"image/png"}));
+    data.items.add(new File([blob],filename,{type:"image/png"}));
     input.files=data.files;
     input.dispatchEvent(new Event("change",{bubbles:true}));
-  });
+  },name);
+  const primaryName = guestMode ? "qa-synthetic-primary.png" : "16-侧位.jpg";
+  const sampleCase = async label => {
+    if (guestMode) await syntheticImage('#visit-form input[type="file"]',primaryName);
+    else await click('[data-sample="16-侧位.jpg"]');
+    await visible("#image-preview");
+    await page.locator('#visit-form [name="horse_name"]').fill(label);
+    await page.select('#visit-form [name="projection"]',"侧位");
+    if (!await page.$eval('#visit-form [name="quality_confirmed"]',e=>e.checked)) await click('#visit-form [name="quality_confirmed"]');
+    await click('#visit-form button[type="submit"]');
+    await visible("#analyze-form");
+    return page.evaluate(()=>"./api/cases/"+location.hash.split("/").at(-1));
+  };
+  const unreachable = async r => {
+    for (const suffix of ["","/images/primary","/report/download"]) {
+      assert.equal((await mutate(r+suffix)).status,404,r+suffix);
+    }
+    assert.equal((await mutate(r,"PATCH",{comment:"should be rejected"})).status,404);
+  };
+  await page.goto(base);
+  let memberCase;
+  if (guestMode) {
+    // Populate the other workspace before entering as guest, then return via the signed example.
+    await visible("#login-form");
+    assert.equal((await mutate("./api/me")).status,401);
+    await demoLogin();
+    memberCase = await sampleCase("成员区隔离检查");
+    assert.match(memberCase,/EV-000001$/);
+    await click("#logout");
+    await page.goto(new URL("./static/examples.html#18",base).href);
+    await click('.example-actions a[href="../#new"]');
+    await visible("#demo-entry-form");
+    assert.equal(new URL(page.url()).hash,"#new");
+    assert.equal((await mutate("./api/me")).status,401,"Opening a sample cannot implicitly sign in");
+    await status("#demo-entry-form","不用于诊断");
+    await click('#demo-entry-form button[type="submit"]');
+    await visible("#visit-form");
+    assert.equal(new URL(page.url()).hash,"#new");
+    assert.equal((await mutate("./api/me")).data.browser_guest,true);
+    assert.deepEqual((await mutate("./api/cases")).data,[]);
+    await unreachable(memberCase);
+  } else await demoLogin();
+  const route = await sampleCase("发布验收：第二张影像失败后恢复");
+  if (guestMode) assert.match(route,/GV-000001$/);
+  await click("#viewer-upload");
+  await syntheticImage('#attach-form input[type="file"]',"qa-synthetic.png");
   await page.select('#attach-form [name="projection"]',"正位");
   if (!await page.$eval('#attach-form [name="quality_confirmed"]',e=>e.checked)) await click('#attach-form [name="quality_confirmed"]');
   await click('#attach-form button[type="submit"]');
@@ -181,19 +223,51 @@ async function checkPagesRecovery(page, base) {
   await visible("#download-report");
   const report=await mutate(route+"/report/download");
   assert.equal(report.status,200);
-  assert.ok(report.data.includes("16-侧位.jpg") && report.data.includes("qa-synthetic.png") && report.data.includes(findings));
+  assert.ok(report.data.includes(primaryName) && report.data.includes("qa-synthetic.png") && report.data.includes(findings));
   const signed=(await mutate(route+"?include_signed_evidence=true")).data;
   assert.equal(signed.status,"reviewed");
   assert.equal(signed.signed_evidence.images.length,2);
   await click("#archive-visit");
   await page.waitForFunction(async r=>Boolean((await (await fetch(r)).json()).archived_at),{},route);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),page.viewport().width);
+  if (guestMode) {
+    assert.match(report.data,/本机演示访客（非临床）/);
+    // The guest's existing ONNX request may finish after switching accounts, but must not commit.
+    await page.goto(new URL("./#new",base).href);
+    await visible("#visit-form");
+    const pending = await sampleCase("切换工作区期间分析");
+    await page.evaluate(()=>{window.__pauseNextAnalysis=true;});
+    const inFlight = mutate(pending+"/analyze","POST");
+    await page.waitForFunction(()=>Boolean(window.__releaseAnalysis));
+    await click("#logout");
+    await demoLogin();
+    await unreachable(route);
+    assert.equal((await mutate("./api/cases")).data.length,1);
+    await page.evaluate(()=>window.__releaseAnalysis());
+    const stale = await inFlight;
+    assert.equal(stale.status,409);
+    assert.match(stale.data.detail,/工作区已切换/);
+    const wrongWorkspace = await page.evaluate(async ()=>{
+      const response=await fetch("./api/visits",{method:"POST",headers:{"Content-Type":"application/json","X-Equivision-Workspace":"local-guest"},body:JSON.stringify({horse_name:"不应进入成员区"})});
+      return response.status;
+    });
+    assert.equal(wrongWorkspace,409);
+    assert.equal((await mutate(memberCase)).data.horse_name,"成员区隔离检查");
+    await click("#logout");
+    await click('#demo-entry-form button[type="submit"]');
+    await visible("#visit-form");
+    assert.equal((await mutate(pending)).data.status,"uploaded");
+    assert.equal((await mutate(route+"/report/download")).status,200);
+    await unreachable(memberCase);
+    console.log(`Guest isolation, explicit entry and stale analysis checked at ${page.viewport().width}px.`);
+  }
   assert.deepEqual(errors,[]);
   console.log(`Pages recovery passed: ${page.viewport().width}px, browser ONNX for 3 films, 1 intentional failure; draft, retry, signed export and archive verified.`);
 }
 
 const pagesURL = process.env.PAGES_SMOKE_URL;
-const recoveryOnly = process.env.PAGES_RECOVERY_ONLY === "1";
+const guestMode = process.env.PAGES_GUEST_DEMO === "1";
+const recoveryOnly = guestMode || process.env.PAGES_RECOVERY_ONLY === "1";
 if (recoveryOnly && !pagesURL) throw new Error("Set PAGES_SMOKE_URL to the packaged workbench URL");
 // Allow for a cold public download of both models before running the visit flow.
 const modelTimeout = pagesURL ? 600000 : 60000;
@@ -210,7 +284,28 @@ try {
       try {
         const recoveryPage = await context.newPage();
         await recoveryPage.setViewport({width,height});
-        await checkPagesRecovery(recoveryPage, base);
+        await checkPagesRecovery(recoveryPage, base, guestMode);
+      } finally {await context.close();}
+    }
+    if (guestMode && process.env.PRIVATE_GUEST_SMOKE_URL) {
+      const context = await browser.createBrowserContext();
+      try {
+        const page = await context.newPage();
+        for (const [width,height] of [[1440,960],[390,844]]) {
+          await page.setViewport({width,height});
+          await page.goto(process.env.PRIVATE_GUEST_SMOKE_URL);
+          await page.waitForSelector("#login-form",{visible:true});
+          assert.equal(await page.$("#demo-entry-form"),null);
+          const [cases,attempt,routeExists] = await page.evaluate(async ()=>[
+            (await fetch("./api/cases")).status,
+            (await fetch("./api/demo-entry",{method:"POST"})).status,
+            Object.hasOwn((await (await fetch("./openapi.json")).json()).paths,"/api/demo-entry")
+          ]);
+          assert.equal(cases,401);
+          assert.ok(attempt === 404 || attempt === 405);
+          assert.equal(routeExists,false);
+        }
+        console.log("Private FastAPI requires sign-in and has no guest entry or endpoint at both viewports.");
       } finally {await context.close();}
     }
   } else {

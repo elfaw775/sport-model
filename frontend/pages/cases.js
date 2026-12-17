@@ -4,10 +4,10 @@ import { analyzeImages, commitAnalysis, analysisFor, caseSlot } from "./analysis
 import { editReview, exportReview } from "./review.js";
 import { exportLayer } from "./layer-export.js";
 
-const dbName = "equivision-pages-cases-v1:" + new URL(self.registration.scope).pathname;
+const scope = new URL(self.registration.scope).pathname;
 const running = new Set();
 const projections = ["正位", "侧位", "斜位", "正位+侧位", "正位+斜位", "背内侧-掌外侧斜位", "背外侧-掌内侧斜位", "其他"];
-let connection;
+const connections = new Map();
 
 function fail(status, message) {
   throw Object.assign(new Error(message), { status });
@@ -33,20 +33,20 @@ function idb(request) {
   });
 }
 
-async function database() {
-  if (!connection) {
-    const open = indexedDB.open(dbName, 1);
+async function database(name) {
+  if (!connections.has(name)) {
+    const open = indexedDB.open(name, 1);
     open.onupgradeneeded = () => open.result.createObjectStore("cases", { keyPath: "number", autoIncrement: true });
-    connection = idb(open).then(db => {
-      db.onversionchange = () => { db.close(); connection = undefined; };
+    connections.set(name,idb(open).then(db => {
+      db.onversionchange = () => { db.close(); connections.delete(name); };
       return db;
-    }).catch(error => { connection = undefined; throw error; });
+    }).catch(error => { connections.delete(name); throw error; }));
   }
-  return connection;
+  return connections.get(name);
 }
 
-async function transact(mode, operation) {
-  const db = await database();
+async function transact(name, mode, operation) {
+  const db = await database(name);
   const tx = db.transaction("cases", mode);
   const settled = new Promise(resolve => {
     tx.oncomplete = () => resolve(null);
@@ -65,11 +65,11 @@ async function transact(mode, operation) {
   }
 }
 
-const formattedId = number => "EV-" + String(number).padStart(6, "0");
+const formattedId = (number, guest) => (guest ? "GV-" : "EV-") + String(number).padStart(6, "0");
 
-function publicCase(record, includeEvidence = false) {
+function publicCase(record, includeEvidence, guest) {
   const { number, evidence_revision, signed_evidence, images, ...detail } = record;
-  const id = formattedId(number);
+  const id = formattedId(number, guest);
   const primary = images[0] || {};
   const imageUrl = imageId => new URL("api/cases/" + id + "/images/" + imageId, self.registration.scope).pathname;
   const publicImages = source => source.images.map(({blob, removed_annotations, ...image}) => ({
@@ -89,22 +89,11 @@ function publicCase(record, includeEvidence = false) {
   return result;
 }
 
-async function readRecord(store, number) {
+async function readRecord(store, number, guest) {
   const record = await idb(store.get(number));
   if (!record) fail(404, "未找到此病例");
-  record.id = formattedId(number);
+  record.id = formattedId(number, guest);
   return record;
-}
-
-// Read the latest record, apply a synchronous mutation, and write in the same transaction.
-// Decoding an image or running the models must complete before opening this transaction.
-function update(number, change) {
-  return transact("readwrite", async store => {
-    const record = await readRecord(store, number);
-    change(record);
-    await idb(store.put(record));
-    return publicCase(record);
-  });
 }
 
 function textField(value, maxLength, required = false) {
@@ -183,7 +172,24 @@ function attach(record, image) {
 
 const json = (data, status = 200) => Response.json(data, {status, headers: {"Cache-Control": "no-store"}});
 
-export async function handleCases(request, route, user, runInference) {
+export async function handleCases(request, route, user, runInference, assertSession = async () => {}) {
+  const guest = user.browser_guest === true;
+  // Named demo members retain their existing shared database unchanged.
+  const dbName = (guest ? "equivision-pages-guest-cases-v1:" : "equivision-pages-cases-v1:") + scope;
+  const transaction = (mode, operation) => transact(dbName, mode, operation);
+  const read = (store, number) => readRecord(store, number, guest);
+  const project = (record, includeEvidence = false) => publicCase(record, includeEvidence, guest);
+  // Write only to this request's workspace and only if its session is still current.
+  const write = async operation => {
+    await assertSession();
+    return transaction("readwrite", operation);
+  };
+  const update = (number, change) => write(async store => {
+    const record = await read(store, number);
+    change(record);
+    await idb(store.put(record));
+    return project(record);
+  });
   const path = route.split("?")[0];
   const [, , resource, identifier, ...parts] = path.split("/");
   const { method } = request;
@@ -203,24 +209,25 @@ export async function handleCases(request, route, user, runInference) {
         if (data.has("detector")) record.pending_detector = spec.key;
         attach(record, await inspectUpload(data));
       }
-      record.number = await transact("readwrite", store => idb(store.add(record)));
-      return json(publicCase(record), 201);
+      record.number = await write(store => idb(store.add(record)));
+      return json(project(record), 201);
     }
     if (resource === "cases" && method === "GET") {
-      const rows = await transact("readonly", store => idb(store.getAll()));
-      return json(rows.reverse().map(row => publicCase(row)));
+      const rows = await transaction("readonly", store => idb(store.getAll()));
+      return json(rows.reverse().map(row => project(row)));
     }
     fail(404, "未找到此操作");
   }
   const number = Number(identifier.slice(3));
-  if (resource !== "cases" || !Number.isSafeInteger(number) || number <= 0 || formattedId(number) !== identifier) {
+  if (resource !== "cases" || !Number.isSafeInteger(number) || number <= 0 || formattedId(number, guest) !== identifier) {
     fail(404, "未找到此病例");
   }
   const query = new URL(request.url).searchParams;
   const [action, imageId, imageAction] = parts;
+  const runningKey = dbName + identifier;
   if (method === "GET") {
-    const record = await transact("readonly", store => readRecord(store, number));
-    if (!parts.length) return json(publicCase(record, query.get("include_signed_evidence") === "true"));
+    const record = await transaction("readonly", store => read(store, number));
+    if (!parts.length) return json(project(record, query.get("include_signed_evidence") === "true"));
     if ((action === "image" && parts.length === 1) || (action === "images" && parts.length === 2)) {
       const image = record.images.find(im => im.id === (action === "image" ? "primary" : imageId));
       if (!image) fail(404, "未找到此影像");
@@ -232,8 +239,8 @@ export async function handleCases(request, route, user, runInference) {
     return exportReview(record, parts);
   }
   if (!parts.length && method === "DELETE") {
-    await transact("readwrite", async store => {
-      await readRecord(store, number);
+    await write(async store => {
+      await read(store, number);
       await idb(store.delete(number));
     });
     return new Response(null, { status: 204 });
@@ -253,10 +260,10 @@ export async function handleCases(request, route, user, runInference) {
   if (action === "analyze-samples" && method === "POST") return new Response(null, {status:204});
   if (action === "analyze" && method === "POST") {
     if (parts.length > 2 || (parts.length === 2 && !imageId)) fail(404, "定位器路径无效");
-    if (running.has(number)) fail(409, "本病例正在分析，请稍后查看。");
-    running.add(number);
+    if (running.has(runningKey)) fail(409, "本病例正在分析，请稍后查看。");
+    running.add(runningKey);
     try {
-      const current = await transact("readonly", store => readRecord(store, number));
+      const current = await transaction("readonly", store => read(store, number));
       if (!current.images.length) fail(409, "请先上传用于分析的影像");
       if (current.status !== "uploaded") fail(409, "本病例已有分析结果");
       // The URL selects a model for the entire batch. No key = slot default.
@@ -264,7 +271,7 @@ export async function handleCases(request, route, user, runInference) {
       const batch = await analyzeImages(current, spec, runInference);
       return json(await update(number, record => commitAnalysis(record, batch)));
     } finally {
-      running.delete(number);
+      running.delete(runningKey);
     }
   }
   if (parts.length === 1 && method === "POST") {
@@ -274,7 +281,7 @@ export async function handleCases(request, route, user, runInference) {
     }));
     if (action === "images") {
       const data = await request.formData();
-      const slot = await transact("readonly", async store => caseSlot(await readRecord(store, number)));
+      const slot = await transaction("readonly", async store => caseSlot(await read(store, number)));
       const spec = await validateUpload(data, slot);
       if (spec.slot_id !== slot) fail(422, "影像与病例的检查项目不匹配。");
       const image = await inspectUpload(data);
@@ -282,6 +289,6 @@ export async function handleCases(request, route, user, runInference) {
     }
   }
   const body = method === "DELETE" ? null : await request.json();
-  const record = await update(number, r => editReview(r, parts, method, body, query, user, publicCase));
+  const record = await update(number, r => editReview(r, parts, method, body, query, user, project));
   return json(record, method === "POST" && imageAction === "measurements" ? 201 : 200);
 }

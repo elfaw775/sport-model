@@ -2,6 +2,7 @@ import {handleCases} from "./cases.js";
 
 const site = new URL(self.registration.scope);
 const sessionKey = new URL("session", site);
+const guest = {username:"local-guest", display_name:"本机演示访客（非临床）", browser_guest:true};
 const team = {wangyiyi:"王一伊", zhushijia:"朱诗嘉", alimire:"阿里米热", liqihang:"李其杭"};
 let sampleLibrary;
 
@@ -55,22 +56,39 @@ async function dispatch(request, route, clientId) {
   const method = request.method;
   if (route === "/api/login-options" && method === "GET") return Response.json(team);
   const session = await caches.open("equivision-demo-session" + site.pathname);
+  const currentSession = async () => {
+    const saved = await (await session.match(sessionKey))?.json();
+    return saved && saved.expires > Date.now() ? saved : null;
+  };
+  const saveSession = async user => {
+    await session.put(sessionKey, Response.json({user, id:crypto.randomUUID(), expires:Date.now()+8*3600000}));
+    return Response.json(user);
+  };
+  const guard = (saved, identity) => saved && saved.user.username === identity.user.username &&
+    (saved.id ?? saved.expires) === (identity.id ?? identity.expires);
+  if (route === "/api/demo-entry" && method === "POST") {
+    if (await currentSession()) return error("请先退出当前工作区，再进入本机演示。",409);
+    return saveSession(guest);
+  }
   if (route === "/api/login" && method === "POST") {
     const {username, password} = await request.json();
     if (!Object.hasOwn(team, username) || password !== username + "sportsHorse") return error("账号或密码不正确",401);
     const user = {username, display_name:team[username]};
-    await session.put(sessionKey, Response.json({user, expires:Date.now()+8*3600000}));
-    return Response.json(user);
+    return saveSession(user);
   }
+  const saved = await currentSession();
+  const workspace = request.headers.get("X-Equivision-Workspace");
+  if (workspace !== null && saved && workspace !== saved.user.username) return error("本机工作区已切换，请刷新后重试。",409);
   if (route === "/api/logout" && method === "POST") {
     await session.delete(sessionKey);
     return new Response(null,{status:204});
   }
-  const saved = await (await session.match(sessionKey))?.json();
-  if (!saved || saved.expires <= Date.now()) return error("请先登录工作台",401);
+  if (!saved) return error("请先登录工作台",401);
   if (route === "/api/me" && method === "GET") return Response.json(saved.user);
   if (method === "GET" && (route === "/api/demo-images" || route.startsWith("/api/demo-images/"))) return samples(route);
-  return handleCases(request, route, saved.user, (blob, key, progress) => inference(clientId, blob, key, progress));
+  return handleCases(request, route, saved.user, (blob, key, progress) => inference(clientId, blob, key, progress), async () => {
+    if (!guard(await currentSession(), saved)) throw Object.assign(new Error("本机工作区已切换，未保存此次操作。请刷新后重试。"), {status:409});
+  });
 }
 
 self.addEventListener("fetch", event => {

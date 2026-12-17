@@ -116,6 +116,13 @@ function notify(message) {
 }
 
 async function api(path, options = {}) {
+  // A stale tab must not send case edits or logout to the newly selected
+  // browser workspace. This marker never enters the FastAPI deployment.
+  if (browserDemo && user) {
+    const headers = new Headers(options.headers);
+    headers.set("X-Equivision-Workspace", user.username);
+    options = {...options,headers};
+  }
   const response = await fetch(path, {cache:"no-store", ...options});
   const data = await response.json().catch(() => null);
   if (response.ok) return data;
@@ -186,14 +193,14 @@ function login() {
     </section>
     <section class="card login-card">
       <div class="login-card-brand"><span class="tile-icon">${icon("mark")}</span><div><strong>运动马研究中心</strong><small>影像辅助诊疗工作台</small></div></div>
+      ${browserDemo ? `<form id="demo-entry-form" aria-describedby="demo-entry-description"><button class="primary wide" type="submit">一键进入本机演示 ${icon("arrow")}</button><p id="demo-entry-description" class="sub">仅保存在此浏览器，不用于诊断。与成员演示记录分开，请勿上传真实病例。</p>${errorBox}</form>` : ""}
       <h2>成员登录</h2>
       <p class="sub">${browserDemo ? "病例保存在本机浏览器，演示账号共享记录。" : "复核报告将使用登录成员姓名签署。"}</p>
       <form id="login-form"><label>账号${usernameField}</label><label>密码<input name="password" type="password" autocomplete="current-password" required placeholder="请输入密码"></label><p class="error" role="alert" hidden></p><button class="primary wide" type="submit">登录工作台 ${icon("arrow")}</button></form>
       ${members.length ? '<p class="credentials">团队试用密码：小写拼音账号后加 <code>sportsHorse</code>，注意大写 H。<br>' + (browserDemo ? '<a href="./legacy/">查看旧版检测记录</a>' : '四位成员共享就诊记录，复核按登录姓名署名。') + '</p>' : ''}
     </section></div>`;
-  const form = byId("login-form");
-  action(form,"正在登录…",async (active) => {
-    await api("./api/login",json(Object.fromEntries(new FormData(form))));
+  const signIn = async (route, options, active) => {
+    await api(route,options);
     const identity = await api("./api/me");
     if (active()) {
       user = identity;
@@ -202,7 +209,11 @@ function login() {
       if (!location.hash) history.replaceState(null, "", "#new");
       render();
     }
-  });
+  };
+  const form = byId("login-form");
+  action(form,"正在登录…",active => signIn("./api/login",json(Object.fromEntries(new FormData(form))),active));
+  const demo = byId("demo-entry-form");
+  if (demo) action(demo,"正在进入演示…",active => signIn("./api/demo-entry",{method:"POST"},active));
 }
 
 const escape = escapeHTML;
@@ -614,7 +625,7 @@ function editVisit(record, saved) {
 function deleteVisits(records, complete) {
   const single = records.length === 1;
   openDialog(`<span class="delete-symbol">${icon("trash")}</span><h2 id="dialog-title">删除 ${records.length} 条就诊记录？</h2>
-    <p class="sub">${single ? escape(records[0].horse_name) + " · " + escape(records[0].id) : escape(records.slice(0,3).map(record=>record.id).join("、")) + (records.length>3?" 等":"")}<br>所选记录的影像、备注、模型结果和复核意见将一起删除。${browserDemo ? "删除会影响本浏览器中的所有成员。" : (user?.private_team || Object.keys(loginOptions).length) ? "删除对所有团队成员生效。" : ""}此操作不可撤销。</p>
+    <p class="sub">${single ? escape(records[0].horse_name) + " · " + escape(records[0].id) : escape(records.slice(0,3).map(record=>record.id).join("、")) + (records.length>3?" 等":"")}<br>所选记录的影像、备注、模型结果和复核意见将一起删除。${browserDemo ? (user?.browser_guest ? "只删除本机访客演示记录。" : "删除会影响本浏览器中的所有成员。") : (user?.private_team || Object.keys(loginOptions).length) ? "删除对所有团队成员生效。" : ""}此操作不可撤销。</p>
     <form id="delete-form">${errorBox}<div class="dialog-actions"><button class="secondary" type="button" id="cancel-delete" autofocus>取消</button><button class="danger" type="submit" id="confirm-delete">确认删除 ${records.length} 条</button></div></form>`,"cancel-delete");
   const form = byId("delete-form");
   action(form,"正在删除…",async active=>{
@@ -710,7 +721,9 @@ function archive(records) {
     ["待人工复核",records.filter(r=>r.status==="analyzed").length],
     ["归档记录",records.filter(r=>r.archived_at).length]
   ];
-  const description = browserDemo ? "本浏览器保存的检查与归档报告，同一浏览器内的四位成员可共同查看。" :
+  const description = browserDemo ? (user?.browser_guest
+    ? "本机演示访客的检查和归档，与成员演示记录分开。仅保存在此浏览器，不用于诊断。"
+    : "本浏览器保存的检查与归档报告，同一浏览器内的四位成员可共同查看。") :
     (user?.private_team || Object.keys(loginOptions).length) ? "连接本服务的团队成员共享就诊记录、检查影像和归档报告。" : "集中管理就诊记录、检查影像和归档报告。";
   page.innerHTML = heading("历史记录",description,newLink) + `
     <dl class="ledger-counts" aria-label="工作台概览">${stats.map(([title,count])=>`<div><dt>${title}</dt><dd>${count}</dd></div>`).join("")}</dl>
@@ -857,7 +870,7 @@ function detail(record) {
   const base = casePath(record.id);
   const analyzed = ["analyzed", "reviewed"].includes(record.status);
   const signed = record.status === "reviewed";
-  const creator = Object.hasOwn(loginOptions, record.created_by) ? loginOptions[record.created_by] : record.created_by;
+  const creator = user?.browser_guest ? user.display_name : (Object.hasOwn(loginOptions, record.created_by) ? loginOptions[record.created_by] : record.created_by);
   const hasImage = record.has_image;
   const stage = signed ? (record.archived_at ? 6 : 5) : analyzed ? 2 : 1;
   selectNav(navRoute(record));
@@ -1090,11 +1103,11 @@ async function render() {
   document.body.classList.toggle("reading", !!user && /^#(?:case|report)\//.test(location.hash));
   byId("navigation").hidden = byId("identity").hidden = !user;
   byId("display-name").textContent = user?.display_name || "";
-  if (!browserDemo) {
-    const status = document.querySelector(".top .research");
-    if (status) status.innerHTML = "<i></i> " + (user?.private_team
-      ? "团队共享 · 病例保存在服务器" : "研究原型");
-  }
+  const research = document.querySelector(".top .research");
+  if (research && browserDemo) research.lastChild.textContent = user?.browser_guest
+    ? " 本机演示访客 · 不用于诊断" : " 浏览器演示 · 病例保存在本机";
+  if (research && !browserDemo) research.innerHTML = "<i></i> " + (user?.private_team
+    ? "团队共享 · 病例保存在服务器" : "研究原型");
   page.setAttribute("aria-busy","false");
   if (!user) { login(); return; }
   if (!location.hash) history.replaceState(null, "", "#new");
