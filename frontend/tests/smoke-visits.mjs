@@ -72,7 +72,203 @@ async function checkLoginHorse(page) {
   await motion(true);
 }
 
+async function checkPagesRecovery(page, base, guestMode) {
+  const state = {attempts:0, completed:0, failureSeen:false};
+  const errors = [];
+  page.on("pageerror", error=>errors.push(error.message));
+  await page.exposeFunction("__recordInference", event => {
+    if (event === "request") state.attempts++;
+    else if (event === "completed") state.completed++;
+    else if (event === "failure") state.failureSeen = true;
+  });
+  // Fail exactly the second film at the worker transport; all other model
+  // requests (including preparation) still execute the packaged ONNX worker.
+  await page.evaluateOnNewDocument(() => {
+    const post = Worker.prototype.postMessage;
+    let count = 0;
+    Worker.prototype.postMessage = function(message,...rest) {
+      if (message?.type === "analyze") {
+        window.__recordInference("request");
+        if (window.__pauseNextAnalysis) {
+          window.__pauseNextAnalysis = false;
+          window.__releaseAnalysis = () => post.call(this,message,...rest);
+          return;
+        }
+        if (++count === 2 && !sessionStorage.getItem("qa-second-film-failed")) {
+          sessionStorage.setItem("qa-second-film-failed","true");
+          window.__recordInference("failure");
+          queueMicrotask(() => this.dispatchEvent(new MessageEvent("message", {
+            data:{id:message.id,error:"QA: deliberate second-film interruption"}
+          })));
+          return;
+        }
+        this.addEventListener("message", function completed({data}) {
+          if (data?.id !== message.id || data.stage) return;
+          if (data.result) window.__recordInference("completed");
+          this.removeEventListener("message",completed);
+        });
+      }
+      return post.call(this,message,...rest);
+    };
+  });
+  const visible = (selector, timeout = 15000) => page.waitForSelector(selector,{visible:true,timeout});
+  const click = async selector => {await visible(selector);await page.click(selector);};
+  const status = (selector, phrase) => page.waitForFunction((s,t)=>document.querySelector(s)?.textContent.includes(t),{timeout:150000},selector,phrase);
+  const mutate = (route,method="GET",payload) => page.evaluate(async (r,m,p)=>{
+    const reply=await fetch(r,{method:m,headers:p?{"Content-Type":"application/json"}:undefined,body:p?JSON.stringify(p):undefined});
+    const html=reply.headers.get("content-type")?.includes("html");
+    return {status:reply.status,data:html?await reply.text():await reply.json().catch(()=>null)};
+  },route,method,payload);
+  const demoLogin = async () => {
+    await visible('[name="username"]');
+    await page.select('[name="username"]',"wangyiyi");
+    await page.type('[name="password"]',"wangyiyisportsHorse");
+    await click('#login-form button[type="submit"]');
+    await visible("#visit-form");
+  };
+  const syntheticImage = (selector, name) => page.$eval(selector,async (input,filename)=>{
+    const canvas=document.createElement("canvas");
+    canvas.width=128; canvas.height=128;
+    const context=canvas.getContext("2d");
+    context.fillStyle="#222";context.fillRect(0,0,128,128);
+    context.fillStyle="#aaa";context.fillRect(19,23,60,94);
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
+    const data=new DataTransfer();
+    data.items.add(new File([blob],filename,{type:"image/png"}));
+    input.files=data.files;
+    input.dispatchEvent(new Event("change",{bubbles:true}));
+  },name);
+  const primaryName = guestMode ? "qa-synthetic-primary.png" : "16-侧位.jpg";
+  const sampleCase = async label => {
+    if (guestMode) await syntheticImage('#visit-form input[type="file"]',primaryName);
+    else await click('[data-sample="16-侧位.jpg"]');
+    await visible("#image-preview");
+    await page.locator('#visit-form [name="horse_name"]').fill(label);
+    await page.select('#visit-form [name="projection"]',"侧位");
+    if (!await page.$eval('#visit-form [name="quality_confirmed"]',e=>e.checked)) await click('#visit-form [name="quality_confirmed"]');
+    await click('#visit-form button[type="submit"]');
+    await visible("#analyze-form");
+    return page.evaluate(()=>"./api/cases/"+location.hash.split("/").at(-1));
+  };
+  const unreachable = async r => {
+    for (const suffix of ["","/images/primary","/report/download"]) {
+      assert.equal((await mutate(r+suffix)).status,404,r+suffix);
+    }
+    assert.equal((await mutate(r,"PATCH",{comment:"should be rejected"})).status,404);
+  };
+  await page.goto(base);
+  let memberCase;
+  if (guestMode) {
+    // Populate the other workspace before entering as guest, then return via the signed example.
+    await visible("#login-form");
+    assert.equal((await mutate("./api/me")).status,401);
+    await demoLogin();
+    memberCase = await sampleCase("成员区隔离检查");
+    assert.match(memberCase,/EV-000001$/);
+    await click("#logout");
+    await page.goto(new URL("./static/examples.html#18",base).href);
+    await click('.example-actions a[href="../#new"]');
+    await visible("#demo-entry-form");
+    assert.equal(new URL(page.url()).hash,"#new");
+    assert.equal((await mutate("./api/me")).status,401,"Opening a sample cannot implicitly sign in");
+    await status("#demo-entry-form","不用于诊断");
+    await click('#demo-entry-form button[type="submit"]');
+    await visible("#visit-form");
+    assert.equal(new URL(page.url()).hash,"#new");
+    assert.equal((await mutate("./api/me")).data.browser_guest,true);
+    assert.deepEqual((await mutate("./api/cases")).data,[]);
+    await unreachable(memberCase);
+  } else await demoLogin();
+  const route = await sampleCase("发布验收：第二张影像失败后恢复");
+  if (guestMode) assert.match(route,/GV-000001$/);
+  await click("#viewer-upload");
+  await syntheticImage('#attach-form input[type="file"]',"qa-synthetic.png");
+  await page.select('#attach-form [name="projection"]',"正位");
+  if (!await page.$eval('#attach-form [name="quality_confirmed"]',e=>e.checked)) await click('#attach-form [name="quality_confirmed"]');
+  await click('#attach-form button[type="submit"]');
+  await page.waitForFunction(async r=>(await (await fetch(r)).json()).images.length===2,{},route);
+  await visible('#analyze-form button[type="submit"]');
+  await click('#analyze-form button[type="submit"]');
+  await status("#analysis-state","可重试");
+  assert.deepEqual(state,{attempts:2,completed:1,failureSeen:true});
+  const failed = (await mutate(route)).data;
+  assert.equal(failed.status,"uploaded");
+  assert.ok(failed.images.every(image=>!image.analysis),"No successful first film may leak out");
+  assert.equal(await page.$("#open-report,#confirm-report,#archive-visit,#download-report"),null);
+  for(const [tail,method,body] of [["/review","POST",{findings:"未完成",conclusion:"",revision:0}],["/archive","POST"],["/report/download","GET"]]){
+    assert.equal((await mutate(route+tail,method,body)).status,409,tail);
+  }
+  await click("#open-early-draft");
+  await status("#record-dialog","未取得 AI 结果不代表阴性");
+  const findings = "第二张未完成时记录人工所见；不作为 AI 结果。";
+  await page.locator('#early-draft-form [name="findings"]').fill(findings);
+  await click('#early-draft-form button[type="submit"]');
+  await status("#early-draft-form","草稿已保存");
+  await click("#close-early-draft");
+  await page.reload();
+  await click("#open-early-draft");
+  assert.equal(await page.$eval('#early-draft-form [name="findings"]',el=>el.value),findings);
+  await click("#close-early-draft");
+  await click('#analyze-form button[type="submit"]');
+  await status("#analysis-state","分析完成 2/2");
+  assert.deepEqual(state,{attempts:4,completed:3,failureSeen:true},"Retry must run both films");
+  const analyzed=(await mutate(route)).data;
+  assert.equal(analyzed.status,"analyzed");
+  assert.ok(analyzed.images.every(image=>image.analysis?.source==="browser-live" && /^[a-f0-9]{64}$/.test(image.analysis.sha256)));
+  assert.equal((await mutate(route+"/report/download")).status,409);
+  await click("#open-report");
+  await visible("#confirm-report");
+  assert.equal(await page.$eval('#report-form [name="findings"]',el=>el.value),findings);
+  await click("#confirm-report");
+  await visible("#download-report");
+  const report=await mutate(route+"/report/download");
+  assert.equal(report.status,200);
+  assert.ok(report.data.includes(primaryName) && report.data.includes("qa-synthetic.png") && report.data.includes(findings));
+  const signed=(await mutate(route+"?include_signed_evidence=true")).data;
+  assert.equal(signed.status,"reviewed");
+  assert.equal(signed.signed_evidence.images.length,2);
+  await click("#archive-visit");
+  await page.waitForFunction(async r=>Boolean((await (await fetch(r)).json()).archived_at),{},route);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),page.viewport().width);
+  if (guestMode) {
+    assert.match(report.data,/本机演示访客（非临床）/);
+    // The guest's existing ONNX request may finish after switching accounts, but must not commit.
+    await page.goto(new URL("./#new",base).href);
+    await visible("#visit-form");
+    const pending = await sampleCase("切换工作区期间分析");
+    await page.evaluate(()=>{window.__pauseNextAnalysis=true;});
+    const inFlight = mutate(pending+"/analyze","POST");
+    await page.waitForFunction(()=>Boolean(window.__releaseAnalysis));
+    await click("#logout");
+    await demoLogin();
+    await unreachable(route);
+    assert.equal((await mutate("./api/cases")).data.length,1);
+    await page.evaluate(()=>window.__releaseAnalysis());
+    const stale = await inFlight;
+    assert.equal(stale.status,409);
+    assert.match(stale.data.detail,/工作区已切换/);
+    const wrongWorkspace = await page.evaluate(async ()=>{
+      const response=await fetch("./api/visits",{method:"POST",headers:{"Content-Type":"application/json","X-Equivision-Workspace":"local-guest"},body:JSON.stringify({horse_name:"不应进入成员区"})});
+      return response.status;
+    });
+    assert.equal(wrongWorkspace,409);
+    assert.equal((await mutate(memberCase)).data.horse_name,"成员区隔离检查");
+    await click("#logout");
+    await click('#demo-entry-form button[type="submit"]');
+    await visible("#visit-form");
+    assert.equal((await mutate(pending)).data.status,"uploaded");
+    assert.equal((await mutate(route+"/report/download")).status,200);
+    await unreachable(memberCase);
+    console.log(`Guest isolation, explicit entry and stale analysis checked at ${page.viewport().width}px.`);
+  }
+  assert.deepEqual(errors,[]);
+  console.log(`Pages recovery passed: ${page.viewport().width}px, browser ONNX for 3 films, 1 intentional failure; draft, retry, signed export and archive verified.`);
+}
+
 const pagesURL = process.env.PAGES_SMOKE_URL;
+const guestMode = process.env.PAGES_GUEST_DEMO === "1";
+const recoveryOnly = guestMode || process.env.PAGES_RECOVERY_ONLY === "1";
+if (recoveryOnly && !pagesURL) throw new Error("Set PAGES_SMOKE_URL to the packaged workbench URL");
 // Allow for a cold public download of both models before running the visit flow.
 const modelTimeout = pagesURL ? 600000 : 60000;
 const service = pagesURL ? null : await startTestService();
@@ -82,6 +278,37 @@ try {
   browser = await puppeteer.launch({executablePath: process.env.CHROME_BIN ||
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", headless: true,
     protocolTimeout: modelTimeout + 60000, defaultViewport: {width: 1440,height: 960}});
+  if (recoveryOnly) {
+    for (const [width,height] of [[1440,960],[390,844]]) {
+      const context = await browser.createBrowserContext();
+      try {
+        const recoveryPage = await context.newPage();
+        await recoveryPage.setViewport({width,height});
+        await checkPagesRecovery(recoveryPage, base, guestMode);
+      } finally {await context.close();}
+    }
+    if (guestMode && process.env.PRIVATE_GUEST_SMOKE_URL) {
+      const context = await browser.createBrowserContext();
+      try {
+        const page = await context.newPage();
+        for (const [width,height] of [[1440,960],[390,844]]) {
+          await page.setViewport({width,height});
+          await page.goto(process.env.PRIVATE_GUEST_SMOKE_URL);
+          await page.waitForSelector("#login-form",{visible:true});
+          assert.equal(await page.$("#demo-entry-form"),null);
+          const [cases,attempt,routeExists] = await page.evaluate(async ()=>[
+            (await fetch("./api/cases")).status,
+            (await fetch("./api/demo-entry",{method:"POST"})).status,
+            Object.hasOwn((await (await fetch("./openapi.json")).json()).paths,"/api/demo-entry")
+          ]);
+          assert.equal(cases,401);
+          assert.ok(attempt === 404 || attempt === 405);
+          assert.equal(routeExists,false);
+        }
+        console.log("Private FastAPI requires sign-in and has no guest entry or endpoint at both viewports.");
+      } finally {await context.close();}
+    }
+  } else {
   const page = await browser.newPage();
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
@@ -367,6 +594,21 @@ try {
   await formSubmit("#edit-form"); await findText("同事接诊，补片待复核");
   await attach("23-LF-正位.jpg");
   const measurements = await checkCaseViewer(page, second);
+  await click("#open-early-draft");
+  await findText("未取得 AI 结果不代表阴性");
+  const earlyFindings = "先阅原片，等待辅助分析。";
+  await page.locator('#early-draft-form [name="findings"]').fill(earlyFindings);
+  assert.equal(await page.$("#confirm-report"), null);
+  assert.equal(await page.$("#archive-visit"), null);
+  assert.equal(await page.$("#download-report"), null);
+  await formSubmit("#early-draft-form");
+  await findText("草稿已保存");
+  assert.equal((await detail(second)).report.findings, earlyFindings);
+  await click("#close-early-draft");
+  await page.reload();
+  await click("#open-early-draft");
+  assert.equal(await page.$eval('#early-draft-form [name="findings"]', el=>el.value),earlyFindings);
+  await click("#close-early-draft");
   await formSubmit("#analyze-form");
   await waitForAnalysis();
   const result = (await records()).find(record => record.id === second);
@@ -426,6 +668,7 @@ try {
   }
   await click(`#queue-list a[href="#report/${second}"]`);
   await visible("#report-form");
+  assert.equal(await page.$eval('#report-form [name="findings"]', el=>el.value),earlyFindings);
   await checkScreening(result, '.model-summary[data-film="primary"]');
   await checkScreening(secondary, '.model-summary[data-film="1"]');
   const findings = "已逐张核对主片与附片，距离和角度已记录。";
@@ -707,6 +950,7 @@ try {
   else if (pagesURL) await checkRelease(page, base);
   assert.deepEqual(errors, []);
   console.log("PASS: random draw and replacement from 84 films, shared visits, primary-film review with and without candidate boxes, all four reading-guide branches and legacy records, two-film comparison, annotations, live inference, signatures, archive, search and mobile layout.");
+  }
 } finally {
   try { await browser?.close(); }
   finally { await service?.close(); }

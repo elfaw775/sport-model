@@ -116,6 +116,13 @@ function notify(message) {
 }
 
 async function api(path, options = {}) {
+  // A stale tab must not send case edits or logout to the newly selected
+  // browser workspace. This marker never enters the FastAPI deployment.
+  if (browserDemo && user) {
+    const headers = new Headers(options.headers);
+    headers.set("X-Equivision-Workspace", user.username);
+    options = {...options,headers};
+  }
   const response = await fetch(path, {cache:"no-store", ...options});
   const data = await response.json().catch(() => null);
   if (response.ok) return data;
@@ -186,14 +193,14 @@ function login() {
     </section>
     <section class="card login-card">
       <div class="login-card-brand"><span class="tile-icon">${icon("mark")}</span><div><strong>运动马研究中心</strong><small>影像辅助诊疗工作台</small></div></div>
+      ${browserDemo ? `<form id="demo-entry-form" aria-describedby="demo-entry-description"><button class="primary wide" type="submit">一键进入本机演示 ${icon("arrow")}</button><p id="demo-entry-description" class="sub">仅保存在此浏览器，不用于诊断。与成员演示记录分开，请勿上传真实病例。</p>${errorBox}</form>` : ""}
       <h2>成员登录</h2>
       <p class="sub">${browserDemo ? "病例保存在本机浏览器，演示账号共享记录。" : "复核报告将使用登录成员姓名签署。"}</p>
       <form id="login-form"><label>账号${usernameField}</label><label>密码<input name="password" type="password" autocomplete="current-password" required placeholder="请输入密码"></label><p class="error" role="alert" hidden></p><button class="primary wide" type="submit">登录工作台 ${icon("arrow")}</button></form>
       ${members.length ? '<p class="credentials">团队试用密码：小写拼音账号后加 <code>sportsHorse</code>，注意大写 H。<br>' + (browserDemo ? '<a href="./legacy/">查看旧版检测记录</a>' : '四位成员共享就诊记录，复核按登录姓名署名。') + '</p>' : ''}
     </section></div>`;
-  const form = byId("login-form");
-  action(form,"正在登录…",async (active) => {
-    await api("./api/login",json(Object.fromEntries(new FormData(form))));
+  const signIn = async (route, options, active) => {
+    await api(route,options);
     const identity = await api("./api/me");
     if (active()) {
       user = identity;
@@ -202,7 +209,11 @@ function login() {
       if (!location.hash) history.replaceState(null, "", "#new");
       render();
     }
-  });
+  };
+  const form = byId("login-form");
+  action(form,"正在登录…",active => signIn("./api/login",json(Object.fromEntries(new FormData(form))),active));
+  const demo = byId("demo-entry-form");
+  if (demo) action(demo,"正在进入演示…",active => signIn("./api/demo-entry",{method:"POST"},active));
 }
 
 const escape = escapeHTML;
@@ -614,7 +625,7 @@ function editVisit(record, saved) {
 function deleteVisits(records, complete) {
   const single = records.length === 1;
   openDialog(`<span class="delete-symbol">${icon("trash")}</span><h2 id="dialog-title">删除 ${records.length} 条就诊记录？</h2>
-    <p class="sub">${single ? escape(records[0].horse_name) + " · " + escape(records[0].id) : escape(records.slice(0,3).map(record=>record.id).join("、")) + (records.length>3?" 等":"")}<br>所选记录的影像、备注、模型结果和复核意见将一起删除。${browserDemo ? "删除会影响本浏览器中的所有成员。" : (user?.private_team || Object.keys(loginOptions).length) ? "删除对所有团队成员生效。" : ""}此操作不可撤销。</p>
+    <p class="sub">${single ? escape(records[0].horse_name) + " · " + escape(records[0].id) : escape(records.slice(0,3).map(record=>record.id).join("、")) + (records.length>3?" 等":"")}<br>所选记录的影像、备注、模型结果和复核意见将一起删除。${browserDemo ? (user?.browser_guest ? "只删除本机访客演示记录。" : "删除会影响本浏览器中的所有成员。") : (user?.private_team || Object.keys(loginOptions).length) ? "删除对所有团队成员生效。" : ""}此操作不可撤销。</p>
     <form id="delete-form">${errorBox}<div class="dialog-actions"><button class="secondary" type="button" id="cancel-delete" autofocus>取消</button><button class="danger" type="submit" id="confirm-delete">确认删除 ${records.length} 条</button></div></form>`,"cancel-delete");
   const form = byId("delete-form");
   action(form,"正在删除…",async active=>{
@@ -710,7 +721,9 @@ function archive(records) {
     ["待人工复核",records.filter(r=>r.status==="analyzed").length],
     ["归档记录",records.filter(r=>r.archived_at).length]
   ];
-  const description = browserDemo ? "本浏览器保存的检查与归档报告，同一浏览器内的四位成员可共同查看。" :
+  const description = browserDemo ? (user?.browser_guest
+    ? "本机演示访客的检查和归档，与成员演示记录分开。仅保存在此浏览器，不用于诊断。"
+    : "本浏览器保存的检查与归档报告，同一浏览器内的四位成员可共同查看。") :
     (user?.private_team || Object.keys(loginOptions).length) ? "连接本服务的团队成员共享就诊记录、检查影像和归档报告。" : "集中管理就诊记录、检查影像和归档报告。";
   page.innerHTML = heading("历史记录",description,newLink) + `
     <dl class="ledger-counts" aria-label="工作台概览">${stats.map(([title,count])=>`<div><dt>${title}</dt><dd>${count}</dd></div>`).join("")}</dl>
@@ -794,10 +807,46 @@ function enableAttachment(form, record, onSaved) {
   });
 }
 
+function earlyDraftLabel(record) {
+  return record.report?.revision ? "继续人工草稿" : "先写人工草稿";
+}
+
+function earlyDraftButton(record) {
+  return `<button type="button" id="open-early-draft" class="secondary">${icon("book")} ${earlyDraftLabel(record)}</button>`;
+}
+
+function openEarlyDraft(record) {
+  const report = record.report || {};
+  let version = report.revision || 0;
+  openDialog(`<h2 id="dialog-title">人工报告草稿</h2><p class="dim">${escape(record.id)} · ${escape(record.horse_name)}</p>
+    <p>当前仅记录人工阅片所见。未取得 AI 结果不代表阴性，须完成分析并核对证据后才能签署。</p>
+    <form id="early-draft-form">${reportFields(report.findings, report.conclusion)}
+      <p class="dim" role="status">${escape(draftStatus(report))}</p>${errorBox}
+      <div class="dialog-actions"><button type="button" class="secondary" id="close-early-draft">返回阅片</button>
+      <button type="submit" class="primary">保存草稿</button></div></form>`, "close-early-draft");
+  const form = byId("early-draft-form");
+  const close = byId("close-early-draft");
+  action(form,"正在保存…",async active => {
+    close.disabled = true;
+    try {
+      const updated = await api(casePath(record.id) + "/report", {...json({...reportText(form),revision:version}),method:"PUT"});
+      if (!active() || !form.isConnected) return;
+      version = updated.report.revision;
+      record.report = updated.report;
+      form.querySelector('[role="status"]').textContent = draftStatus(updated.report, "草稿已保存");
+      const entry = byId("open-early-draft");
+      if (entry) entry.innerHTML = icon("book") + " " + earlyDraftLabel(record);
+    } catch (error) {
+      if (error.status === 409) throw new Error(formatError(error) + " 本次文字仍在输入框中，请先复制，再返回阅片并刷新核对最新草稿。");
+      throw error;
+    } finally { close.disabled = false; }
+  });
+}
+
 function analysisSummary(record, analyzed, signed, slot) {
   const count = record.images.length;
   if (!analyzed && !exams.available(slot)) {
-    return '<section class="case-result-strip analysis-failed" id="analysis-summary"><p role="alert">暂时没有与本病例匹配的模型，请核对检查项目或刷新页面。</p></section>';
+    return `<section class="case-result-strip analysis-failed" id="analysis-summary"><p role="alert">暂时没有与本病例匹配的模型，请核对检查项目或刷新页面。</p>${earlyDraftButton(record)}</section>`;
   }
   const primaryBoxes = filmAnalysis(record, record.images[0])?.detections?.length;
   const completed = analyzed && record.images.filter(image => filmAnalysis(record, image)).length;
@@ -805,7 +854,7 @@ function analysisSummary(record, analyzed, signed, slot) {
   const action = analyzed
     ? `<nav class="reading-actions" aria-label="阅片操作">${signed ? "" : `<button type="button" id="go-to-primary" class="primary">${primaryAction}</button>`}
        <a href="${reportLink(record.id)}" id="open-report" class="${signed ? "primary" : "secondary"}">${icon("book")} ${signed ? "查看复核报告" : record.report?.revision ? "继续复核报告" : "编写复核报告"}</a></nav>`
-    : `<form id="analyze-form">${exams.detectorField(slot, record.pending_detector, {saved:true})}<button class="primary" type="submit">${icon("scan")} 开始分析</button>${errorBox}</form>`;
+    : `<form id="analyze-form">${exams.detectorField(slot, record.pending_detector, {saved:true})}<button class="primary" type="submit">${icon("scan")} 开始分析</button>${errorBox}</form>${earlyDraftButton(record)}`;
   return `<section class="case-result-strip ${analyzed ? "" : "awaiting-analysis"}" id="analysis-summary" aria-label="阅片提示">
     <div><div class="result-meta"><b>${analyzed ? "阅片提示" : escape(slot.site + " · " + slot.lesion)}</b>
       <span id="analysis-state" role="status">${analyzed ? `分析完成 ${completed}/${count} 张 · ${escape(dateText(record.analyzed_at))}` : "待分析"}</span></div>
@@ -821,7 +870,7 @@ function detail(record) {
   const base = casePath(record.id);
   const analyzed = ["analyzed", "reviewed"].includes(record.status);
   const signed = record.status === "reviewed";
-  const creator = Object.hasOwn(loginOptions, record.created_by) ? loginOptions[record.created_by] : record.created_by;
+  const creator = user?.browser_guest ? user.display_name : (Object.hasOwn(loginOptions, record.created_by) ? loginOptions[record.created_by] : record.created_by);
   const hasImage = record.has_image;
   const stage = signed ? (record.archived_at ? 6 : 5) : analyzed ? 2 : 1;
   selectNav(navRoute(record));
@@ -853,6 +902,7 @@ function detail(record) {
   if (form) exams.watchDetector(form);
   const summary = byId("analysis-summary");
   if (form) bindModelTools(form, summary);
+  byId("open-early-draft")?.addEventListener("click", () => openEarlyDraft(record));
   if (hasImage) unmountViewer = mountViewer(byId("viewer-host"), record, {
     api, site:slot?.site, onUpload:add, reviewButton:byId("go-to-primary"),
     resultsHost:byId("film-results"), onSelect:analyzed ? bindSummary(summary, record, escapeHTML) : null,
@@ -904,10 +954,24 @@ function detail(record) {
     }
     if (active()) {
       detail(updated);
-      window.scrollTo(0,0);
+      if (!dialog.open) window.scrollTo(0,0);
       notify("分析完成，请核对原片与模型结果。");
     }
   });
+}
+
+function reportFields(findings = "", conclusion = "") {
+  return `<label>影像所见（选填）<textarea name="findings" rows="4" maxlength="4000" placeholder="记录不同投照位观察到的影像特征、位置与测量情况">${escape(findings)}</textarea></label>
+    <label>复核结论（选填）<textarea name="conclusion" rows="3" maxlength="2000" placeholder="记录人工判断及需要进一步核查的内容">${escape(conclusion)}</textarea></label>`;
+}
+
+function reportText(form) {
+  const {findings, conclusion} = form.elements;
+  return {findings:findings.value.trim(),conclusion:conclusion.value.trim()};
+}
+
+function draftStatus(report, label = "最近保存") {
+  return report.updated_at ? `${label} · ${report.author} · ${dateText(report.updated_at)}` : "草稿可保存，下次打开时继续编辑。";
 }
 
 function reportPage(record) {
@@ -931,9 +995,8 @@ function reportPage(record) {
     <div class="report-signature">${icon("check")} ${escape(record.reviewer)} 已确认 <time>${escape(dateText(record.reviewed_at))}</time></div>
     ${record.signed_evidence ? "" : '<p class="dim">历史报告依据当前留存的病例资料整理。</p>'}
     <a href="${casePath(record.id)}/report/download" class="secondary" id="download-report" download>下载签署报告（HTML）</a></section>` : `<form id="report-form">
-    <label>影像所见（选填）<textarea name="findings" rows="4" maxlength="4000" placeholder="记录不同投照位观察到的影像特征、位置与测量情况">${escape(priorFindings)}</textarea></label>
-    <label>复核结论（选填）<textarea name="conclusion" rows="3" maxlength="2000" placeholder="记录人工判断及需要进一步核查的内容">${escape(priorConclusion)}</textarea></label>
-    <p class="dim" id="draft-status" role="status">${report.updated_at ? "最近保存 · "+escape(report.author)+" · "+escape(dateText(report.updated_at)) : "草稿可保存，下次打开时继续编辑。"}</p>
+    ${reportFields(priorFindings, priorConclusion)}
+    <p class="dim" id="draft-status" role="status">${escape(draftStatus(report))}</p>
     ${errorBox}<div class="report-buttons"><button class="secondary" type="submit" id="save-report-draft">保存草稿</button><button class="primary" id="confirm-report" type="submit">${icon("check")} 确认复核</button></div></form>`;
   page.innerHTML = `<header class="clinical-page-head"><div><a class="back-link" href="${caseLink(record.id)}">‹ 返回阅片</a><div class="case-heading">
     <h1>人工复核报告</h1><code>${escape(record.id)}</code></div></div>${signed ? (record.archived_at ? '<a href="#dashboard" class="secondary">查找历史记录</a>' : archiveButton) : ""}</header>
@@ -956,7 +1019,7 @@ function reportPage(record) {
   if (!form) return;
   let version = report.revision || 0;
   const save = async (confirm) => {
-    const findings = form.elements.findings.value.trim(), conclusion = form.elements.conclusion.value.trim();
+    const {findings,conclusion} = reportText(form);
     const body = {findings,conclusion,revision:version};
     if (confirm) {
       body.annotation_revision = record.annotation_revision || 0;
@@ -977,7 +1040,7 @@ function reportPage(record) {
     const updated = await api(casePath(record.id)+(confirm?"/review":"/report"),{...json(body),method:confirm?"POST":"PUT"});
     if (!form.isConnected) return;
     if (confirm) { await render(); window.scrollTo(0,0); notify("复核人及签署时间已记录。"); }
-    else { version=updated.report.revision; byId("draft-status").textContent="草稿已保存 · "+updated.report.author+" · "+dateText(updated.report.updated_at); }
+    else { version=updated.report.revision; byId("draft-status").textContent=draftStatus(updated.report, "草稿已保存"); }
   };
   form.addEventListener("submit",async event => {
     event.preventDefault();
@@ -1040,11 +1103,11 @@ async function render() {
   document.body.classList.toggle("reading", !!user && /^#(?:case|report)\//.test(location.hash));
   byId("navigation").hidden = byId("identity").hidden = !user;
   byId("display-name").textContent = user?.display_name || "";
-  if (!browserDemo) {
-    const status = document.querySelector(".top .research");
-    if (status) status.innerHTML = "<i></i> " + (user?.private_team
-      ? "团队共享 · 病例保存在服务器" : "研究原型");
-  }
+  const research = document.querySelector(".top .research");
+  if (research && browserDemo) research.lastChild.textContent = user?.browser_guest
+    ? " 本机演示访客 · 不用于诊断" : " 浏览器演示 · 病例保存在本机";
+  if (research && !browserDemo) research.innerHTML = "<i></i> " + (user?.private_team
+    ? "团队共享 · 病例保存在服务器" : "研究原型");
   page.setAttribute("aria-busy","false");
   if (!user) { login(); return; }
   if (!location.hash) history.replaceState(null, "", "#new");
