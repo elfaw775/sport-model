@@ -11,13 +11,15 @@
     "fp": "Unmatched boxes, including duplicates. Negative alarms count images separately.",
     "new_source_negative_count": 0,
     "new_source_negative_FPR": null,
-    "limitations": "Repeatedly used internal images. Group proxies are not verified horse identities. No external blind test, no inference about clinical performance."
+    "limitations": "Repeatedly used internal images. Group proxies are not verified horse identities. No external blind test, no inference about clinical performance.",
+    "stage_8_to_15_pair_convention": "Two-element paired model results are [hits, wrong boxes] unless named as coverage, order wins, or alarms. Cohorts differ; no stage 8-15 result qualifies for release."
   },
   "inputs": {
     "1-2": "Frozen split, box labels, V2 and fold-matched detector caches, locked validation rules and matcher.",
     "3-4": "Original pixels, detector and correction weights, RAD-DINO, preview code, original inference environment.",
     "5": "Single-model validation caches at 640 and 768. Seeds 42, 43, 44.",
-    "6-7": "Original split, images and labels, YOLO11s COCO initialization, same-fold cache and optimizer/order audit. CUDA training."
+    "6-7": "Original split, images and labels, YOLO11s COCO initialization, same-fold cache and optimizer/order audit. CUDA training.",
+    "8-15": "Frozen fold manifests and validation images/caches; simulated diagnostics distinguished from actual CUDA runs; no later-stage holdout predictions opened."
   },
   "local_evidence_sha256": {
     "slot-attribution.json": "a01907a0b04298d8f772187d8c853cb588ad4e6a50fddeb535a70f8675675f7f",
@@ -363,6 +365,254 @@
       },
       "decision_zh": "共同验证片减少一个错框，也少命中一处小灶。完整验证折错框不降，终止。",
       "decision_en": "One fewer false box and one fewer small hit on common validation. Full-panel false boxes unchanged. Stop."
+    },
+    "8": {
+      "hypothesis": "P2 stride-4 detection head, single validation fold, same initializer and training budget",
+      "common_images": 17,
+      "baseline": {
+        "hits": 1,
+        "wrong_boxes": 0
+      },
+      "p2": {
+        "hits": 3,
+        "wrong_boxes": 0
+      },
+      "all_fold_images": 30,
+      "all_fold_hits": [
+        3,
+        6
+      ],
+      "fixed_0_20_wrong_boxes": [
+        2,
+        5
+      ],
+      "selected_boxes_from_added_level": 0,
+      "decision": "require independent validation-fold replication"
+    },
+    "9": {
+      "hypothesis": "P2 replication on two additional validation folds",
+      "images": 61,
+      "baseline": {
+        "hits": 14,
+        "wrong_boxes": 12,
+        "small_hits": 2,
+        "historical_hits": 9
+      },
+      "p2": {
+        "hits": 9,
+        "wrong_boxes": 6,
+        "small_hits": 1,
+        "historical_hits": 5
+      },
+      "small_targets": 12,
+      "protected_V2_hits_preserved": [
+        0,
+        2
+      ],
+      "selected_p2_route_boxes": 15,
+      "selected_boxes_from_added_level": 0,
+      "decision": "reject"
+    },
+    "10": {
+      "hypothesis": "Frozen RAD-DINO local/context contrast on unchanged candidates",
+      "common_images": 80,
+      "validation_A": {
+        "hits": 15,
+        "wrong_boxes": 5
+      },
+      "confidence_stability": {
+        "hits": 15,
+        "wrong_boxes": 8
+      },
+      "visual_fusion": {
+        "hits": 15,
+        "wrong_boxes": 7
+      },
+      "true_vs_near_wrong_pairs": 51,
+      "pair_order_wins": {
+        "old_score": 35,
+        "visual_only": 27,
+        "fusion": 35
+      },
+      "decision": "no advantage over A"
+    },
+    "11": {
+      "hypothesis": "Three independent inner group folds supply out-of-fold candidates for an outer-fold classifier",
+      "inner_images": 92,
+      "inner_candidates": 496,
+      "outer_common_images": 19,
+      "outer_common_targets": 20,
+      "strict_pool_separate_from_native": 9,
+      "strict_pool_upper_bound": 5,
+      "strict_pool_small_upper_bound": 0,
+      "strict_A": [
+        5,
+        0
+      ],
+      "strict_visual": [
+        5,
+        0
+      ],
+      "native_raw_and_heads": [
+        3,
+        4
+      ],
+      "small_hits": [
+        0,
+        3
+      ],
+      "decision": "A reaches strict-pool geometry ceiling; do not rescore that pool again"
+    },
+    "12": {
+      "hypothesis": "Decompose validation-fold YOLO misses; compare fixed templates using train-fold geometry only",
+      "internal_targets": 157,
+      "YOLO": {
+        "hits": 34,
+        "wrong_boxes": 17,
+        "small_hits": 3
+      },
+      "FasterRCNN": {
+        "hits": 35,
+        "wrong_boxes": 25,
+        "small_hits": 2
+      },
+      "small_targets": 28,
+      "YOLO_miss_categories": {
+        "already_localized_low_score": 34,
+        "center_only": 8,
+        "size_only": 24,
+        "either": 6,
+        "both": 17,
+        "far": 18,
+        "no_cached_candidate": 16
+      },
+      "historical": {
+        "targets": 81,
+        "median_box_area_percent": 7.23,
+        "small_targets": 8,
+        "hits": 22
+      },
+      "new": {
+        "targets": 76,
+        "median_box_area_percent": 3.29,
+        "small_targets": 20,
+        "hits": 12
+      },
+      "fixed_template_target_center_oracle": [
+        36,
+        157
+      ],
+      "fixed_template_small_target_center_oracle": [
+        0,
+        28
+      ],
+      "decision": "reject fixed templates; distribution shift does not identify a cause"
+    },
+    "13": {
+      "hypothesis": "Faster R-CNN elongated anchor ratio, fixed initialization and candidate count",
+      "common_images": 17,
+      "targets": 20,
+      "thin_small_targets": 4,
+      "initial_anchor_coverage": [
+        0,
+        1
+      ],
+      "post_rpn_coverage": [
+        3,
+        2
+      ],
+      "actual_thin_hits_at_original_gate": [
+        0,
+        0
+      ],
+      "original": [
+        3,
+        2
+      ],
+      "changed_same_gate": [
+        1,
+        1
+      ],
+      "changed_recalibrated": [
+        3,
+        3
+      ],
+      "decision": "reject; initial geometric gain did not survive inference"
+    },
+    "14": {
+      "hypothesis": "Trace the same proposal through the Faster R-CNN ROI head and postprocessing",
+      "validation_images": 30,
+      "targets": 32,
+      "coverage_by_stage": {
+        "rpn": 27,
+        "score_over_0_01": 18,
+        "box_regression": 17,
+        "nms": 17,
+        "final_gate_0_90": 4
+      },
+      "final_wrong_boxes": 3,
+      "low_score_hits_ranked_below_wrong_boxes": [
+        8,
+        13
+      ],
+      "decision": "scoring, not NMS or box regression, was the main bottleneck in this fold"
+    },
+    "15": {
+      "hypothesis": "Frozen Faster R-CNN proposals with a hard-label or IoU soft-label ROI scoring head",
+      "common_images": 17,
+      "targets": 20,
+      "wrong_box_budget": 3,
+      "hard": [
+        5,
+        12
+      ],
+      "soft": [
+        2,
+        2
+      ],
+      "A": [
+        2,
+        1
+      ],
+      "V2": [
+        2,
+        2
+      ],
+      "faster_rcnn": [
+        3,
+        2
+      ],
+      "all_30_image_counts": {
+        "original": [
+          4,
+          3
+        ],
+        "hard": [
+          7,
+          17
+        ],
+        "soft": [
+          4,
+          2
+        ]
+      },
+      "negative_alarms_all_heads": [
+        0,
+        3
+      ],
+      "highest_score_hit_on_positive_images": {
+        "hard": [
+          10,
+          27
+        ],
+        "soft": [
+          8,
+          27
+        ]
+      },
+      "outer_labels_used_for_fitting": false,
+      "inner_out_of_fold_roi_features_available": false,
+      "decision": "reject mechanism pilot, not a release comparison"
     }
   },
   "pilot": {
