@@ -87,6 +87,33 @@ test("a failed or unverified second result discards the whole batch", async () =
   }
 });
 
+test("human draft survives analysis failure, concurrent save and successful retry", async () => {
+  const record=visit(), author={display_name:"测试"};
+  const draft={findings:"人工先看原片",conclusion:"待核对",revision:0};
+  const save=body=>editReview(record,["report"],"PUT",body,null,author);
+  const sign=()=>editReview(record,["review"],"POST",{...draft,revision:record.report.revision},null,author);
+  save(draft);
+  assert.equal(record.evidence_revision,4);
+  assert.throws(sign,{status:409});
+  await assert.rejects(exportReview(record,["report","download"]),{status:409});
+  await assert.rejects(analyzeImages(record,spec,()=>{throw new Error("offline");}),{status:503});
+  assert.equal(record.report.findings,draft.findings);
+  let finish;
+  const pending=new Promise(resolve=>{finish=resolve;});
+  const retry=analyzeImages(record,spec,async (...args)=>{await pending;return predict(...args);});
+  const during={...draft,findings:"分析期间继续写",revision:1};
+  save(during);
+  assert.throws(()=>save(draft),{status:409});
+  assert.equal(record.evidence_revision,4);
+  assert.equal(record.status,"uploaded");
+  finish();
+  commitAnalysis(record,await retry);
+  assert.equal(record.status,"analyzed");
+  assert.equal(record.evidence_revision,5);
+  assert.equal(record.report.findings,during.findings);
+  assert.equal(record.report.revision,2);
+});
+
 test("evidence edits, slot changes or new/reordered images reject stale results", async () => {
   const batch=await analyzeImages(visit(),spec,predict);
   for (const change of [r=>r.evidence_revision++, r=>r.slot_id="other", r=>r.images.reverse(), r=>r.images.push({id:"2"})]) {

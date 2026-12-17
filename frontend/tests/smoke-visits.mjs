@@ -367,6 +367,21 @@ try {
   await formSubmit("#edit-form"); await findText("同事接诊，补片待复核");
   await attach("23-LF-正位.jpg");
   const measurements = await checkCaseViewer(page, second);
+  await click("#open-early-draft");
+  await findText("未取得 AI 结果不代表阴性");
+  const earlyFindings = "先阅原片，等待辅助分析。";
+  await page.locator('#early-draft-form [name="findings"]').fill(earlyFindings);
+  assert.equal(await page.$("#confirm-report"), null);
+  assert.equal(await page.$("#archive-visit"), null);
+  assert.equal(await page.$("#download-report"), null);
+  await formSubmit("#early-draft-form");
+  await findText("草稿已保存");
+  assert.equal((await detail(second)).report.findings, earlyFindings);
+  await click("#close-early-draft");
+  await page.reload();
+  await click("#open-early-draft");
+  assert.equal(await page.$eval('#early-draft-form [name="findings"]', el=>el.value),earlyFindings);
+  await click("#close-early-draft");
   await formSubmit("#analyze-form");
   await waitForAnalysis();
   const result = (await records()).find(record => record.id === second);
@@ -426,6 +441,7 @@ try {
   }
   await click(`#queue-list a[href="#report/${second}"]`);
   await visible("#report-form");
+  assert.equal(await page.$eval('#report-form [name="findings"]', el=>el.value),earlyFindings);
   await checkScreening(result, '.model-summary[data-film="primary"]');
   await checkScreening(secondary, '.model-summary[data-film="1"]');
   const findings = "已逐张核对主片与附片，距离和角度已记录。";
