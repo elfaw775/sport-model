@@ -1,0 +1,171 @@
+{
+  "status": "Research only. Neither output passed. No production change.",
+  "scope": "Retrospective out-of-fold counts only. Never a performance claim for all five panels on new images.",
+  "reference_commit": "8ecd3ab473c05d4ac15a5c67b707b6f3f9100985",
+  "images": 80,
+  "proxy_groups": 77,
+  "targets": 87,
+  "small": 21,
+  "negative_images": 2,
+  "new_source_negative_images": 0,
+  "new_source_false_positive_rate": null,
+  "observed": {
+    "stages": {
+      "v2": {
+        "tp": 10,
+        "fn": 77,
+        "fp": 14,
+        "duplicates": 1,
+        "small_tp": 1,
+        "historical_tp": 3,
+        "negative_alerts": 0
+      },
+      "strict": {
+        "tp": 16,
+        "fn": 71,
+        "fp": 14,
+        "duplicates": 1,
+        "small_tp": 4,
+        "historical_tp": 3,
+        "negative_alerts": 0
+      },
+      "moved": {
+        "tp": 17,
+        "fn": 70,
+        "fp": 13,
+        "duplicates": 3,
+        "small_tp": 4,
+        "historical_tp": 2,
+        "negative_alerts": 0
+      },
+      "repaired": {
+        "tp": 16,
+        "fn": 71,
+        "fp": 9,
+        "duplicates": 2,
+        "small_tp": 4,
+        "historical_tp": 2,
+        "negative_alerts": 0
+      }
+    },
+    "attribution": {
+      "original_near": 12,
+      "gained": 2,
+      "lost": 2,
+      "historical_kept": 2,
+      "rescued": 2,
+      "filtered_near": 3
+    }
+  },
+  "folds": [
+    {
+      "panel": 0,
+      "validation_n": 14,
+      "max_fp": 3,
+      "strict_validation_fp": 7,
+      "quality_cut": 0.7,
+      "corrected_validation_fp": 2,
+      "held_n": 15,
+      "held_tp": 1,
+      "held_fp": 0
+    },
+    {
+      "panel": 1,
+      "validation_n": 19,
+      "max_fp": 4,
+      "strict_validation_fp": 4,
+      "quality_cut": 0.5,
+      "corrected_validation_fp": 1,
+      "held_n": 14,
+      "held_tp": 4,
+      "held_fp": 5
+    },
+    {
+      "panel": 2,
+      "validation_n": 17,
+      "max_fp": 3,
+      "strict_validation_fp": 2,
+      "quality_cut": 0.6,
+      "corrected_validation_fp": 0,
+      "held_n": 19,
+      "held_tp": 4,
+      "held_fp": 2
+    },
+    {
+      "panel": 3,
+      "validation_n": 15,
+      "max_fp": 3,
+      "strict_validation_fp": 2,
+      "quality_cut": 0.2,
+      "corrected_validation_fp": 2,
+      "held_n": 17,
+      "held_tp": 3,
+      "held_fp": 2
+    },
+    {
+      "panel": 4,
+      "validation_n": 15,
+      "max_fp": 3,
+      "strict_validation_fp": 1,
+      "quality_cut": 0.5,
+      "corrected_validation_fp": 0,
+      "held_n": 15,
+      "held_tp": 4,
+      "held_fp": 0
+    }
+  ],
+  "paired_95pct": {
+    "seed": 20261216,
+    "draws": 10000,
+    "unit": "proxy group",
+    "repaired_minus": {
+      "v2": {
+        "tp": [
+          0.0,
+          12.0
+        ],
+        "fp": [
+          -10.0,
+          0.0
+        ]
+      },
+      "strict": {
+        "tp": [
+          -4.0,
+          4.0
+        ],
+        "fp": [
+          -10.0,
+          0.0
+        ]
+      }
+    }
+  },
+  "gates": {
+    "validation_budget": true,
+    "point": true,
+    "interval": false,
+    "protected": false,
+    "internal_gate": false
+  },
+  "verification": {
+    "inputs": 80,
+    "panels_per_input": 5,
+    "held_panel_comparisons": 80,
+    "max_abs": {
+      "v2_xy": 0,
+      "v2_score": 0,
+      "strict_xy": 0,
+      "strict_score": 0,
+      "move_xy": 0,
+      "quality": 0,
+      "repaired_xy": 0,
+      "repaired_score": 0
+    },
+    "engine_sha256": "ff06d96556a213f611c3560cf66a32c499ea68f3e8f37f48ff6f6d7a69ccc0fe",
+    "index_sha256": "29622c159ce132d1128f2185d1c1ce5b6409749876882d6939c7caeac2363797",
+    "scorer_sha256": "96e5b9e9ff39c3ed9ac265b678a2b6ee815578bc300fd112b6cdc932f478b8d4",
+    "rules_sha256": "a423c2843b3c139f20798d95bdab38e65c5be0c0bbadf950f5c125f20e7e1e7d",
+    "validation_sha256": "ae5e27a857e191588925c5dfff92372bf2460e885bdff1b499b0cb008ea83790"
+  }
+}
