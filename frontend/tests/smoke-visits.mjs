@@ -72,7 +72,129 @@ async function checkLoginHorse(page) {
   await motion(true);
 }
 
+async function checkPagesRecovery(page, base) {
+  const state = {attempts:0, completed:0, failureSeen:false};
+  const errors = [];
+  page.on("pageerror", error=>errors.push(error.message));
+  await page.exposeFunction("__recordInference", event => {
+    if (event === "request") state.attempts++;
+    else if (event === "completed") state.completed++;
+    else if (event === "failure") state.failureSeen = true;
+  });
+  // Fail exactly the second film at the worker transport; all other model
+  // requests (including preparation) still execute the packaged ONNX worker.
+  await page.evaluateOnNewDocument(() => {
+    const post = Worker.prototype.postMessage;
+    let count = 0;
+    Worker.prototype.postMessage = function(message,...rest) {
+      if (message?.type === "analyze") {
+        window.__recordInference("request");
+        if (++count === 2 && !sessionStorage.getItem("qa-second-film-failed")) {
+          sessionStorage.setItem("qa-second-film-failed","true");
+          window.__recordInference("failure");
+          queueMicrotask(() => this.dispatchEvent(new MessageEvent("message", {
+            data:{id:message.id,error:"QA: deliberate second-film interruption"}
+          })));
+          return;
+        }
+        this.addEventListener("message", function completed({data}) {
+          if (data?.id !== message.id || data.stage) return;
+          if (data.result) window.__recordInference("completed");
+          this.removeEventListener("message",completed);
+        });
+      }
+      return post.call(this,message,...rest);
+    };
+  });
+  const visible = (selector, timeout = 15000) => page.waitForSelector(selector,{visible:true,timeout});
+  const click = async selector => {await visible(selector);await page.click(selector);};
+  const status = (selector, phrase) => page.waitForFunction((s,t)=>document.querySelector(s)?.textContent.includes(t),{timeout:150000},selector,phrase);
+  const mutate = (route,method="GET",payload) => page.evaluate(async (r,m,p)=>{
+    const reply=await fetch(r,{method:m,headers:p?{"Content-Type":"application/json"}:undefined,body:p?JSON.stringify(p):undefined});
+    const html=reply.headers.get("content-type")?.includes("html");
+    return {status:reply.status,data:html?await reply.text():await reply.json().catch(()=>null)};
+  },route,method,payload);
+  await page.goto(base);
+  await visible('[name="username"]');
+  await page.select('[name="username"]',"wangyiyi");
+  await page.type('[name="password"]',"wangyiyisportsHorse");
+  await click('#login-form button[type="submit"]');
+  await visible("#visit-form");
+  // Pin a public primary sample through the same UI used in the exhibition.
+  await click('[data-sample="16-侧位.jpg"]');
+  await page.locator('#visit-form [name="horse_name"]').fill("发布验收：第二张影像失败后恢复");
+  await page.select('#visit-form [name="projection"]',"侧位");
+  if (!await page.$eval('#visit-form [name="quality_confirmed"]',e=>e.checked)) await click('#visit-form [name="quality_confirmed"]');
+  await click('#visit-form button[type="submit"]');
+  await visible("#analyze-form");
+  const route=await page.evaluate(()=>"./api/cases/"+location.hash.split("/").at(-1));
+  await click("#viewer-upload");
+  await page.$eval('#attach-form input[type="file"]',async input=>{
+    const canvas=document.createElement("canvas");
+    canvas.width=128; canvas.height=128;
+    const context=canvas.getContext("2d");
+    context.fillStyle="#222";context.fillRect(0,0,128,128);
+    context.fillStyle="#aaa";context.fillRect(19,23,60,94);
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
+    const data=new DataTransfer();
+    data.items.add(new File([blob],"qa-synthetic.png",{type:"image/png"}));
+    input.files=data.files;
+    input.dispatchEvent(new Event("change",{bubbles:true}));
+  });
+  await page.select('#attach-form [name="projection"]',"正位");
+  if (!await page.$eval('#attach-form [name="quality_confirmed"]',e=>e.checked)) await click('#attach-form [name="quality_confirmed"]');
+  await click('#attach-form button[type="submit"]');
+  await page.waitForFunction(async r=>(await (await fetch(r)).json()).images.length===2,{},route);
+  await visible('#analyze-form button[type="submit"]');
+  await click('#analyze-form button[type="submit"]');
+  await status("#analysis-state","可重试");
+  assert.deepEqual(state,{attempts:2,completed:1,failureSeen:true});
+  const failed = (await mutate(route)).data;
+  assert.equal(failed.status,"uploaded");
+  assert.ok(failed.images.every(image=>!image.analysis),"No successful first film may leak out");
+  assert.equal(await page.$("#open-report,#confirm-report,#archive-visit,#download-report"),null);
+  for(const [tail,method,body] of [["/review","POST",{findings:"未完成",conclusion:"",revision:0}],["/archive","POST"],["/report/download","GET"]]){
+    assert.equal((await mutate(route+tail,method,body)).status,409,tail);
+  }
+  await click("#open-early-draft");
+  await status("#record-dialog","未取得 AI 结果不代表阴性");
+  const findings = "第二张未完成时记录人工所见；不作为 AI 结果。";
+  await page.locator('#early-draft-form [name="findings"]').fill(findings);
+  await click('#early-draft-form button[type="submit"]');
+  await status("#early-draft-form","草稿已保存");
+  await click("#close-early-draft");
+  await page.reload();
+  await click("#open-early-draft");
+  assert.equal(await page.$eval('#early-draft-form [name="findings"]',el=>el.value),findings);
+  await click("#close-early-draft");
+  await click('#analyze-form button[type="submit"]');
+  await status("#analysis-state","分析完成 2/2");
+  assert.deepEqual(state,{attempts:4,completed:3,failureSeen:true},"Retry must run both films");
+  const analyzed=(await mutate(route)).data;
+  assert.equal(analyzed.status,"analyzed");
+  assert.ok(analyzed.images.every(image=>image.analysis?.source==="browser-live" && /^[a-f0-9]{64}$/.test(image.analysis.sha256)));
+  assert.equal((await mutate(route+"/report/download")).status,409);
+  await click("#open-report");
+  await visible("#confirm-report");
+  assert.equal(await page.$eval('#report-form [name="findings"]',el=>el.value),findings);
+  await click("#confirm-report");
+  await visible("#download-report");
+  const report=await mutate(route+"/report/download");
+  assert.equal(report.status,200);
+  assert.ok(report.data.includes("16-侧位.jpg") && report.data.includes("qa-synthetic.png") && report.data.includes(findings));
+  const signed=(await mutate(route+"?include_signed_evidence=true")).data;
+  assert.equal(signed.status,"reviewed");
+  assert.equal(signed.signed_evidence.images.length,2);
+  await click("#archive-visit");
+  await page.waitForFunction(async r=>Boolean((await (await fetch(r)).json()).archived_at),{},route);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),page.viewport().width);
+  assert.deepEqual(errors,[]);
+  console.log(`Pages recovery passed: ${page.viewport().width}px, browser ONNX for 3 films, 1 intentional failure; draft, retry, signed export and archive verified.`);
+}
+
 const pagesURL = process.env.PAGES_SMOKE_URL;
+const recoveryOnly = process.env.PAGES_RECOVERY_ONLY === "1";
+if (recoveryOnly && !pagesURL) throw new Error("Set PAGES_SMOKE_URL to the packaged workbench URL");
 // Allow for a cold public download of both models before running the visit flow.
 const modelTimeout = pagesURL ? 600000 : 60000;
 const service = pagesURL ? null : await startTestService();
@@ -82,6 +204,16 @@ try {
   browser = await puppeteer.launch({executablePath: process.env.CHROME_BIN ||
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", headless: true,
     protocolTimeout: modelTimeout + 60000, defaultViewport: {width: 1440,height: 960}});
+  if (recoveryOnly) {
+    for (const [width,height] of [[1440,960],[390,844]]) {
+      const context = await browser.createBrowserContext();
+      try {
+        const recoveryPage = await context.newPage();
+        await recoveryPage.setViewport({width,height});
+        await checkPagesRecovery(recoveryPage, base);
+      } finally {await context.close();}
+    }
+  } else {
   const page = await browser.newPage();
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
@@ -723,6 +855,7 @@ try {
   else if (pagesURL) await checkRelease(page, base);
   assert.deepEqual(errors, []);
   console.log("PASS: random draw and replacement from 84 films, shared visits, primary-film review with and without candidate boxes, all four reading-guide branches and legacy records, two-film comparison, annotations, live inference, signatures, archive, search and mobile layout.");
+  }
 } finally {
   try { await browser?.close(); }
   finally { await service?.close(); }
