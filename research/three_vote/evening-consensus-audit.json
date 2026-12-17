@@ -613,6 +613,98 @@
       "outer_labels_used_for_fitting": false,
       "inner_out_of_fold_roi_features_available": false,
       "decision": "reject mechanism pilot, not a release comparison"
+    },
+    "16": {
+      "scope": "Five folds, three seeds; only validation, 30 training records; not independent repeated observations.",
+      "size_definition": "Frozen project small-lesion rule.",
+      "source_size_cells": [
+        "old-small",
+        "old-rest",
+        "new-small",
+        "new-rest"
+      ],
+      "unique_lesions": [
+        8,
+        73,
+        20,
+        56
+      ],
+      "baseline_hit_counts_by_seed": [
+        [
+          0,
+          7,
+          0,
+          7
+        ],
+        [
+          0,
+          13,
+          0,
+          6
+        ],
+        [
+          0,
+          15,
+          0,
+          9
+        ]
+      ],
+      "expanded_hit_counts_by_seed": [
+        [
+          2,
+          20,
+          1,
+          11
+        ],
+        [
+          1,
+          12,
+          3,
+          4
+        ],
+        [
+          1,
+          19,
+          4,
+          12
+        ]
+      ],
+      "expanded_old_recall_pct": 22.634,
+      "expanded_new_recall_pct": 15.351,
+      "expanded_new_recall_standardized_to_old_size_mix_pct": 15.801,
+      "unexplained_gap_after_size_standardization_pp": 6.833,
+      "common_validation": {
+        "images": 80,
+        "targets": 87,
+        "old_small_targets": 1,
+        "fields": [
+          "hits",
+          "wrong_boxes",
+          "protected_v2_hits"
+        ],
+        "v2": [
+          10,
+          14,
+          3
+        ],
+        "expanded_seed42": [
+          14,
+          8,
+          2
+        ],
+        "expanded_seed43": [
+          8,
+          7,
+          1
+        ],
+        "expanded_seed44": [
+          19,
+          13,
+          2
+        ]
+      },
+      "limitations": "Same initializer, fold assignment and epochs; optimization update counts differ. Cannot causally compare orchestration versions or separate data volume from optimization exposure. New-source negative alarm rate is not estimable.",
+      "decision": "No deployed replacement; keep V2 and image screening unchanged."
     }
   },
   "pilot": {
