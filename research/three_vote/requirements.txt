@@ -1,0 +1,12 @@
+# Tested on Windows with Python 3.12 and CUDA 12.8 torch/torchvision wheels.
+numpy==1.26.4
+Pillow==12.2.0
+opencv-python==4.11.0.86
+torch==2.9.1
+torchvision==0.24.1
+onnxruntime-gpu==1.23.2
+transformers==4.57.3
+safetensors==0.6.2
+huggingface-hub==0.36.0
+tokenizers==0.22.1
+# Full replay additionally uses the repository's training/retrain/requirements.txt.
