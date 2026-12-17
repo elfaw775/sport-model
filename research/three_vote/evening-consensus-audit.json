@@ -1,0 +1,456 @@
+{
+  "project": "EQUIVISION / Fetlock X-ray localization",
+  "date": "2026-12-17",
+  "status_zh": "仅供内部定位研究。现役 V2 和整片筛查不变。各阶段使用的样本和证据等级不同。",
+  "status_en": "Internal localization research only. V2 and image screening unchanged. Cohorts and evidence levels vary by stage.",
+  "metric": {
+    "match_iou": 0.5,
+    "v2_threshold": 0.2,
+    "v2_nms_iou": 0.5,
+    "calibration_budget": "floor(3 * common_validation_images / 13) wrong boxes per validation panel",
+    "fp": "Unmatched boxes, including duplicates. Negative alarms count images separately.",
+    "new_source_negative_count": 0,
+    "new_source_negative_FPR": null,
+    "limitations": "Repeatedly used internal images. Group proxies are not verified horse identities. No external blind test, no inference about clinical performance."
+  },
+  "inputs": {
+    "1-2": "Frozen split, box labels, V2 and fold-matched detector caches, locked validation rules and matcher.",
+    "3-4": "Original pixels, detector and correction weights, RAD-DINO, preview code, original inference environment.",
+    "5": "Single-model validation caches at 640 and 768. Seeds 42, 43, 44.",
+    "6-7": "Original split, images and labels, YOLO11s COCO initialization, same-fold cache and optimizer/order audit. CUDA training."
+  },
+  "local_evidence_sha256": {
+    "slot-attribution.json": "a01907a0b04298d8f772187d8c853cb588ad4e6a50fddeb535a70f8675675f7f",
+    "silent-consensus.json": "c0176301ba55b43e8dceee96a7a8918dc090e243979617e5f40e6022fc81b44c",
+    "silent-consensus-live.json": "d26f9a5206bffc1f60ea1cac5efbba7e12a65ccd1baa240ad13c693e419401f5",
+    "fixed-panel-check.json": "74f65ab08d6b4f8180c3aad7f05c4be4ee808f894e01b3866ff6428ee17292a1",
+    "fixed_panel.py": "eb59c5caf05c1d2202e54c026dda46ee9f4a8c11cbd481c90cbb118157698f3a",
+    "single_weight_gate.py": "8050674f0033a38664c3eb5cd7b8cd063c8d7a5ada4ee945427bdfd33a297e0e",
+    "native_zoom.py": "700ca78df831c408b2cf86c55c3e0292f433ab7bea3d3c97e6ff3578a90cafff",
+    "hard_background.py": "72735ebf97de0b80a161ba5fff48050cc093f2bea17052de445410a50982e229"
+  },
+  "stages": {
+    "1": {
+      "reason": "Bound the value of replacing existing A alerts. Uses labels for attribution only.",
+      "data": {
+        "held": 80,
+        "group_proxies": 77,
+        "targets": 87,
+        "small": 21,
+        "negative_old": 2,
+        "negative_new": 0
+      },
+      "strict_misses": 71,
+      "candidate_upper_bound": {
+        "strict_extra_max": 54,
+        "small_extra_max": 12,
+        "silent_extra_max": 44
+      },
+      "A_fixed_alert_slots_upper_bound": {
+        "additional": 5,
+        "small_add_ceiling": 0
+      },
+      "decision_zh": "优先检查未报警的片。上限需要知道答案，不能写成模型成绩。",
+      "decision_en": "Investigate silent images. These label-aware upper bounds are not model performance."
+    },
+    "2": {
+      "scope": "Reused internal held panels. V2, three-vote (strict), A, old score and silent consensus (residual).",
+      "models": {
+        "V2": {
+          "images": 80,
+          "tp": 10,
+          "fn": 77,
+          "fp": 14,
+          "dup": 1,
+          "old_tp": 3,
+          "small_tp": 1,
+          "small_n": 21,
+          "negalert": 0,
+          "negative": 2,
+          "V2_historical_preserved": 3
+        },
+        "strict": {
+          "images": 80,
+          "tp": 16,
+          "fn": 71,
+          "fp": 14,
+          "dup": 1,
+          "old_tp": 3,
+          "small_tp": 4,
+          "small_n": 21,
+          "negalert": 0,
+          "negative": 2,
+          "V2_historical_preserved": 3
+        },
+        "A": {
+          "images": 80,
+          "tp": 14,
+          "fn": 73,
+          "fp": 6,
+          "dup": 0,
+          "old_tp": 3,
+          "small_tp": 4,
+          "small_n": 21,
+          "negalert": 0,
+          "negative": 2,
+          "V2_historical_preserved": 3
+        },
+        "old": {
+          "images": 80,
+          "tp": 15,
+          "fn": 72,
+          "fp": 7,
+          "dup": 0,
+          "old_tp": 3,
+          "small_tp": 4,
+          "small_n": 21,
+          "negalert": 0,
+          "negative": 2,
+          "V2_historical_preserved": 3
+        },
+        "residual": {
+          "images": 80,
+          "tp": 17,
+          "fn": 70,
+          "fp": 8,
+          "dup": 0,
+          "old_tp": 3,
+          "small_tp": 4,
+          "small_n": 21,
+          "negalert": 0,
+          "negative": 2,
+          "V2_historical_preserved": 3
+        }
+      },
+      "paired_vs_V2": {
+        "groups": 77,
+        "bootstrap_draws": 10000,
+        "seed": 20261216,
+        "delta_95": {
+          "tp": {
+            "mean": 7.0,
+            "lo": 1.0,
+            "hi": 13.0
+          },
+          "fp": {
+            "mean": -6.0,
+            "lo": -13.0,
+            "hi": 0.0
+          }
+        }
+      },
+      "paired_vs_A": {
+        "deltaTP": 3,
+        "deltaFP": 2
+      },
+      "decision_zh": "共识方法相对 V2 通过内部比较。比 A 多命中 3 处，多 2 个错框。",
+      "decision_en": "Internal improvement vs V2. Three more hits and two more wrong boxes than A."
+    },
+    "3": {
+      "scope": "Technical replay on the same 80 images. No new performance sample.",
+      "exact": true,
+      "matched_counts": {
+        "all_scale_and_crop_members": 4395,
+        "rad_merged": 202,
+        "candidate_residual": 15,
+        "final_residual": 25
+      },
+      "mean_total_ms": 911.2536,
+      "mean_increment_ms": 653.3058,
+      "decision_zh": "真实像素复现一致，仍依赖每折专用权重和阈值。",
+      "decision_en": "Pixel-level replay matched. Inference depended on panel-specific weights and calibration."
+    },
+    "4": {
+      "scope": "One predetermined fixed panel 0. Fifteen eligible positives. Synthetic input excluded.",
+      "models": {
+        "V2": {
+          "films": 15,
+          "tp": 1,
+          "fp": 1,
+          "fn": 14,
+          "small_tp": 0,
+          "small_targets": 4,
+          "negatives": 0
+        },
+        "A": {
+          "films": 15,
+          "tp": 1,
+          "fp": 0,
+          "fn": 14,
+          "small_tp": 1,
+          "small_targets": 4,
+          "negatives": 0
+        },
+        "consensus": {
+          "films": 15,
+          "tp": 1,
+          "fp": 1,
+          "fn": 14,
+          "small_tp": 1,
+          "small_targets": 4,
+          "negatives": 0
+        }
+      },
+      "assets_MiB": 423.95,
+      "mean_warm_ms": {
+        "V2": 15.67,
+        "A": 117.29,
+        "total": 245.04
+      },
+      "decision_zh": "固定推理入口可运行，与 V2 命中和错框数持平。",
+      "decision_en": "Fixed inference ran. Counts tied V2."
+    },
+    "5": {
+      "scope": "Validation-only. Each image uses the same detector at 640 then optionally at 768.",
+      "data": {
+        "images": 80,
+        "lesions": 87,
+        "small": 21,
+        "validation_groups": 77,
+        "V2_TP_FP": [
+          10,
+          14
+        ],
+        "A_TP_FP": [
+          15,
+          5
+        ]
+      },
+      "results": [
+        {
+          "seed": 42,
+          "640_TP": 14,
+          "640_FP": 8,
+          "confirmed_TP": 18,
+          "confirmed_FP": 8,
+          "historical_preserved_of_3": 2,
+          "small_TP": 2,
+          "V2_small_preserved_of_1": 0,
+          "negative_alerts_of_16": 0
+        },
+        {
+          "seed": 43,
+          "640_TP": 8,
+          "640_FP": 7,
+          "confirmed_TP": 14,
+          "confirmed_FP": 11,
+          "historical_preserved_of_3": 1,
+          "small_TP": 4,
+          "V2_small_preserved_of_1": 0,
+          "negative_alerts_of_16": 0
+        },
+        {
+          "seed": 44,
+          "640_TP": 19,
+          "640_FP": 13,
+          "confirmed_TP": 20,
+          "confirmed_FP": 14,
+          "historical_preserved_of_3": 2,
+          "small_TP": 4,
+          "V2_small_preserved_of_1": 0,
+          "negative_alerts_of_16": 1
+        }
+      ],
+      "decision_zh": "三个种子都丢失受保护小灶。未进留出评估。",
+      "decision_en": "No seed preserved the protected small target. Stopped at validation."
+    },
+    "6": {
+      "factor": "Training-only offset native crop on 6 of 12 visits for each eligible training image. Whole-frame inference.",
+      "config_sha256": "20473f67424b68683a31253f9fc8b05358339127dfc89efe1f432e7276745748",
+      "batches": 288,
+      "updates": 150,
+      "fit_wall_s": 37.778,
+      "result": {
+        "threshold": 0.4,
+        "history_kept": 1,
+        "common": {
+          "images": 17,
+          "targets": 20,
+          "tp": 4,
+          "fp": 2,
+          "fn": 16,
+          "duplicates": 0,
+          "historical_hits": 1,
+          "small_tp": 1,
+          "small_n": 8,
+          "neg_alarms": 0,
+          "neg_n": 0
+        },
+        "full_validation": {
+          "images": 30,
+          "targets": 32,
+          "tp": 4,
+          "fp": 2,
+          "fn": 28,
+          "duplicates": 0,
+          "historical_hits": 1,
+          "small_tp": 1,
+          "small_n": 9,
+          "neg_alarms": 0,
+          "neg_n": 3
+        },
+        "common_fixed_020": {
+          "tp": 4,
+          "fp": 9,
+          "small_tp": 1
+        },
+        "common_small_covered": {
+          "0.01": 4,
+          "0.1": 3,
+          "0.2": 1
+        }
+      },
+      "decision_zh": "候选覆盖增加，错框增加，终止。",
+      "decision_en": "More small candidates but more false boxes. Stop."
+    },
+    "7": {
+      "factor": "Double ordinary per-anchor BCE once at the 10 highest training logits on each verified negative only. K matches the YOLO11s assigner. No positive film is mined. No loss changes in validation.",
+      "config_sha256": "1ce3aa1950d1d1336ff750a43ed12f08ff848ea369a47328cfbbc77dbd5a399c",
+      "batches": 288,
+      "updates": 150,
+      "fit_wall_s": 35.606,
+      "loss_audit": {
+        "batches": 288,
+        "with_history": 259,
+        "with_negative_and_history": 91,
+        "neg_count_0": 178,
+        "neg_count_1": 100,
+        "changed_batches": 110,
+        "negative_views": 120,
+        "extra_terms": 1200,
+        "unmodified_eval_batches": 48,
+        "neg_count_2": 10
+      },
+      "result": {
+        "threshold": 0.2,
+        "history_kept": 1,
+        "common": {
+          "images": 17,
+          "targets": 20,
+          "tp": 3,
+          "fp": 1,
+          "fn": 17,
+          "duplicates": 0,
+          "historical_hits": 1,
+          "small_tp": 0,
+          "small_n": 8,
+          "neg_alarms": 0,
+          "neg_n": 0
+        },
+        "full_validation": {
+          "images": 30,
+          "targets": 32,
+          "tp": 4,
+          "fp": 2,
+          "fn": 28,
+          "duplicates": 1,
+          "historical_hits": 2,
+          "small_tp": 0,
+          "small_n": 9,
+          "neg_alarms": 0,
+          "neg_n": 3
+        },
+        "common_fixed_020": {
+          "tp": 3,
+          "fp": 1,
+          "small_tp": 0
+        },
+        "common_small_covered": {
+          "0.01": 4,
+          "0.1": 1,
+          "0.2": 0
+        }
+      },
+      "decision_zh": "共同验证片减少一个错框，也少命中一处小灶。完整验证折错框不降，终止。",
+      "decision_en": "One fewer false box and one fewer small hit on common validation. Full-panel false boxes unchanged. Stop."
+    }
+  },
+  "pilot": {
+    "stage_numbers": [
+      6,
+      7
+    ],
+    "scope": "One validation panel selected by small-target count among panels with a V2 historical hit. No held evaluation.",
+    "panel": 2,
+    "validation_fold": 3,
+    "seed": 42,
+    "model": "YOLO11s",
+    "epochs": 12,
+    "batch_size": 4,
+    "imgsz": 640,
+    "freeze": 10,
+    "checkpoint": "last",
+    "optimizer": "AdamW",
+    "train_sources": {
+      "old": 42,
+      "new": 41,
+      "negative": 10
+    },
+    "augmentation": {
+      "visits": 1116,
+      "full": 1062,
+      "crops": 54,
+      "eligible_films": 9,
+      "negative_views": 120
+    },
+    "comparison": "Same 93 training films, 17 common validation films within 30 validation films. No negatives among the 17. One V2 historical target in scope.",
+    "references_common": {
+      "V2": {
+        "tp": 2,
+        "fp": 2,
+        "fn": 18,
+        "small_tp": 0,
+        "small_n": 8,
+        "historical_hits": 1
+      },
+      "A": {
+        "tp": 2,
+        "fp": 1,
+        "fn": 18,
+        "small_tp": 0,
+        "small_n": 8,
+        "historical_hits": 1
+      }
+    },
+    "original_single": {
+      "threshold": 0.4,
+      "history_kept": 1,
+      "common": {
+        "images": 17,
+        "targets": 20,
+        "tp": 1,
+        "fp": 0,
+        "fn": 19,
+        "duplicates": 0,
+        "historical_hits": 1,
+        "small_tp": 0,
+        "small_n": 8,
+        "neg_alarms": 0,
+        "neg_n": 0
+      },
+      "full_validation": {
+        "images": 30,
+        "targets": 32,
+        "tp": 3,
+        "fp": 0,
+        "fn": 29,
+        "duplicates": 0,
+        "historical_hits": 3,
+        "small_tp": 1,
+        "small_n": 9,
+        "neg_alarms": 0,
+        "neg_n": 3
+      },
+      "common_fixed_020": {
+        "tp": 1,
+        "fp": 2,
+        "small_tp": 0
+      },
+      "common_small_covered": {
+        "0.01": 0,
+        "0.1": 0,
+        "0.2": 0
+      }
+    }
+  }
+}
