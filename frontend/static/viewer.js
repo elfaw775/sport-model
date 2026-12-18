@@ -24,10 +24,22 @@ const icon = name => `<svg class="view-icon" aria-hidden="true" viewBox="0 0 24 
 const projections = ["未确认", "正位", "侧位", "斜位", "正位+侧位", "正位+斜位", "背内侧-掌外侧斜位", "背外侧-掌内侧斜位", "其他"];
 const qualities = ["未确认", "良好", "一般", "不适合"];
 const sequence = index => String(index + 1).padStart(2, "0");
-const newView = () => ({zoom:1, rotation:0, flip:false, invert:false, brightness:100, contrast:100, x:0, y:0});
+const newView = () => ({zoom:1, rotation:0, flip:false, invert:false, brightness:100, contrast:100, custom:false, x:0, y:0});
 const choices = (values, selected) => values.map(value => `<option${value === selected ? " selected" : ""}>${escape(value)}</option>`).join("");
 const pointString = points => points.map(p => `${Number(p.x)},${Number(p.y)}`).join(" ");
 const annotationTool = tool => tool === "rectangle" || tool === "polygon";
+const tools = [["pan","拖动"],["distance","距离"],["angle","角度"],["rectangle","矩形"],["polygon","四点四边形"]];
+const shortcuts = {
+  ...Object.fromEntries(tools.map(([key], index) => [index + 1, `button[data-tool="${key}"]`])),
+  r:"[data-view=rotate]", f:"[data-view=flip]", i:"[data-view=invert]", o:"#viewer-original",
+  c:"#viewer-compare", b:"#viewer-boxes", "0":"[data-view=reset]"
+};
+const presets = {
+  "标准": {brightness:100, contrast:100, invert:false},
+  "高对比": {brightness:100, contrast:135, invert:false},
+  "提亮": {brightness:125, contrast:100, invert:false},
+  "反色": {brightness:100, contrast:100, invert:true}
+};
 const shapeLabel = a => a.kind === "rectangle" ? "矩形" : a.points.length === 4 ? "四点四边形" : "多边形";
 function annotationShape(kind, points) {
   if (kind === "rectangle" && points.length === 2) {
@@ -44,7 +56,7 @@ function toolButton(name, label, attribute, text = false) {
 
 export function mountViewer(container, record, {api, onUpload, onReport, reviewButton, resultsHost, onSelect, site}) {
   const signals = new AbortController();
-  const listen = (event, fn) => container.addEventListener(event, fn, {signal:signals.signal});
+  const listen = (event, fn, target = container, options = {}) => target.addEventListener(event, fn, {...options, signal:signals.signal});
   const find = sel => container.querySelector(sel);
   const images = () => record.images || [];
   if (!images().length) return () => {};
@@ -56,6 +68,7 @@ export function mountViewer(container, record, {api, onUpload, onReport, reviewB
   let active = "left", compare = false, tool = "pan", showBoxes = true, pending = false;
   let points = [], drag = null, rectangleStart = null, preview = null;
   let draftId = null, editRevision = 0, showAnnotations = true, originalOnly = false;
+  let probe = null;
   // Undo follows click order. Renaming an existing polygon keeps its saved boundary.
   function draftBoundary() {
     if (tool !== "polygon" || editRevision) return points;
@@ -68,24 +81,35 @@ export function mountViewer(container, record, {api, onUpload, onReport, reviewB
     if (!views.has(id)) views.set(id, newView());
     return views.get(id);
   };
-  const toolButtons = [["pan","拖动"],["distance","距离"],["angle","角度"],["rectangle","矩形"],["polygon","四点四边形"]].map(([k,v]) => toolButton(k,v,"tool",true)).join("");
+  const toolButtons = tools.map(([k,v]) => toolButton(k,v,"tool",true)).join("");
   const viewButtons = [["rotate","旋转90度"],["flip","水平翻转"],["invert","反色"],["reset","重置视图"]].map(([k,v]) => toolButton(k,v,"view")).join("");
+  const presetButtons = Object.entries(presets).map(([name, value]) => {
+    const title = `亮度 ${value.brightness}% · 对比度 ${value.contrast}% · 反色${value.invert ? "开" : "关"}`;
+    return `<button type="button" data-preset="${name}" title="${title}" aria-label="${name}，${title}">${name}</button>`;
+  }).join("");
   container.innerHTML = `<section class="study-viewer" id="case-viewer" aria-label="病例阅片工作台">
     <aside class="film-strip"><div class="viewer-section-title">${icon("film")} <h2>检查影像</h2><span class="film-count"></span></div>
       <div class="film-list"></div><button type="button" class="add-film" id="viewer-upload">${icon("add")} 补充影像</button></aside>
     <div class="viewer-desk">
       <div class="view-toolbar" role="toolbar" aria-label="阅片工具"><div class="tool-group">${toolButtons}</div>
-      <div class="tool-group zoom-controls">${toolButton("zoom-out","缩小","view")}<output class="view-zoom">100%</output>${toolButton("zoom-in","放大","view")}</div>
+      <div class="tool-group zoom-controls">${toolButton("zoom-out","缩小","view")}<div class="zoom-readout" title="相对于整片适配尺寸的缩放比例"><small>适配倍率</small><output class="view-zoom" aria-label="适配倍率">100%</output></div>${toolButton("zoom-in","放大","view")}</div>
       <div class="tool-group view-controls">${viewButtons}</div>
       <div class="tool-group"><button type="button" id="viewer-original" title="只看原图，隐藏标注、测量和模型框" aria-pressed="false">原图</button>
-      <button type="button" id="viewer-compare" title="双片对照" aria-pressed="false">${icon("compare")}<span>对照</span></button></div></div>
+      <button type="button" id="viewer-compare" title="双片对照" aria-pressed="false">${icon("compare")}<span>对照</span></button>
+      <button type="button" id="viewer-help" aria-label="阅片快捷键" aria-expanded="false" aria-controls="viewer-shortcuts" title="阅片快捷键 (?)">?</button></div>
+      <div id="viewer-shortcuts" role="region" aria-label="阅片快捷键" hidden>
+        <strong>阅片快捷键</strong>
+        <div class="shortcut-list">${[...tools.map(([,text],i) => [i+1,text]),["R","旋转"],["F","水平翻转"],["I","反色"],["O","原图"],["C","对照"],["B","候选框"],["0","重置视图"],["Esc","取消"],["?","快捷键"]].map(([key,text]) => `<span><kbd>${key}</kbd>${text}</span>`).join("")}</div>
+        <p>点选影像后，滚轮以指针为中心缩放。按住 <kbd>空格</kbd> 查看原片，松开恢复。</p>
+      </div></div>
       <div class="pane-selectors" hidden></div><div class="view-panes"></div>
       <form id="viewer-annotation-form" class="annotation-form" hidden>
         <label>标注名称<input name="label" required maxlength="80" placeholder="例如：近节指骨可疑骨折线" autocomplete="off"></label>
         <button type="submit" id="save-annotation">保存标注</button><button type="button" id="undo-vertex">撤回一点</button>
         <button type="button" id="cancel-annotation">取消</button>
       </form>
-      <div class="tone-bar"><label>亮度<input type="range" min="30" max="200" value="100" data-tone="brightness" aria-label="亮度"><output>100%</output></label>
+      <div class="tone-bar"><div class="tone-presets" role="group" aria-label="显示预设">${presetButtons}<small hidden>自定义</small></div>
+      <label>亮度<input type="range" min="30" max="200" value="100" data-tone="brightness" aria-label="亮度"><output>100%</output></label>
       <label>对比度<input type="range" min="30" max="200" value="100" data-tone="contrast" aria-label="对比度"><output>100%</output></label></div>
     </div>
     <aside class="image-inspector"><div class="inspector-info"></div><div class="inspector-annotations"></div><div class="inspector-measures"></div>
@@ -93,6 +117,12 @@ export function mountViewer(container, record, {api, onUpload, onReport, reviewB
       <button type="button" class="primary wide" id="viewer-report">${icon("report")} 分析与复核报告</button></aside>
   </section>`;
   const viewer = find("#case-viewer");
+  for (const [key, selector] of Object.entries(shortcuts)) {
+    const control = find(selector);
+    if (!control) continue;
+    control.setAttribute("aria-keyshortcuts", key.toUpperCase());
+    control.title += ` (${key.toUpperCase()})`;
+  }
 
   function feedback(message, error = false) {
     const el = find(".viewer-feedback");
@@ -108,7 +138,7 @@ export function mountViewer(container, record, {api, onUpload, onReport, reviewB
       <strong>${escape(filmName(image))} · ${escape(image.projection)}</strong><small title="${escape(image.filename)}">${escape(image.filename)}</small></button>`).join("");
     const button = find("#viewer-compare");
     button.disabled = images().length < 2;
-    button.title = button.disabled ? "至少需要两张影像才能对照" : "双片对照";
+    button.title = button.disabled ? "至少需要两张影像才能对照" : "双片对照 (C)";
     button.setAttribute("aria-pressed", String(compare));
     viewer.classList.toggle("is-comparing", compare);
     find("#viewer-upload").hidden = !onUpload;
@@ -124,6 +154,8 @@ export function mountViewer(container, record, {api, onUpload, onReport, reviewB
       ${images().map((image, n) => `<option value="${escape(image.id)}" ${image.id === panes[pane] ? "selected" : ""}>${sequence(n)} · ${escape(image.projection)} · ${escape(image.filename)}</option>`).join("")}</select></label>`).join("");
   }
   function drawCanvases() {
+    endPeek();
+    clearProbe();
     find(".view-panes").innerHTML = (compare ? ["left","right"] : ["left"]).map(pane => {
       const image = imageById(panes[pane]);
       const sourceTag = escape(filmName(image));
@@ -133,7 +165,7 @@ export function mountViewer(container, record, {api, onUpload, onReport, reviewB
           <g class="detection-boxes"${image.id === "primary" ? ' id="boxes"' : ""}></g><g class="manual-marks"></g><g class="measured-lines"></g></g></svg>
         <div class="evidence-labels" aria-hidden="true"></div>
         <div class="film-caption"><span>${sourceTag} · ${escape(image.projection)}</span><span>${escape(image.filename)}</span></div>
-        <span class="canvas-hint"></span></div>`;
+        <span class="canvas-hint"></span><span class="pixel-probe" aria-hidden="true" hidden></span></div>`;
     }).join("");
     for (const pane of compare ? ["left","right"] : ["left"]) { applyView(pane); drawOverlays(pane); }
   }
@@ -148,24 +180,63 @@ export function mountViewer(container, record, {api, onUpload, onReport, reviewB
     stage.querySelector("image").style.filter = `brightness(${view.brightness}%) contrast(${view.contrast}%) invert(${view.invert ? 1 : 0})`;
     positionLabels(stage);
   }
-  // Use screen-space labels so their text stays upright when the film rotates or flips.
+  // Labels live in screen space. A box's source origin can be any corner after rotation or reflection.
   function positionLabels(stage) {
     const matrix = stage.querySelector(".image-space").getScreenCTM();
     if (!matrix) return;
     // The overlay is hidden when returning from original view. The canvas still has a valid origin.
     const origin = stage.getBoundingClientRect();
-    for (const label of stage.querySelectorAll(".evidence-labels span")) {
-      const point = new DOMPoint(Number(label.dataset.x), Number(label.dataset.y)).matrixTransform(matrix);
-      label.style.left = (point.x - origin.left - stage.clientLeft) + "px";
-      label.style.top = (point.y - origin.top - stage.clientTop) + "px";
+    const left = origin.left + stage.clientLeft, top = origin.top + stage.clientTop;
+    for (const label of stage.querySelectorAll(".evidence-labels > span")) {
+      const {x, y, x2, y2} = label.dataset;
+      // Measurements have one anchor (endpoint or angle vertex). Areas have four.
+      const corners = x2 === undefined ? [[x,y]] : [[x,y],[x2,y],[x2,y2],[x,y2]];
+      const points = corners.map(([a,b]) => new DOMPoint(Number(a), Number(b)).matrixTransform(matrix));
+      label.style.left = (Math.min(...points.map(p => p.x)) - left) + "px";
+      label.style.top = (Math.min(...points.map(p => p.y)) - top) + "px";
     }
+    if (probe?.stage === stage) updateProbe(stage, probe);
+  }
+  function highlight(stage, index) {
+    for (const node of stage.querySelectorAll("[data-candidate]")) {
+      node.classList.toggle("is-nearest", Number(node.dataset.candidate) === index);
+    }
+  }
+  function clearProbe() {
+    if (!probe) return;
+    probe.stage.querySelector(".pixel-probe").hidden = true;
+    highlight(probe.stage, -1);
+    probe = null;
+  }
+  function updateProbe(stage, {clientX, clientY}) {
+    const matrix = stage.querySelector(".image-space").getScreenCTM();
+    if (!matrix) return clearProbe();
+    const {x, y} = new DOMPoint(clientX, clientY).matrixTransform(matrix.inverse());
+    const image = imageById(stage.dataset.imageId);
+    if (probe?.stage !== stage) clearProbe();
+    if (!(x >= 0 && y >= 0 && x < image.width && y < image.height)) return clearProbe();
+    probe = {stage, clientX, clientY};
+    const hud = stage.querySelector(".pixel-probe");
+    hud.textContent = `X ${Math.floor(x)} · Y ${Math.floor(y)} px`;
+    hud.hidden = false;
+    const boxes = filmAnalysis(record, image)?.detections || [];
+    if (!showBoxes || originalOnly || !boxes.length) return;
+    // Use a constant hit radius in CSS pixels. Inside a box the nearest edge wins,
+    // outside it use the closest point on the box, including its corners.
+    let nearest = -1, limit = 6 / Math.hypot(matrix.a, matrix.b);
+    for (const [index, {x1,x2,y1,y2}] of boxes.entries()) {
+      const dx = Math.max(x1 - x, 0, x - x2), dy = Math.max(y1 - y, 0, y - y2);
+      const distance = dx || dy ? Math.hypot(dx,dy) : Math.min(x-x1,x2-x,y-y1,y2-y);
+      if (distance < limit) { nearest = index; limit = distance; }
+    }
+    highlight(stage, nearest);
   }
   function drawOverlays(pane) {
     const stage = paneNode(pane), image = imageById(panes[pane]);
     const boxes = filmAnalysis(record, image)?.detections || [];
     const boxLayer = stage.querySelector(".detection-boxes");
     boxLayer.style.display = showBoxes ? "" : "none";
-    boxLayer.innerHTML = boxes.map((box,i) => `<rect x="${Number(box.x1)}" y="${Number(box.y1)}" width="${Number(box.x2)-Number(box.x1)}" height="${Number(box.y2)-Number(box.y1)}"><title>AI 候选 ${sequence(i)} · 定位分数 ${Number(box.score).toFixed(3)}</title></rect>`).join("");
+    boxLayer.innerHTML = boxes.map((box,i) => `<rect data-candidate="${i}" x="${Number(box.x1)}" y="${Number(box.y1)}" width="${Number(box.x2)-Number(box.x1)}" height="${Number(box.y2)-Number(box.y1)}"><title>AI 候选 ${sequence(i)} · 定位分数 ${Number(box.score).toFixed(3)}</title></rect>`).join("");
     const drawing = annotationTool(tool) && pane === active;
     const draft = !drawing && pane === active && points.length ? [{points, draft:true}] : [];
     const annotations = showAnnotations ? image.annotations || [] : [];
@@ -184,8 +255,11 @@ export function mountViewer(container, record, {api, onUpload, onReport, reviewB
       const anchor = m.points[1];
       return `<span class="mark-label" data-x="${Number(anchor.x)}" data-y="${Number(anchor.y)}">${sequence(i)} · ${Number(m.value).toFixed(1)} ${escape(m.unit)}</span>`;
     });
-    const tags = showBoxes ? boxes.map((box, i) => `<span class="box-label" data-x="${Number(box.x1)}" data-y="${Number(box.y1)}">AI 候选 ${sequence(i)}</span>`) : [];
-    const manual = annotations.map(a=>`<span class="manual-label" data-x="${Number(a.points[0].x)}" data-y="${Number(a.points[0].y)}">人工标注 · ${escape(a.label)}</span>`);
+    const tags = showBoxes ? boxes.map((box,i) => `<span class="box-label" data-candidate="${i}" data-x="${Number(box.x1)}" data-y="${Number(box.y1)}" data-x2="${Number(box.x2)}" data-y2="${Number(box.y2)}">AI 候选 ${sequence(i)}</span>`) : [];
+    const manual = annotations.map(a => {
+      const xs = a.points.map(p => p.x), ys = a.points.map(p => p.y);
+      return `<span class="manual-label" data-x="${Math.min(...xs)}" data-y="${Math.min(...ys)}" data-x2="${Math.max(...xs)}" data-y2="${Math.max(...ys)}">人工标注 · ${escape(a.label)}</span>`;
+    });
     stage.querySelector(".evidence-labels").innerHTML = [...tags, ...marks, ...manual].join("");
     positionLabels(stage);
   }
@@ -198,12 +272,12 @@ export function mountViewer(container, record, {api, onUpload, onReport, reviewB
     const projection = image.projection || "未确认", quality = image.quality || "未确认";
     const locked = readonly() ? " disabled" : "";
     find(".inspector-info").innerHTML = `<div class="viewer-section-title"><h2>影像信息</h2><small>${escape(filmName(image))}</small></div>
-      <p class="inspector-file" title="${escape(image.filename)}">${escape(image.filename)}<small>${Number(image.width)} × ${Number(image.height)} px · ${escape(site || record.body_part)}${onSelect ? "<br>" + signalText(result) : ""}</small></p>
+      <p class="inspector-file" title="${escape(image.filename)}">${escape(image.filename)}<small>${Number(image.width)} × ${Number(image.height)} px · ${escape(site || record.body_part || "球节")}${onSelect ? "<br>" + signalText(result) : ""}</small></p>
       <form id="viewer-metadata"><label>投照方向<select name="projection"${locked}>${choices(projections,projection)}</select></label>
       <label>影像质量<select name="quality"${locked}>${choices(qualities,quality)}</select></label>
       ${readonly() ? "" : '<button type="submit" class="metadata-save">保存影像信息</button>'}</form>
       ${image.metadata_reviewer ? `<small class="metadata-by">核对人 · ${escape(image.metadata_reviewer)}</small>` : ""}
-      ${boxesVisible ? `<label class="overlay-switch"><input type="checkbox" id="viewer-boxes" ${showBoxes ? "checked" : ""}> 显示 AI 候选框${compare ? "（双片）" : ""}</label>` : ""}`;
+      ${boxesVisible ? `<label class="overlay-switch" title="显示 AI 候选框 (B)"><input type="checkbox" aria-keyshortcuts="B" id="viewer-boxes" ${showBoxes ? "checked" : ""}> 显示 AI 候选框${compare ? "（双片）" : result?.detections?.length ? ` <b>${result.detections.length}</b>` : ""}</label>` : ""}`;
     const saved = image.measurements || [];
     const annotations = image.annotations || [];
     find(".inspector-annotations").innerHTML = `<div class="viewer-section-title"><h2>人工标注</h2><span class="film-count">${annotations.length}</span></div>
@@ -211,16 +285,17 @@ export function mountViewer(container, record, {api, onUpload, onReport, reviewB
         <ul class="annotation-list">${annotations.map(a=>`<li data-annotation-id="${escape(a.id)}"><strong>${escape(a.label)}</strong>
           <small>${shapeLabel(a)} · ${escape(a.updated_by)}</small>
           ${readonly() ? "" : `<div><button type="button" data-rename="${escape(a.id)}">修改名称</button><button type="button" data-delete-annotation="${escape(a.id)}">删除</button></div>`}</li>`).join("")}</ul>
-        <a class="annotation-export" id="annotation-export" download href="${rootPath}${encodeURIComponent(image.id)}/annotations.png">导出标注 PNG</a>` : 
+        <a class="annotation-export" id="annotation-export" download href="${rootPath}${encodeURIComponent(image.id)}/annotations.png">导出标注 PNG</a>` :
         `<p class="measure-empty">${readonly() ? "本片无人工标注" : "选择矩形或四点四边形，在本片上标记关注区域。"}</p>`}`;
     find(".inspector-measures").innerHTML = `<div class="viewer-section-title"><h2>测量记录</h2><span class="film-count">${saved.length}</span></div>
       <div class="measurement-list">${saved.map((m,i) => `<div class="measurement-item" data-measure-id="${escape(m.id)}"><div><strong>${m.kind === "angle" ? "角度" : "距离"} ${sequence(i)}</strong>
         <b>${Number(m.value).toFixed(1)} ${escape(m.unit)}</b><small>${escape(m.created_by)}</small></div>${readonly() ? "" : `<button type="button" data-remove-measurement="${escape(m.id)}" aria-label="删除测量 ${i+1}" title="删除此测量">${icon("remove")}</button>`}</div>`).join("") || '<p class="measure-empty">本片暂无测量</p>'}</div>
       <p class="measure-unit">像素间距未标定，距离以 px 显示。</p><button id="viewer-cancel" type="button" hidden>取消本次测量</button>`;
   }
+  const annotationStarted = () => annotationTool(tool) && Boolean(points.length || editRevision || find("#viewer-annotation-form").elements.label.value.trim());
   function syncTools() {
     const view = state(active);
-    const drawing = annotationTool(tool), draftActive = drawing && (points.length || editRevision || find("#viewer-annotation-form").elements.label.value.trim());
+    const drawing = annotationTool(tool), draftActive = annotationStarted();
     const busy = Boolean(pending || draftActive || points.length);
     if (reviewButton) reviewButton.disabled = busy;
     if (resultsHost) for (const button of resultsHost.children) button.disabled = busy;
@@ -233,7 +308,7 @@ export function mountViewer(container, record, {api, onUpload, onReport, reviewB
     find("#cancel-annotation").disabled = pending;
     const download = find("#annotation-export");
     if (download) download.hidden = Boolean(draftActive || pending);
-    for (const b of container.querySelectorAll("[data-tool]")) {
+    for (const b of container.querySelectorAll("button[data-tool]")) {
       b.setAttribute("aria-pressed", String(b.dataset.tool === tool));
       b.disabled = pending || Boolean(draftActive) || (readonly() && b.dataset.tool !== "pan");
     }
@@ -244,6 +319,13 @@ export function mountViewer(container, record, {api, onUpload, onReport, reviewB
       input.disabled = originalOnly;
       input.nextElementSibling.textContent = input.value + "%";
     }
+    const matching = !view.custom && Object.keys(presets).find(name =>
+      Object.entries(presets[name]).every(([key, value]) => view[key] === value));
+    for (const button of container.querySelectorAll("[data-preset]")) {
+      button.setAttribute("aria-pressed", String(matching === button.dataset.preset));
+      button.disabled = originalOnly;
+    }
+    find(".tone-presets small").hidden = Boolean(matching);
     viewer.dataset.tool = tool;
     viewer.classList.toggle("original-only",originalOnly);
     find("#viewer-original").setAttribute("aria-pressed",String(originalOnly));
@@ -316,9 +398,18 @@ export function mountViewer(container, record, {api, onUpload, onReport, reviewB
     active = pane;panes[pane] = id;points = [];
     redraw();feedback("");
   }
+  function zoomAt(view, scale, anchor) {
+    const zoom = Math.min(5, Math.max(.25, view.zoom * scale));
+    if (anchor) {
+      const k = zoom / view.zoom;
+      view.x = anchor.x + (view.x - anchor.x) * k;
+      view.y = anchor.y + (view.y - anchor.y) * k;
+    }
+    view.zoom = zoom;
+  }
   function changeView(key) {
     const view = state(active);
-    if (key === "zoom-in" || key === "zoom-out") view.zoom = Math.min(5, Math.max(.25, view.zoom * (key === "zoom-in" ? 1.25 : .8)));
+    if (key === "zoom-in" || key === "zoom-out") zoomAt(view, key === "zoom-in" ? 1.25 : .8);
     if (key === "rotate") {view.rotation = (view.rotation + 90) % 360;view.x = view.y = 0;}
     if (key === "flip" || key === "invert") view[key] = !view[key];
     if (key === "reset") Object.assign(view, newView());
@@ -347,11 +438,74 @@ export function mountViewer(container, record, {api, onUpload, onReport, reviewB
     stage.focus({preventScroll:true});
   }, {signal:signals.signal});
   const toPoint = (event, el) => new DOMPoint(event.clientX, event.clientY).matrixTransform(el.getScreenCTM().inverse());
+  const help = find("#viewer-shortcuts");
+  function showHelp(open) {
+    help.hidden = !open;
+    find("#viewer-help").setAttribute("aria-expanded", String(open));
+  }
+  function endPeek() { viewer.classList.remove("peek-original"); }
+  listen("keydown", event => {
+    if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey ||
+        (event.shiftKey && event.key !== "?") || document.querySelector("dialog[open]") ||
+        event.target.isContentEditable || event.target.closest("input,select,textarea")) return;
+    const key = event.key.toLowerCase();
+    if (event.code === "Space" && event.target === paneNode(active)) {
+      event.preventDefault();
+      if (!event.repeat && !drag && !rectangleStart) viewer.classList.add("peek-original");
+      return;
+    }
+    if (event.repeat || viewer.classList.contains("peek-original")) return;
+    if (key === "?" || (key === "escape" && !help.hidden)) {
+      event.preventDefault();
+      showHelp(help.hidden);
+      return;
+    }
+    if (pending || drag || rectangleStart) return;
+    let target;
+    if (key === "escape") {
+      if (annotationTool(tool)) target = find("#cancel-annotation");
+      else if (points.length) target = find("#viewer-cancel");
+      else if (tool !== "pan") target = find("button[data-tool=pan]");
+    } else if (!points.length && !annotationStarted() && Object.hasOwn(shortcuts,key)) {
+      target = find(shortcuts[key]);
+    }
+    if (!target || target.disabled) return;
+    event.preventDefault();
+    showHelp(false);
+    target.click();
+    // A tool or pane switch may replace the focused SVG's parent.
+    if (!event.target.isConnected) paneNode(active)?.focus({preventScroll:true});
+  });
+  listen("keyup", event => { if (event.code === "Space") endPeek(); }, window);
+  listen("focusout", event => {
+    endPeek();
+    if (!viewer.contains(event.relatedTarget)) showHelp(false);
+  });
+  listen("blur", endPeek, window);
+  listen("visibilitychange", endPeek, document);
+  listen("pointerdown", event => {
+    if (!help.hidden && !event.target.closest("#viewer-help,#viewer-shortcuts")) showHelp(false);
+  }, document);
+  listen("wheel", event => {
+    const stage = event.target.closest(".film-stage");
+    if (!stage || stage !== document.activeElement || stage.dataset.pane !== active ||
+        event.ctrlKey || event.metaKey || pending || drag || rectangleStart || viewer.classList.contains("peek-original")) return;
+    const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? stage.clientHeight : 1;
+    const delta = event.deltaY * unit;
+    if (!delta) return;
+    event.preventDefault();
+    const anchor = toPoint(event, stage.querySelector(".radiograph"));
+    zoomAt(state(active), Math.exp(-delta * .002), anchor);
+    probe = {stage, clientX:event.clientX, clientY:event.clientY};
+    applyView(active);
+    find(".view-zoom").textContent = Math.round(state(active).zoom * 100) + "%";
+  }, container, {passive:false});
   listen("pointerdown", event => {
     const stage = event.target.closest(".film-stage");
-    if (!stage || event.button !== 0 || !event.isPrimary || pending) return;
+    if (!stage || event.button !== 0 || !event.isPrimary || pending || viewer.classList.contains("peek-original")) return;
     if (stage.dataset.pane !== active && annotationTool(tool) && syncTools()) return;
     activate(stage.dataset.pane);
+    stage.focus({preventScroll:true});
     if (tool === "rectangle" && !points.length && !editRevision) {
       const point = toPoint(event,stage.querySelector(".image-space")), image = currentImage();
       if (point.x >= 0 && point.y >= 0 && point.x < image.width && point.y < image.height)
@@ -364,8 +518,9 @@ export function mountViewer(container, record, {api, onUpload, onReport, reviewB
     stage.setPointerCapture(event.pointerId);
   });
   listen("pointermove", event => {
+    const stage = event.target.closest(".film-stage");
+    if (stage && event.pointerType !== "touch" && !drag) updateProbe(stage,event);
     if (tool === "rectangle" && !pending && !editRevision && (rectangleStart || points.length === 1)) {
-      const stage = event.target.closest(".film-stage");
       if (stage?.dataset.pane === active) {
         const p = toPoint(event,stage.querySelector(".image-space")), im = currentImage();
         preview = {x:Math.max(0, Math.min(im.width - 1, p.x)), y:Math.max(0, Math.min(im.height - 1, p.y))};
@@ -377,13 +532,17 @@ export function mountViewer(container, record, {api, onUpload, onReport, reviewB
     const view = state(active);
     view.x = drag.x + point.x - drag.point.x;
     view.y = drag.y + point.y - drag.point.y;
+    if (event.pointerType !== "touch") probe = {stage:drag.stage, clientX:event.clientX, clientY:event.clientY};
     applyView(active);
+  });
+  listen("pointerout", event => {
+    if (probe && !probe.stage.contains(event.relatedTarget)) clearProbe();
   });
   listen("lostpointercapture", () => { drag = null; });
   listen("pointercancel", () => { drag = rectangleStart = preview = null;drawOverlays(active); });
   listen("pointerup", async event => {
     const stage = event.target.closest(".film-stage");
-    if (!stage || stage.dataset.pane !== active || event.button !== 0 || !event.isPrimary || pending || tool === "pan" || readonly() || editRevision) return;
+    if (!stage || stage.dataset.pane !== active || event.button !== 0 || !event.isPrimary || pending || tool === "pan" || readonly() || editRevision || viewer.classList.contains("peek-original")) return;
     if (tool === "polygon" && points.length === 4) return;
     const image = currentImage();
     const p = toPoint(event, stage.querySelector(".image-space"));
@@ -416,6 +575,11 @@ export function mountViewer(container, record, {api, onUpload, onReport, reviewB
   listen("click", async event => {
     const button = event.target.closest("button");
     if (!button || button.disabled) return;
+    if (button.id === "viewer-help") { showHelp(help.hidden); return; }
+    if (button.dataset.preset) {
+      Object.assign(state(active), presets[button.dataset.preset], {custom:false});
+      applyView(active);syncTools();return;
+    }
     if (button.id === "viewer-upload") return onUpload?.(record);
     if (button.id === "viewer-report") return onReport?.(record);
     if (button.dataset.view) return changeView(button.dataset.view);
@@ -473,6 +637,7 @@ export function mountViewer(container, record, {api, onUpload, onReport, reviewB
     if (input.name === "label") {syncTools();return;}
     if (!input.dataset.tone) return;
     state(active)[input.dataset.tone] = Number(input.value);
+    state(active).custom = true;
     applyView(active);syncTools();
   });
   listen("submit", async event => {
@@ -502,5 +667,5 @@ export function mountViewer(container, record, {api, onUpload, onReport, reviewB
     for (const stage of container.querySelectorAll(".film-stage")) positionLabels(stage);
   });
   resize.observe(find(".view-panes"));
-  return () => {signals.abort();resize.disconnect();drag = null;};
+  return () => {signals.abort();resize.disconnect();endPeek();clearProbe();drag = null;};
 }

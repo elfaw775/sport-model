@@ -268,13 +268,35 @@ function imageFields(analyzed) {
     <small class="dim">${analyzed ? "本次分析已完成，补片仅供对照，不会自动分析。" : "开始分析后，模型将逐张筛查并定位候选区域。"}</small></div>`;
 }
 
+function formatBytes(bytes) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "";
+  return bytes >= 1048576 ? (bytes / 1048576).toFixed(2) + " MB" : Math.max(1, Math.round(bytes / 1024)) + " KB";
+}
+
 function wireImages(form) {
   const input = form.elements.image;
   const preview = form.querySelector("#image-preview");
+  const dropZone = preview?.closest(".image-drop");
+  const metaOut = form.querySelector("#file-meta");
+  if (dropZone) {
+    let dragDepth = 0;
+    dropZone.addEventListener("dragenter", () => { dragDepth++; dropZone.classList.add("is-dragover"); });
+    dropZone.addEventListener("dragleave", () => { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) dropZone.classList.remove("is-dragover"); });
+    dropZone.addEventListener("drop", () => { dragDepth = 0; dropZone.classList.remove("is-dragover"); });
+  }
+  preview?.addEventListener("load", () => {
+    if (!metaOut || dropZone?.classList.contains("is-hover-preview")) return;
+    const file = input.files[0];
+    if (file && preview.naturalWidth > 0) {
+      metaOut.textContent = `${preview.naturalWidth} × ${preview.naturalHeight} px · ${formatBytes(file.size)}`;
+      metaOut.hidden = false;
+    }
+  });
   preview?.addEventListener("error", () => {
-    if (!input.files.length || !preview.hasAttribute("src")) return;
+    if (!input.files.length || !preview.hasAttribute("src") || dropZone?.classList.contains("is-hover-preview")) return;
     preview.hidden = true;
-    preview.closest(".image-drop").classList.remove("has-preview");
+    dropZone?.classList.remove("has-preview");
+    if (metaOut) { metaOut.textContent = ""; metaOut.hidden = true; }
     input.setCustomValidity("无法读取所选主图，请重新选择 JPG、PNG 或 WebP 影像。");
     form.querySelector(".file-title").textContent = input.validationMessage;
   });
@@ -284,11 +306,12 @@ function wireImages(form) {
     const tooLarge = files.some(item => item.size > 10 * 1024 * 1024);
     input.setCustomValidity(tooLarge ? "每张影像最多 10 MB，请重新选择。" : "");
     const title = form.querySelector(".file-title");
-    title.textContent = file ? file.name + (files.length > 1 ? " 等 " + files.length + " 张" : "") : "选择或拖入影像";
+    title.textContent = file ? file.name + (files.length > 1 ? " 等 " + files.length + " 张" : "") : "尚未选择影像";
+    if (metaOut) { metaOut.textContent = ""; metaOut.hidden = true; }
     if (preview) {
       clearPreview();
-      const host = preview.closest(".image-drop");
-      host.classList.toggle("has-preview", Boolean(file) && !tooLarge);
+      dropZone?.classList.remove("is-hover-preview");
+      dropZone?.classList.toggle("has-preview", Boolean(file) && !tooLarge);
       preview.hidden = !file || tooLarge;
       if (preview.hidden) preview.removeAttribute("src");
       else {
@@ -402,10 +425,11 @@ function createVisit() {
           <winter-paddock variant="upload"></winter-paddock>
           <img id="image-preview" alt="所选主图预览" hidden>
           <div class="drop-prompt"><span class="drop-icon">${icon("upload")}</span><strong>选择或拖入 X 线片</strong><span>支持多张 · JPG / PNG / WebP · 每张 10 MB 以内</span></div>
+          <div class="hover-preview-tag" aria-hidden="true">仅预览 · 点击样片选入</div>
           <div class="preview-hint">点击重新选择影像</div>
           <input id="image-file" type="file" name="image" aria-label="选择检查影像" accept="${fileTypes}" multiple required>
         </div>
-        <div class="file-status">${icon("image")}<span class="file-title" aria-live="polite">尚未选择影像</span>
+        <div class="file-status">${icon("image")}<span class="file-title" aria-live="polite">尚未选择影像</span><span class="file-meta mono" id="file-meta" hidden></span>
           <button type="button" class="text-button" id="clear-image" hidden>清除所选影像</button></div>
         <section id="featured-samples" aria-labelledby="sample-title">
           <div class="sample-picker-head">
@@ -470,6 +494,8 @@ function createVisit() {
   wireImages(form);
   const getViews = bindViews(form, () => scope.current()?.site === "球节");
   const input = form.elements.image;
+  const preview = byId("image-preview");
+  const dropZone = preview?.closest(".image-drop");
   const draw = byId("draw-sample");
   bindSampleReel(form);
   const recommendations = form.querySelectorAll("[data-sample]");
@@ -478,6 +504,29 @@ function createVisit() {
   let catalog, currentSample, request, suggestedName = "";
   const horseName = form.elements.horse_name;
   horseName.addEventListener("input", () => { suggestedName = ""; });
+
+  function showHoverPreview(button) {
+    if (input.files.length > 0 || currentSample || request) return;
+    const thumb = button.querySelector("img");
+    if (!thumb || !thumb.complete || !thumb.naturalWidth) return;
+    preview.src = thumb.currentSrc || thumb.src;
+    preview.hidden = false;
+    dropZone?.classList.add("is-hover-preview");
+  }
+  function clearHoverPreview() {
+    if (!dropZone?.classList.contains("is-hover-preview")) return;
+    dropZone.classList.remove("is-hover-preview");
+    if (!input.files.length) {
+      preview.hidden = true;
+      preview.removeAttribute("src");
+    }
+  }
+  for (const button of recommendations) {
+    button.addEventListener("pointerenter", () => showHoverPreview(button));
+    button.addEventListener("focus", () => showHoverPreview(button));
+    button.addEventListener("pointerleave", clearHoverPreview);
+    button.addEventListener("blur", clearHoverPreview);
+  }
   function refreshSamples() {
     const localFiles = input.files.length > 0 && !currentSample;
     const samplesAvailable = scope.current()?.site === "球节";
@@ -513,6 +562,7 @@ function createVisit() {
   };
   async function loadSample(sample) {
     if (form.hasAttribute("aria-busy") || (!sample && input.files.length && !currentSample)) return;
+    clearHoverPreview();
     request?.abort();
     const selectionRequest = new AbortController();
     request = selectionRequest;
@@ -660,7 +710,48 @@ function selectNav(route) {
   }
 }
 
+function hydrateThumbs(rootNode, ticket) {
+  const targets = [...rootNode.querySelectorAll(".horse-thumb[data-thumb-src]")];
+  if (!targets.length) return;
+  let cursor = 0;
+  async function pump() {
+    while (cursor < targets.length) {
+      if (ticket !== revision || !rootNode.isConnected) return;
+      const slot = targets[cursor++];
+      const src = slot.dataset.thumbSrc;
+      if (!src || slot.querySelector("img")) continue;
+      await new Promise(resolve => {
+        const img = new Image();
+        img.decoding = "async";
+        img.alt = "";
+        img.onload = () => {
+          if (ticket === revision && slot.isConnected) {
+            slot.prepend(img);
+            slot.classList.add("has-thumb");
+          }
+          resolve();
+        };
+        img.onerror = () => resolve();
+        img.src = src;
+      });
+    }
+  }
+  const concurrency = Math.min(2, targets.length);
+  for (let i = 0; i < concurrency; i++) pump();
+}
+
+function horseMedia(record) {
+  const initial = escape(Array.from(record.horse_name)[0] || "马");
+  const primary = record.images?.[0];
+  if (primary?.url) {
+    const extra = record.images.length > 1 ? `<b class="thumb-count" aria-hidden="true">${record.images.length}</b>` : "";
+    return `<span class="horse-thumb" data-thumb-src="${escape(primary.url)}"><span class="horse-avatar" aria-hidden="true">${initial}</span>${extra}</span>`;
+  }
+  return `<span class="horse-avatar" aria-hidden="true">${initial}</span>`;
+}
+
 function worklist(route, records) {
+  const ticket = revision;
   const queue = worklists[route];
   const filing = route === "filing";
   const pending = records.filter(r => !r.archived_at && (
@@ -699,10 +790,11 @@ function worklist(route, records) {
       const time = showArchived ? r.archived_at : r.reviewed_at || r.analyzed_at || r.created_at;
       const evidence = reviewing ? Array.from(reviewResultKeys(r), key =>
         `<span class="queue-signal" data-signal="${key}">${reviewResultLabels[key]}</span>`).join(" / ") : "";
-      return `<article class="queue-row"><span class="horse-avatar" aria-hidden="true">${escape(Array.from(r.horse_name)[0])}</span><div class="queue-person"><strong>${reviewing ? `<a href="${caseLink(r.id)}" title="打开病例原片">${escape(r.horse_name)}</a>` : escape(r.horse_name)}</strong><small>${escape(r.id)}</small>${evidence}</div>
+      return `<article class="queue-row">${horseMedia(r)}<div class="queue-person"><strong>${reviewing ? `<a href="${caseLink(r.id)}" title="打开病例原片">${escape(r.horse_name)}</a>` : escape(r.horse_name)}</strong><small>${escape(r.id)}</small>${evidence}</div>
         <div class="queue-meta"><span>${escape(status)}</span><small>${r.images.length} 张影像 · ${escape(dateText(time))}</small></div>
         <a class="secondary" href="${openReport ? reportLink(r.id) : caseLink(r.id)}">${action} ${icon("arrow")}</a></article>`;
     }).join("") : `<div class="empty large-empty"><span class="tile-icon">${icon(queue.icon)}</span><h3>${filtering ? "没有匹配的病例" : showArchived ? "目前没有已归档的病例" : queue.empty}</h3>${filtering ? '<button class="secondary" id="clear-queue">清除筛选</button>' : '<a class="secondary" href="#dashboard">查看历史记录</a>'}</div>`;
+    hydrateThumbs(byId("queue-list"), ticket);
     byId("clear-queue")?.addEventListener("click", () => { query.value=""; resultFilter="all"; renderRows(); query.focus(); });
     for (const tab of page.querySelectorAll("[data-review-filter]")) tab.setAttribute("aria-pressed", String(tab.dataset.reviewFilter === resultFilter));
     for (const tab of page.querySelectorAll("[data-filed]")) tab.setAttribute("aria-pressed", String((tab.dataset.filed === "yes") === showArchived));
@@ -714,56 +806,81 @@ function worklist(route, records) {
 }
 
 function archive(records) {
-  const selected = new Set(), perPage=8;
+  const ticket = revision;
+  const selected = new Set(), perPage = 8;
   const stats = [
-    ["全部就诊",records.length],
-    ["已收影像",records.reduce((n,r)=> n+(r.images?.length||0),0)],
-    ["待人工复核",records.filter(r=>r.status==="analyzed").length],
-    ["归档记录",records.filter(r=>r.archived_at).length]
+    {title:"全部就诊", count:records.length, filter:"all"},
+    {title:"已收影像", count:records.reduce((n,r)=> n+(r.images?.length||0),0), filter:null},
+    {title:"待人工复核", count:records.filter(r=>r.status==="analyzed").length, filter:"analyzed"},
+    {title:"归档记录", count:records.filter(r=>r.archived_at).length, filter:"archived"}
   ];
   const description = browserDemo ? (user?.browser_guest
     ? "本机演示访客的检查和归档，与成员演示记录分开。仅保存在此浏览器，不用于诊断。"
     : "本浏览器保存的检查与归档报告，同一浏览器内的四位成员可共同查看。") :
     (user?.private_team || Object.keys(loginOptions).length) ? "连接本服务的团队成员共享就诊记录、检查影像和归档报告。" : "集中管理就诊记录、检查影像和归档报告。";
   page.innerHTML = heading("历史记录",description,newLink) + `
-    <dl class="ledger-counts" aria-label="工作台概览">${stats.map(([title,count])=>`<div><dt>${title}</dt><dd>${count}</dd></div>`).join("")}</dl>
+    <dl class="ledger-counts" aria-label="工作台概览">${stats.map(({title,count,filter})=> filter
+      ? `<div class="count-cell"><button type="button" class="count-filter" data-quick-filter="${filter}" aria-pressed="${dashboardState.filter === filter}"><dt>${title}</dt><dd>${count}</dd></button></div>`
+      : `<div class="count-cell count-static"><dt>${title}</dt><dd>${count}</dd></div>`).join("")}</dl>
+    <section class="card ledger"><header class="ledger-head"><div><h2>就诊记录 <span class="count-tag">${records.length}</span></h2></div><div class="tools"><label class="search-field">${icon("search")}<input type="search" id="case-search" placeholder="搜索马匹、编号或备注" aria-label="搜索就诊记录"></label><select id="status-filter" aria-label="筛选记录状态">${Object.entries(stateNames).map(([key,label])=>`<option value="${key}">${label}</option>`).join("")}</select></div></header>
+    <div class="selection-bar"><span id="match-count"></span><div class="row-actions"><button type="button" class="text-button" id="refresh-records">刷新记录</button><button type="button" class="text-danger" id="batch-delete" disabled>${icon("trash")} 批量删除</button></div></div>
+    <p id="batch-feedback" role="status" hidden></p><div id="case-list"></div><footer class="pager" id="pager"></footer></section>
     <aside class="casebook-shelf" aria-label="公开只读报告">
       <span class="shelf-title"><svg class="winter-ornament" aria-hidden="true"><use href="#winter-star"/></svg><strong>快速展示 · 预计算报告</strong></span>
       <div class="shelf-links"><a href="./static/examples.html#18">18 号 · 球节正位片 →</a><a href="./static/examples.html#75">75 号 · 球节正位片 →</a></div>
-    </aside>
-    <section class="card ledger"><header class="ledger-head"><div><h2>就诊记录 <span class="count-tag">${records.length}</span></h2></div><div class="tools"><label class="search-field">${icon("search")}<input type="search" id="case-search" placeholder="搜索马匹、编号或备注" aria-label="搜索就诊记录"></label><select id="status-filter" aria-label="筛选记录状态">${Object.entries(stateNames).map(([key,label])=>`<option value="${key}">${label}</option>`).join("")}</select></div></header>
-    <div class="selection-bar"><span id="match-count"></span><div class="row-actions"><button type="button" class="text-button" id="refresh-records">刷新记录</button><button type="button" class="text-danger" id="batch-delete" disabled>${icon("trash")} 批量删除</button></div></div>
-    <p id="batch-feedback" role="status" hidden></p><div id="case-list"></div><footer class="pager" id="pager"></footer></section>`;
+    </aside>`;
   const query=byId("case-search"),filter=byId("status-filter");
+  const quickFilters = [...page.querySelectorAll("[data-quick-filter]")];
   byId("refresh-records").onclick=render;
   query.value=dashboardState.query;filter.value=dashboardState.filter;
+  let currentShown = [], currentMatches = 0;
+
+  function syncSelection() {
+    byId("match-count").textContent = selected.size ? `已选择 ${selected.size} 条记录` : `共 ${currentMatches} 条记录`;
+    byId("batch-delete").disabled = !selected.size;
+    const master = byId("select-page");
+    if (master && currentShown.length) {
+      master.checked = currentShown.every(r => selected.has(r.id));
+      master.indeterminate = !master.checked && currentShown.some(r => selected.has(r.id));
+    }
+    for (const row of byId("case-list").querySelectorAll("tr[data-id]")) {
+      const box = row.querySelector(".row-select");
+      const on = selected.has(row.dataset.id);
+      if (box) box.checked = on;
+      row.classList.toggle("is-selected", on);
+    }
+  }
+
   function refresh() {
     const term=query.value.trim().toLowerCase(),key=filter.value;
+    for (const btn of quickFilters) btn.setAttribute("aria-pressed", String(btn.dataset.quickFilter === key));
     const matches=records.filter(r=>[r.id,r.horse_name,r.comment].some(v=>String(v??"").toLowerCase().includes(term)) && (key==="all" || (key==="archived"?Boolean(r.archived_at):key==="active"?!r.archived_at:r.status===key)));
     const pages=Math.max(1,Math.ceil(matches.length/perPage));dashboardState.page=Math.max(1,Math.min(pages,dashboardState.page));
     const shown=matches.slice((dashboardState.page-1)*perPage,dashboardState.page*perPage);
-    byId("match-count").textContent=selected.size ? `已选择 ${selected.size} 条记录` : `共 ${matches.length} 条记录`;
-    byId("batch-delete").disabled=!selected.size;
-    byId("case-list").innerHTML=shown.length ? `<div class="table-scroll"><table><thead><tr><th><input type="checkbox" id="select-page" aria-label="全选本页记录"></th><th>马匹 / 就诊编号</th><th>就诊备注</th><th>影像</th><th>状态</th><th>登记时间</th><th>操作</th></tr></thead><tbody>${shown.map(record=>`<tr data-id="${escape(record.id)}"><td><input type="checkbox" class="row-select" aria-label="选择 ${escape(record.id)}" ${selected.has(record.id)?"checked":""}></td>
-    <td><a class="horse-cell" href="${caseLink(record.id)}"><span class="horse-avatar">${escape(Array.from(record.horse_name)[0])}</span><span><strong>${escape(record.horse_name)}</strong><small>${escape(record.id)}</small></span></a></td>
-    <td class="comment-cell" title="${escape(record.comment)}">${escape(record.comment||"暂无备注")}</td><td>${record.images?.length||0} 张</td><td>${archiveBadge(record)}<small>${escape(statusNames[record.status])}</small></td><td>${escape(dateText(record.created_at))}</td>
-    <td><div class="row-actions"><a href="${caseLink(record.id)}">查看</a><button type="button" class="text-button row-edit">编辑</button><button type="button" class="text-danger row-delete">删除</button></div></td></tr>`).join("")}</tbody></table></div>` : `<div class="empty large-empty"><span class="tile-icon">${icon("book")}</span><h3>${records.length?"没有匹配的就诊记录":"从第一条就诊记录开始"}</h3><p>${records.length?"请更换搜索词或筛选条件。":"登记马匹和就诊备注即可保存，稍后也能补充影像。"}</p>${records.length?'<button class="secondary" id="reset-search">清除筛选</button>':'<a class="secondary" href="#new">新建第一条记录</a>'}</div>`;
+    currentShown = shown;
+    currentMatches = matches.length;
+    byId("case-list").innerHTML=shown.length ? `<div class="table-scroll"><table><thead><tr><th class="col-check"><input type="checkbox" id="select-page" aria-label="全选本页记录"></th><th>马匹 / 就诊编号</th><th>就诊备注</th><th>影像</th><th>状态</th><th>登记时间</th><th>操作</th></tr></thead><tbody>${shown.map(record=>`<tr data-id="${escape(record.id)}" class="${selected.has(record.id)?"is-selected":""}"><td class="col-check"><input type="checkbox" class="row-select" aria-label="选择 ${escape(record.id)}" ${selected.has(record.id)?"checked":""}></td>
+    <td class="col-horse"><a class="horse-cell" href="${caseLink(record.id)}">${horseMedia(record)}<span class="horse-text"><strong>${escape(record.horse_name)}</strong><small>${escape(record.id)}</small></span></a></td>
+    <td class="comment-cell col-comment" title="${escape(record.comment)}">${escape(record.comment||"暂无备注")}</td><td class="col-images">${record.images?.length||0} 张</td><td class="col-status">${archiveBadge(record)}<small>${escape(statusNames[record.status])}</small></td><td class="col-time">${escape(dateText(record.created_at))}</td>
+    <td class="col-actions"><div class="row-actions"><a href="${caseLink(record.id)}">查看</a><button type="button" class="text-button row-edit">编辑</button><button type="button" class="text-danger row-delete">删除</button></div></td></tr>`).join("")}</tbody></table></div>` : `<div class="empty large-empty"><span class="tile-icon">${icon("book")}</span><h3>${records.length?"没有匹配的就诊记录":"从第一条就诊记录开始"}</h3><p>${records.length?"请更换搜索词或筛选条件。":"登记马匹和就诊备注即可保存，稍后也能补充影像。"}</p>${records.length?'<button class="secondary" id="reset-search">清除筛选</button>':'<a class="secondary" href="#new">新建第一条记录</a>'}</div>`;
     byId("pager").innerHTML=`<span>每页 ${perPage} 条 · 第 ${dashboardState.page} / ${pages} 页</span><div><button class="secondary" id="prev-page" ${dashboardState.page<=1?"disabled":""}>上一页</button><button class="secondary" id="next-page" ${dashboardState.page>=pages?"disabled":""}>下一页</button></div>`;
     if (shown.length) {
       const master=byId("select-page");
-      master.checked=shown.every(r=>selected.has(r.id));master.indeterminate=!master.checked&&shown.some(r=>selected.has(r.id));
-      master.onchange=()=>{shown.forEach(r=>master.checked?selected.add(r.id):selected.delete(r.id));refresh();};
+      master.onchange=()=>{shown.forEach(r=>master.checked?selected.add(r.id):selected.delete(r.id));syncSelection();};
     }
     for(const row of byId("case-list").querySelectorAll("tr[data-id]")) {
       const rec=shown.find(r=>r.id===row.dataset.id);
-      row.querySelector(".row-select").onchange=event=>{event.target.checked?selected.add(rec.id):selected.delete(rec.id);refresh();};
+      row.querySelector(".row-select").onchange=event=>{event.target.checked?selected.add(rec.id):selected.delete(rec.id);syncSelection();};
       row.querySelector(".row-edit").onclick=()=>editVisit(rec,updated=>archive(records.map(r=>r.id===updated.id?updated:r)));
       row.querySelector(".row-delete").onclick=()=>remove([rec]);
     }
+    syncSelection();
+    hydrateThumbs(byId("case-list"), ticket);
     byId("prev-page").onclick=()=>{dashboardState.page--;refresh();};byId("next-page").onclick=()=>{dashboardState.page++;refresh();};
     if(byId("reset-search"))byId("reset-search").onclick=()=>{query.value="";filter.value="all";change();};
   }
   function change() { selected.clear();dashboardState.query=query.value;dashboardState.filter=filter.value;dashboardState.page=1;refresh(); }
+  for (const btn of quickFilters) btn.onclick = () => { filter.value = btn.dataset.quickFilter; change(); };
   function remove(items) {
     deleteVisits(items,(removed,failed)=>{
       archive(records.filter(r=>!removed.includes(r.id)));
@@ -877,12 +994,12 @@ function detail(record) {
   const notice = uploadMessage?.id === record.id ? uploadMessage.message : "";
   if (notice) uploadMessage = null;
   page.innerHTML = `<div class="clinical-page-head"><div class="case-line"><a class="back-link" href="#dashboard">‹ 历史记录</a>
-    <div class="case-heading"><h1>${escape(record.horse_name)}</h1><code>${escape(record.id)}</code>${statusBadge(record.status)}</div></div></div>
+    <div class="case-heading"><h1 class="display-title">${escape(record.horse_name)}</h1><code>${escape(record.id)}</code>${statusBadge(record.status)}</div></div></div>
     ${notice ? `<p class="error" role="alert">${escape(notice)}</p>` : ""}
     ${record.archived_at && !signed && hasImage ? '<p class="legacy-note">历史病例已归档，人工复核尚待完成。</p>' : ""}
     ${signed && record.signed_evidence && record.images.length > record.signed_evidence.images.length ?
       '<p class="legacy-note">签署后补充的影像仅供对照，未纳入已签署报告。</p>' : ""}
-    ${hasImage ? progressBar(stage) + analysisSummary(record, analyzed, signed, slot) + (record.archived_at ? '<div id="archive-images"></div>' : '') + '<div id="viewer-host"></div>' : ""}
+    ${hasImage ? progressBar(stage) + analysisSummary(record, analyzed, signed, slot) + '<div id="viewer-host"></div>' + (record.archived_at ? '<div id="archive-images"></div>' : '') : ""}
     <section class="card visit-summary"><div class="spread"><div class="panel-title"><h2>就诊信息</h2>${archiveBadge(record)}</div>
       <div class="row-actions"><button id="edit-visit" class="secondary">编辑记录</button>${!hasImage && !record.archived_at ? archiveButton : ""}</div></div>
       <p class="visit-comment">${escape(record.comment || "暂无就诊备注")}</p><div class="detail-meta"><span>${icon("user")} 登记人：${escape(creator)}</span><span>${escape(dateText(record.created_at))}</span>${record.archived_at ? `<span>归档于 ${escape(dateText(record.archived_at))}</span>` : ""}</div>
@@ -999,10 +1116,10 @@ function reportPage(record) {
     <p class="dim" id="draft-status" role="status">${escape(draftStatus(report))}</p>
     ${errorBox}<div class="report-buttons"><button class="secondary" type="submit" id="save-report-draft">保存草稿</button><button class="primary" id="confirm-report" type="submit">${icon("check")} 确认复核</button></div></form>`;
   page.innerHTML = `<header class="clinical-page-head"><div><a class="back-link" href="${caseLink(record.id)}">‹ 返回阅片</a><div class="case-heading">
-    <h1>人工复核报告</h1><code>${escape(record.id)}</code></div></div>${signed ? (record.archived_at ? '<a href="#dashboard" class="secondary">查找历史记录</a>' : archiveButton) : ""}</header>
+    <h1 class="display-title">人工复核报告</h1><code>${escape(record.id)}</code></div></div><div class="report-head-actions">${signed ? (record.archived_at ? '<a href="#dashboard" class="secondary">查找历史记录</a>' : archiveButton) : ""}</div></header>
     ${progressBar(signed ? (record.archived_at ? 6 : 5) : 3)}
-    <div class="report-layout"><article class="card structured-report"><div class="report-topline"><span>EQUIVISION / 影像科</span>${record.archived_at ? archiveBadge(record) : signed ? statusBadge("reviewed") : '<span class="badge analyzed">待人工确认</span>'}</div>
-      <h2>${escape(record.horse_name)} <span>· ${escape(slot?.site)}影像检查</span></h2>
+    <div class="report-layout"><article class="card structured-report"><div class="report-topline"><span class="report-masthead"><span class="report-emblem">${icon("mark")}</span><span lang="en">EQUIVISION</span><em>· 运动马影像科</em></span>${record.archived_at ? archiveBadge(record) : signed ? statusBadge("reviewed") : '<span class="badge analyzed">待人工确认</span>'}</div>
+      <h2 class="display-title">${escape(record.horse_name)} <span>· ${escape(slot?.site)}影像检查</span></h2>
       <div class="report-facts"><span>检查日期 <b>${escape(dateText(record.created_at))}</b></span><span>检查影像 <b>${images.length} 张</b></span>
         ${signed && report.author && report.author !== record.reviewer ? `<span>草稿作者 <b>${escape(report.author)}</b></span>` : ""}
         <span>复核人 <b>${escape(signed ? record.reviewer : user.display_name)}</b></span></div>

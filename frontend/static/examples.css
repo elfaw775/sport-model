@@ -33,6 +33,7 @@
 }
 
 .examples-brand strong {
+  font-family: var(--font-display-latin, Georgia, serif);
   font-size: 18px;
   line-height: 1.1;
   letter-spacing: .04em;
@@ -75,6 +76,8 @@
 
 .examples-heading h1 {
   color: var(--pine);
+  font-family: var(--font-display-cjk, "Songti SC", Georgia, serif);
+  font-weight: 650;
   font-size: clamp(22px, 2.2vw, 28px);
   margin-block: 6px 6px;
 }
@@ -145,7 +148,7 @@ a.example-card:hover,
   width: 100%;
   height: clamp(185px, 20vw, 252px);
   object-fit: contain;
-  background: #0d1512;
+  background: var(--film-bed, #0d1012);
 }
 
 .example-card > div {
@@ -188,10 +191,10 @@ a.example-card:hover,
   place-items: center;
   margin: 0;
   overflow: hidden;
-  border-radius: 11px;
-  border: 1px solid #20392e;
-  background: #0d1512;
-  box-shadow: 0 12px 32px -20px rgba(13, 21, 18, 0.45);
+  border-radius: 10px 10px 0 0;
+  border: 1px solid var(--film-border, #262f35);
+  border-bottom: 0;
+  background: var(--film-bed, #0d1012);
 }
 
 #example-book .example-figure svg {
@@ -204,24 +207,24 @@ a.example-card:hover,
 
 .example-figure rect {
   fill: none;
-  stroke: #daf77c;
-  stroke-width: 2.5px;
+  stroke: var(--ai-stroke, #ffbd58);
+  stroke-width: 2.2px;
   vector-effect: non-scaling-stroke;
 }
 
 .example-figure text {
-  fill: #f3ffd8;
-  stroke: #0d1512;
+  fill: var(--ai-stroke, #ffbd58);
+  stroke: var(--film-bed, #0d1012);
   stroke-width: 3px;
   paint-order: stroke;
   font-weight: 700;
 }
 
 .example-figure #example-reference rect {
-  stroke: #67e3ee;
-  stroke-dasharray: 6 3;
+  stroke: var(--ref-stroke, #61e0ec);
+  stroke-dasharray: 7 4;
 }
-.example-figure #example-reference text { fill: #aaf3fa; }
+.example-figure #example-reference text { fill: var(--ref-stroke, #61e0ec); }
 
 .example-actions {
   display: flex;
@@ -231,18 +234,36 @@ a.example-card:hover,
   margin-block: 16px;
 }
 
+.example-film .layer-switches {
+  color-scheme: dark;
+  margin: 0;
+  padding: 9px 14px;
+  background: var(--film-chrome, #151a1d);
+  border: 1px solid var(--film-border, #262f35);
+  border-radius: 0 0 10px 10px;
+  justify-content: center;
+  gap: 10px 20px;
+}
+
 .layer-switches label {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   min-height: 36px;
-  padding: 0 2px;
+  padding: 2px 4px;
   font-size: 13px;
-  color: var(--ink);
+  color: var(--film-text, #dce3e6);
+  cursor: pointer;
 }
-.layer-switches input { accent-color: var(--pine); }
-.layer-switches label:first-child { border-bottom: 2px solid #8da32a; }
-.layer-switches label:last-child { border-bottom: 2px dashed #25858f; }
+.layer-switches input { width: 15px; height: 15px; margin: 0; }
+.layer-switches label:first-child input { accent-color: var(--ai-stroke, #ffbd58); }
+.layer-switches label:last-child input { accent-color: var(--ref-stroke, #61e0ec); }
+.layer-switches label:first-child { border-bottom: 2px solid var(--ai-stroke, #ffbd58); }
+.layer-switches label:last-child { border-bottom: 2px dashed var(--ref-stroke, #61e0ec); }
+
+.example-findings {
+  border-top: 2.5px solid var(--gold, #c4a05c);
+}
 
 .example-findings h2 {
   color: var(--muted);
