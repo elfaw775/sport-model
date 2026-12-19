@@ -29,44 +29,53 @@ const lodge = `
   <path d="M-2 46L39 13L78 45H160" fill="none" stroke="#ffe196" stroke-dasharray=".1 9" stroke-width="3.4" stroke-linecap="round"/>`;
 
 // Cover art for browsers without a 2D context or the optional gait module.
-function nordicCover(w,h,wide) {
-  const x=w*(wide ? .36 : .32), y=h*(wide ? .855 : .88);
-  const scale=Math.min(x/183,wide ? .78 : .58);
-  const trees=["#254441","#1d3937","#173031"].map((color,layer) =>
+function warmCover(w,h,width) {
+  const stacked=matchMedia("(max-width:840px)").matches;
+  const x=w*(width>=640 ? .42 : .40), y=h*(stacked ? .84 : .875);
+  const scale=Math.min(w*.00148,stacked ? .56 : .67);
+  const moonX=Math.min(w*.57,w-150*w/width), moonY=stacked?114:87;
+  const treeX=w*(stacked ? .14 : .9);
+  const trees=["#91acac","#50797b","#245456"].map((color,layer) =>
     Array.from({length:Math.ceil(w/9)+2},(_,i)=>{
-      const base=y-35+layer*16+4*Math.sin(i*.27+layer);
+      const base=202+layer*18+4*Math.sin(i*.27+layer);
       const size=.4+.25*layer+.32*Math.cos(i*4.63);
       return `<use href="#fir" fill="${color}" transform="translate(${9*i} ${base}) scale(${size})"/>`;
     }).join("")).join("");
   return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">
     <defs>
       <linearGradient id="sky" x2="0%" y2="100%">
-        <stop stop-color="#071516"/><stop offset=".38" stop-color="#0b2020"/>
-        <stop offset=".66" stop-color="#193433"/><stop offset="1" stop-color="#254441"/>
+        <stop stop-color="#0d2d3d"/><stop offset=".29" stop-color="#195163"/>
+        <stop offset=".43" stop-color="#478594"/><stop offset=".64" stop-color="#f5d89e"/>
       </linearGradient>
-      <radialGradient id="mist"><stop stop-color="#9bbfbc" stop-opacity=".38"/><stop offset="1" stop-color="#9bbfbc" stop-opacity="0"/></radialGradient>
-      <linearGradient id="snow" x2="0%" y2="100%"><stop stop-color="#e4ede9"/><stop offset="1" stop-color="#c9d7d6"/></linearGradient>
+      <radialGradient id="halo"><stop stop-color="#ffe69c"/><stop offset="1" stop-color="#ffc266" stop-opacity="0"/></radialGradient>
+      <linearGradient id="snow" x2="0%" y2="100%"><stop stop-color="#f6f4ec"/><stop offset="1" stop-color="#d6e7e5"/></linearGradient>
+      <linearGradient id="coat" x2="0%" y2="100%"><stop stop-color="#756c5f"/><stop offset=".57" stop-color="#395263"/><stop offset="1" stop-color="#152736"/></linearGradient>
       <path id="fir" d="M0-57L-5-39L-2-40L-8-26L-3-28L-11-12L-5-15L-15 1H-6V16H6V1H15L5-15L11-12L3-28L8-26L2-40L5-39Z"/>
     </defs>
     <rect width="100%" height="100%" fill="url(#sky)"/>
-    <ellipse cx="39%" cy="60%" rx="67%" ry="44%" fill="url(#mist)"/>
-    <path fill="#30514f" d="M0 198L${w*.11} 184L${w*.35} 213L${w*.54} 177L${w*.61} 191L${w*.72} 162L${w} 205V320H0Z"/>
+    <circle cx="${moonX}" cy="${moonY}" r="76" fill="url(#halo)"/>
+    <circle cx="${moonX}" cy="${moonY}" r="19" fill="#fff4c4"/>
+    <path fill="#739195" d="M0 198L${w*.11} 184L${w*.35} 213L${w*.54} 177L${w*.61} 191L${w*.72} 162L${w} 205V320H0Z"/>
     ${trees}
-    <g transform="translate(${w*.068} ${y*.93})">
-      <path fill="#102223" d="M-8 0V-6L-2-12H5L11-6V0Z"/><path fill="#92a8a8" d="M-9-6L-2-12H5L12-6H3L-2-11Z"/>
-      <rect x="-4" y="-5" width="3" height="3" fill="#e8c37c"/>
+    <g transform="translate(${w*.755-21} 211) scale(.28)">${lodge}</g>
+    <g transform="translate(${treeX} 240)">
+      <use href="#fir" fill="#28514f" transform="scale(1.28)"/>
+      <circle cy="-73" r="11" fill="url(#halo)"/>
+      <path fill="#ffe4a0" d="M0-79L1-74L6-73L1-72L0-67L-1-72L-6-73L-1-74Z"/>
+      <path stroke="#ffd985" stroke-width="2.6" stroke-linecap="round" stroke-dasharray=".1 6" fill="none" d="M-5-49Q0-45 5-49M-9-36Q0-31 9-36M-13-21Q0-15 13-21"/>
     </g>
-    <path d="M0 ${y+2}Q${w*.23} ${y-2} ${w*.62} ${y}H${w}V320H0Z" fill="url(#snow)" stroke="#f4faf7"/>
+    <path d="M0 235Q${w*.25} 242 ${w*.5} 236T${w} 235V320H0Z" fill="url(#snow)" stroke="#fff9e7"/>
     <g transform="translate(${x} ${y}) scale(${scale})">
       <path d="M-36-58V4M36-54V7M-45-48L46-42" stroke-width="6" stroke="#1b3435"/>
       <path d="M-45-51L46-45M-40-59H-32M32-55H40" stroke="#e4ede9" stroke-width="2"/>
-      <g transform="translate(-163 -244)" fill="#061215">
-        <path fill="#0d2224" d="M98 148Q70 184 37 209L42 217Q80 197 114 152ZM236 122Q277 162 298 134L277 136L252 114Z"/>
+      <g transform="translate(-163 -244)" fill="#152736">
+        <path fill="#385766" d="M98 148Q70 184 37 209L42 217Q80 197 114 152ZM236 122Q277 162 298 134L277 136L252 114Z"/>
         <path d="M84 112Q35 98 8 148L56 134L22 162Q60 145 89 123Z"/>
-        <path d="M74 114Q100 84 154 98Q205 106 232 70Q256 40 275 36L283 22L287 34L294 26L296 39L322 72Q326 80 315 83L294 78Q280 79 274 96Q250 130 232 140Q190 160 114 148Q86 140 74 114"/>
+        <path fill="url(#coat)" d="M74 114Q100 84 154 98Q205 106 232 70Q256 40 275 36L283 22L287 34L294 26L296 39L322 72Q326 80 315 83L294 78Q280 79 274 96Q250 130 232 140Q190 160 114 148Q86 140 74 114"/>
         <path d="M96 134L52 214L60 220Q94 191 124 140ZM224 124Q270 182 308 134L301 126Q270 158 238 114Z"/>
-        <path d="M78 112Q100 84 154 98Q205 106 232 70Q256 40 275 36L283 22M236 116Q270 163 304 128" fill="none" stroke="#cfe2e0" stroke-width="1.7"/>
-        <path d="M232 80Q196 74 152 84Q195 96 228 90Z" fill="#75282c"/>
+        <path d="M78 112Q100 84 154 98Q205 106 232 70Q256 40 275 36L283 22M236 116Q270 163 304 128" fill="none" stroke="#ffe4b5" stroke-width="1.7"/>
+        <path d="M232 80Q196 74 152 84Q195 96 228 90Q245 98 271 97L274 90Q248 90 232 80" fill="#c53d30" stroke="#e8b15b"/>
+        <circle cx="267" cy="100" r="4" fill="#f0c06d"/>
       </g>
     </g>
   </svg>`;
@@ -74,7 +83,7 @@ function nordicCover(w,h,wide) {
 
 function landscape(aspect, variant, width) {
   const h = 320, w = Math.round(h * aspect);
-  if (variant === "cover") return nordicCover(w,h,width>=640);
+  if (variant === "cover") return warmCover(w,h,width);
   const rail = variant === "rail", upload = variant === "upload";
   const narrow = w < 470;
   // Keep tree silhouettes and stars still across re-renders.

@@ -197,10 +197,13 @@ function login() {
           <g class="ov-ai" aria-hidden="true"></g>
         </svg>
         <figcaption class="login-film-bar">
-          <span class="mono">XR-018 · 预计算</span>
-          <div class="login-film-toggles" role="group" aria-label="示例图层开关">
-            <button type="button" class="login-tog ai" data-layer="ai" aria-pressed="false" hidden><i></i>AI 1</button>
-            <button type="button" class="login-tog ref" data-layer="ref" aria-pressed="false" hidden><i></i>参考 1</button>
+          <div class="login-film-caption">
+            <span class="mono">XR-018<span> · 预计算</span></span>
+            <span class="login-layer-hint">读取中…</span>
+          </div>
+          <div class="login-film-toggles" role="group" aria-label="示例图层开关" hidden>
+            <button type="button" class="login-tog ai" data-layer="ai" aria-pressed="false"><i aria-hidden="true"></i>AI<span>候选</span><b></b></button>
+            <button type="button" class="login-tog ref" data-layer="ref" aria-pressed="false"><i aria-hidden="true"></i>参考<b></b></button>
           </div>
         </figcaption>
       </figure>
@@ -223,37 +226,45 @@ function login() {
     svgImage.addEventListener("error", () => {
       if (ticket === revision && crossFilm.isConnected) crossFilm.hidden = true;
     }, {once:true});
+    const controls = crossFilm.querySelector(".login-film-toggles");
+    const hint = crossFilm.querySelector(".login-layer-hint");
+    const setLayer = (button, enabled) => {
+      crossFilm.classList.toggle("show-" + button.dataset.layer, enabled);
+      button.setAttribute("aria-pressed", String(enabled));
+      const name = button.dataset.layer === "ai" ? "AI 候选框" : "数据集参考框";
+      button.title = "点击切换框 · " + (enabled ? "隐藏" : "显示") + name;
+    };
     fetch(new URL("./example-reports.json", import.meta.url))
       .then(response => response.ok ? response.json() : null)
       .then(items => {
-        if (ticket !== revision || !crossFilm.isConnected || !Array.isArray(items)) return;
-        const sample = items.find(item => String(item.id) === "18" || item.filename === "XR-018.jpg");
-        if (!sample) return;
+        if (ticket !== revision || !crossFilm.isConnected) return;
+        const sample = Array.isArray(items) && items.find(item => String(item.id) === "18" || item.public_filename === "XR-018.jpg");
+        if (!sample?.detections?.length || !sample.reference_boxes?.length) {
+          hint.textContent = "框不可用";
+          return;
+        }
         const svg = crossFilm.querySelector("svg.xr");
         const w = Number(sample.width) || 257, h = Number(sample.height) || 462;
         svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
         svgImage.setAttribute("width", String(w));
         svgImage.setAttribute("height", String(h));
-        const rectHTML = (boxes) => (boxes || []).map(box => {
-          const x = Number(box.x1), y = Number(box.y1), bw = Number(box.x2) - x, bh = Number(box.y2) - y;
-          return `<rect x="${x}" y="${y}" width="${bw}" height="${bh}"/>`;
-        }).join("");
-        const aiBoxes = sample.detections || [];
-        const refBoxes = sample.reference_boxes || [];
-        crossFilm.querySelector(".ov-ai").innerHTML = rectHTML(aiBoxes);
-        crossFilm.querySelector(".ov-ref").innerHTML = rectHTML(refBoxes);
-        const aiBtn = crossFilm.querySelector('[data-layer="ai"]');
-        const refBtn = crossFilm.querySelector('[data-layer="ref"]');
-        if (aiBtn && aiBoxes.length) { aiBtn.hidden = false; aiBtn.innerHTML = `<i></i>AI ${aiBoxes.length}`; }
-        if (refBtn && refBoxes.length) { refBtn.hidden = false; refBtn.innerHTML = `<i></i>参考 ${refBoxes.length}`; }
+        for (const [layer, boxes, name] of [["ai", sample.detections, "AI 候选框"], ["ref", sample.reference_boxes, "数据集参考框"]]) {
+          crossFilm.querySelector(".ov-" + layer).innerHTML = boxes.map(box => {
+            const x = Number(box.x1), y = Number(box.y1), bw = Number(box.x2) - x, bh = Number(box.y2) - y;
+            return `<rect x="${x}" y="${y}" width="${bw}" height="${bh}"/>`;
+          }).join("");
+          const button = controls.querySelector("." + layer);
+          button.querySelector("b").textContent = boxes.length;
+          button.setAttribute("aria-label", name + " " + boxes.length);
+          setLayer(button, true);
+        }
+        hint.textContent = "点击切换框";
+        controls.hidden = false;
       })
-      .catch(() => {});
-    crossFilm.addEventListener("click", event => {
+      .catch(() => { hint.textContent = "框不可用"; });
+    controls.addEventListener("click", event => {
       const btn = event.target.closest(".login-tog");
-      if (!btn) return;
-      const next = btn.getAttribute("aria-pressed") !== "true";
-      btn.setAttribute("aria-pressed", String(next));
-      crossFilm.classList.toggle("show-" + btn.dataset.layer, next);
+      if (btn) setLayer(btn, btn.getAttribute("aria-pressed") !== "true");
     });
   }
   const signIn = async (route, options, active) => {
