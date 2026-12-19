@@ -28,8 +28,53 @@ const lodge = `
   <path fill="#f5f3df" d="M-10 86Q10 79 45 85T160 80L169 91H-10Z"/>
   <path d="M-2 46L39 13L78 45H160" fill="none" stroke="#ffe196" stroke-dasharray=".1 9" stroke-width="3.4" stroke-linecap="round"/>`;
 
-function landscape(aspect, variant) {
+// Cover art for browsers without a 2D context or the optional gait module.
+function nordicCover(w,h,wide) {
+  const x=w*(wide ? .36 : .32), y=h*(wide ? .855 : .88);
+  const scale=Math.min(x/183,wide ? .78 : .58);
+  const trees=["#254441","#1d3937","#173031"].map((color,layer) =>
+    Array.from({length:Math.ceil(w/9)+2},(_,i)=>{
+      const base=y-35+layer*16+4*Math.sin(i*.27+layer);
+      const size=.4+.25*layer+.32*Math.cos(i*4.63);
+      return `<use href="#fir" fill="${color}" transform="translate(${9*i} ${base}) scale(${size})"/>`;
+    }).join("")).join("");
+  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="sky" x2="0%" y2="100%">
+        <stop stop-color="#071516"/><stop offset=".38" stop-color="#0b2020"/>
+        <stop offset=".66" stop-color="#193433"/><stop offset="1" stop-color="#254441"/>
+      </linearGradient>
+      <radialGradient id="mist"><stop stop-color="#9bbfbc" stop-opacity=".38"/><stop offset="1" stop-color="#9bbfbc" stop-opacity="0"/></radialGradient>
+      <linearGradient id="snow" x2="0%" y2="100%"><stop stop-color="#e4ede9"/><stop offset="1" stop-color="#c9d7d6"/></linearGradient>
+      <path id="fir" d="M0-57L-5-39L-2-40L-8-26L-3-28L-11-12L-5-15L-15 1H-6V16H6V1H15L5-15L11-12L3-28L8-26L2-40L5-39Z"/>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#sky)"/>
+    <ellipse cx="39%" cy="60%" rx="67%" ry="44%" fill="url(#mist)"/>
+    <path fill="#30514f" d="M0 198L${w*.11} 184L${w*.35} 213L${w*.54} 177L${w*.61} 191L${w*.72} 162L${w} 205V320H0Z"/>
+    ${trees}
+    <g transform="translate(${w*.068} ${y*.93})">
+      <path fill="#102223" d="M-8 0V-6L-2-12H5L11-6V0Z"/><path fill="#92a8a8" d="M-9-6L-2-12H5L12-6H3L-2-11Z"/>
+      <rect x="-4" y="-5" width="3" height="3" fill="#e8c37c"/>
+    </g>
+    <path d="M0 ${y+2}Q${w*.23} ${y-2} ${w*.62} ${y}H${w}V320H0Z" fill="url(#snow)" stroke="#f4faf7"/>
+    <g transform="translate(${x} ${y}) scale(${scale})">
+      <path d="M-36-58V4M36-54V7M-45-48L46-42" stroke-width="6" stroke="#1b3435"/>
+      <path d="M-45-51L46-45M-40-59H-32M32-55H40" stroke="#e4ede9" stroke-width="2"/>
+      <g transform="translate(-163 -244)" fill="#061215">
+        <path fill="#0d2224" d="M98 148Q70 184 37 209L42 217Q80 197 114 152ZM236 122Q277 162 298 134L277 136L252 114Z"/>
+        <path d="M84 112Q35 98 8 148L56 134L22 162Q60 145 89 123Z"/>
+        <path d="M74 114Q100 84 154 98Q205 106 232 70Q256 40 275 36L283 22L287 34L294 26L296 39L322 72Q326 80 315 83L294 78Q280 79 274 96Q250 130 232 140Q190 160 114 148Q86 140 74 114"/>
+        <path d="M96 134L52 214L60 220Q94 191 124 140ZM224 124Q270 182 308 134L301 126Q270 158 238 114Z"/>
+        <path d="M78 112Q100 84 154 98Q205 106 232 70Q256 40 275 36L283 22M236 116Q270 163 304 128" fill="none" stroke="#cfe2e0" stroke-width="1.7"/>
+        <path d="M232 80Q196 74 152 84Q195 96 228 90Z" fill="#75282c"/>
+      </g>
+    </g>
+  </svg>`;
+}
+
+function landscape(aspect, variant, width) {
   const h = 320, w = Math.round(h * aspect);
+  if (variant === "cover") return nordicCover(w,h,width>=640);
   const rail = variant === "rail", upload = variant === "upload";
   const narrow = w < 470;
   // Keep tree silhouettes and stars still across re-renders.
@@ -148,7 +193,7 @@ class WinterPaddock extends HTMLElement {
         .shine {animation:light 3s ease-in-out infinite}
         :host([still]) * { animation-play-state:paused !important }
         @media (prefers-reduced-motion: reduce) { * {animation:none!important} }
-      </style>${landscape(width/height, variant)}`;
+      </style>${landscape(width/height, variant, width)}`;
       this.ride?.resize(width,height);
     });
     this.size.observe(this);

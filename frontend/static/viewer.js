@@ -41,6 +41,29 @@ const presets = {
   "反色": {brightness:100, contrast:100, invert:true}
 };
 const shapeLabel = a => a.kind === "rectangle" ? "矩形" : a.points.length === 4 ? "四点四边形" : "多边形";
+
+// Reuse the original image resource. The thumbnail stays in source space even
+// when a clinician rotates, mirrors or changes the tones of the main film.
+function candidateCards(image, boxes) {
+  if (!boxes?.length) return "";
+  const iw = Number(image.width), ih = Number(image.height);
+  return `<div class="cand-list" role="group" aria-label="AI 候选区域">${boxes.map((box,i) => {
+    const x1 = Number(box.x1), y1 = Number(box.y1), x2 = Number(box.x2), y2 = Number(box.y2);
+    const bw = x2 - x1, bh = y2 - y1;
+    const vx = Math.max(0, x1 - .22*bw), vy = Math.max(0, y1 - .22*bh);
+    const vw = Math.min(iw, x2 + .22*bw) - vx, vh = Math.min(ih, y2 + .22*bh) - vy;
+    const from = `${Math.round(x1)},${Math.round(y1)}`, to = `${Math.round(x2)},${Math.round(y2)}`;
+    return `<button type="button" class="cand-card" data-candidate="${i}" title="在原片上查看候选 ${sequence(i)}">
+      <span class="cand-crop" aria-hidden="true"><svg viewBox="${vx} ${vy} ${vw} ${vh}" preserveAspectRatio="xMidYMid meet">
+        <image href="${escape(image.url)}" width="${iw}" height="${ih}"/>
+        <rect x="${x1}" y="${y1}" width="${bw}" height="${bh}" vector-effect="non-scaling-stroke"/>
+      </svg></span>
+      <span class="cand-data"><b>AI 候选 ${sequence(i)}</b><span>分值 ${Number(box.score).toFixed(3)}</span>
+        <small class="mono">${from} → ${to}</small></span>
+    </button>`;
+  }).join("")}</div>`;
+}
+
 function annotationShape(kind, points) {
   if (kind === "rectangle" && points.length === 2) {
     const [a,b] = points;
@@ -198,7 +221,9 @@ export function mountViewer(container, record, {api, onUpload, onReport, reviewB
     if (probe?.stage === stage) updateProbe(stage, probe);
   }
   function highlight(stage, index) {
-    for (const node of stage.querySelectorAll("[data-candidate]")) {
+    const nodes = [...stage.querySelectorAll("[data-candidate]")];
+    if (stage.dataset.pane === active) nodes.push(...viewer.querySelectorAll(".cand-card"));
+    for (const node of nodes) {
       node.classList.toggle("is-nearest", Number(node.dataset.candidate) === index);
     }
   }
@@ -277,7 +302,8 @@ export function mountViewer(container, record, {api, onUpload, onReport, reviewB
       <label>影像质量<select name="quality"${locked}>${choices(qualities,quality)}</select></label>
       ${readonly() ? "" : '<button type="submit" class="metadata-save">保存影像信息</button>'}</form>
       ${image.metadata_reviewer ? `<small class="metadata-by">核对人 · ${escape(image.metadata_reviewer)}</small>` : ""}
-      ${boxesVisible ? `<label class="overlay-switch" title="显示 AI 候选框 (B)"><input type="checkbox" aria-keyshortcuts="B" id="viewer-boxes" ${showBoxes ? "checked" : ""}> 显示 AI 候选框${compare ? "（双片）" : result?.detections?.length ? ` <b>${result.detections.length}</b>` : ""}</label>` : ""}`;
+      ${boxesVisible ? `<label class="overlay-switch" title="显示 AI 候选框 (B)"><input type="checkbox" aria-keyshortcuts="B" id="viewer-boxes" ${showBoxes ? "checked" : ""}> 显示 AI 候选框${compare ? "（双片）" : result?.detections?.length ? ` <b>${result.detections.length}</b>` : ""}</label>` : ""}
+      ${candidateCards(image, result?.detections)}`;
     const saved = image.measurements || [];
     const annotations = image.annotations || [];
     find(".inspector-annotations").innerHTML = `<div class="viewer-section-title"><h2>人工标注</h2><span class="film-count">${annotations.length}</span></div>
@@ -297,6 +323,7 @@ export function mountViewer(container, record, {api, onUpload, onReport, reviewB
     const view = state(active);
     const drawing = annotationTool(tool), draftActive = annotationStarted();
     const busy = Boolean(pending || draftActive || points.length);
+    for (const card of viewer.querySelectorAll(".cand-card")) card.disabled = busy;
     if (reviewButton) reviewButton.disabled = busy;
     if (resultsHost) for (const button of resultsHost.children) button.disabled = busy;
     const form = find("#viewer-annotation-form");
@@ -483,6 +510,18 @@ export function mountViewer(container, record, {api, onUpload, onReport, reviewB
   });
   listen("blur", endPeek, window);
   listen("visibilitychange", endPeek, document);
+  const info = find(".inspector-info");
+  function pointToCandidate(event) {
+    const card = event.target.closest(".cand-card");
+    if (!card || card.disabled || card.contains(event.relatedTarget)) return;
+    const stage = paneNode(active);
+    if (event.type === "pointerover" || event.type === "focusin") {
+      highlight(stage, Number(card.dataset.candidate));
+    } else if (probe?.stage !== stage) {
+      highlight(stage, -1);
+    }
+  }
+  for (const type of ["pointerover","pointerout","focusin","focusout"]) listen(type, pointToCandidate, info);
   listen("pointerdown", event => {
     if (!help.hidden && !event.target.closest("#viewer-help,#viewer-shortcuts")) showHelp(false);
   }, document);
@@ -584,6 +623,20 @@ export function mountViewer(container, record, {api, onUpload, onReport, reviewB
     if (button.id === "viewer-report") return onReport?.(record);
     if (button.dataset.view) return changeView(button.dataset.view);
     if (pending) return;
+    if (button.classList.contains("cand-card")) {
+      if (!showBoxes || originalOnly) {
+        showBoxes = true;
+        originalOnly = false;
+        find("#viewer-boxes").checked = true;
+        for (const pane of compare ? ["left","right"] : ["left"]) drawOverlays(pane);
+        syncTools();
+      }
+      const stage = paneNode(active);
+      stage.scrollIntoView({block:"nearest"});
+      stage.focus({preventScroll:true});
+      highlight(stage, Number(button.dataset.candidate));
+      return;
+    }
     if (button.id === "viewer-original") {
       originalOnly = !originalOnly;clearDraft();tool = "pan";redraw();feedback("");return;
     }
@@ -629,6 +682,7 @@ export function mountViewer(container, record, {api, onUpload, onReport, reviewB
     }
     if (input.id === "viewer-boxes") {
       showBoxes = input.checked;
+      highlight(paneNode(active), -1);
       for (const pane of compare ? ["left","right"] : ["left"]) drawOverlays(pane);
     }
   });
@@ -667,5 +721,18 @@ export function mountViewer(container, record, {api, onUpload, onReport, reviewB
     for (const stage of container.querySelectorAll(".film-stage")) positionLabels(stage);
   });
   resize.observe(find(".view-panes"));
-  return () => {signals.abort();resize.disconnect();endPeek();clearProbe();drag = null;};
+  // A second film adds a result selector above the desk. Reserve the actual
+  // header and controls, independently of scroll position and pane height.
+  const toolbar = find(".view-toolbar"), toneBar = find(".tone-bar");
+  function fitDesk() {
+    const overhead = viewer.getBoundingClientRect().top + window.scrollY +
+      toolbar.offsetHeight + toneBar.offsetHeight + 8;
+    viewer.style.setProperty("--viewer-overhead", Math.ceil(overhead) + "px");
+  }
+  const chromeResize = new ResizeObserver(fitDesk);
+  for (const node of [container.previousElementSibling, toolbar, toneBar]) {
+    if (node) chromeResize.observe(node);
+  }
+  fitDesk();
+  return () => {signals.abort();resize.disconnect();chromeResize.disconnect();endPeek();clearProbe();drag = null;};
 }

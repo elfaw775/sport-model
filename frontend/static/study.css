@@ -105,3 +105,31 @@
 .analysis-tools { margin-top: 8px; }
 .model-tools small:empty { display: none; }
 .model-tools [data-stop] { color: #8d491d; }
+
+/* Darkroom per-film selector pills & detector select inside #case/:id */
+body.case-reading #film-results { margin: 4px 0 6px; padding: 1px 0 2px; gap: 6px; }
+body.case-reading .film-result {
+  background: #171d21;
+  border-color: #2b353c;
+  border-radius: 4px;
+  color: #dce3e6;
+  padding: 5px 9px;
+}
+body.case-reading .film-result small { color: #86969e; }
+body.case-reading .film-result.flagged small { color: #ffbd58; }
+body.case-reading .film-result[aria-pressed="true"] {
+  background: #1e221e;
+  border-color: #be9b64;
+  box-shadow: inset 0 0 0 1px rgba(190, 155, 100, 0.55);
+  color: #f4f1e8;
+}
+body.case-reading .film-result:enabled:hover { border-color: #be9b64; }
+body.case-reading .detector-field { color: #c7d2d8; }
+body.case-reading .detector-field select {
+  background: #171d21;
+  border-color: #344048;
+  color: #dce3e6;
+  border-radius: 4px;
+}
+body.case-reading .detector-field small { color: #86969e; }
+body.case-reading .model-tools [data-stop] { color: #f08a7e; }

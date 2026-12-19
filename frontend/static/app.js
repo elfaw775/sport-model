@@ -175,6 +175,7 @@ function action(form, pending, run) {
 }
 
 function login() {
+  const ticket = revision;
   byId("crumb").textContent = "登录";
   const members = Object.entries(loginOptions);
   const usernameField = members.length
@@ -189,16 +190,72 @@ function login() {
         <h1>运动马影像工作台</h1>
         <p>球节 X 线影像筛查与骨折定位</p>
       </div>
-      <a class="login-example-link" href="./static/examples.html">快速展示 · 2 份预计算报告 ${icon("arrow")}</a>
+      <figure class="login-cross-film" aria-label="公开示例 18 号球节正位 X 线片">
+        <svg class="radiograph xr" viewBox="0 0 257 462" preserveAspectRatio="xMidYMid meet" role="img" aria-label="公开示例 18 号球节正位 X 线原片">
+          <image href="./samples/XR-018.jpg" width="257" height="462"/>
+          <g class="ov-ref" aria-hidden="true"></g>
+          <g class="ov-ai" aria-hidden="true"></g>
+        </svg>
+        <figcaption class="login-film-bar">
+          <span class="mono">XR-018 · 预计算</span>
+          <div class="login-film-toggles" role="group" aria-label="示例图层开关">
+            <button type="button" class="login-tog ai" data-layer="ai" aria-pressed="false" hidden><i></i>AI 1</button>
+            <button type="button" class="login-tog ref" data-layer="ref" aria-pressed="false" hidden><i></i>参考 1</button>
+          </div>
+        </figcaption>
+      </figure>
+      <div class="login-night-foot">
+        <a class="login-example-link" href="./static/examples.html">快速展示 · 2 份预计算报告 ${icon("arrow")}</a>
+      </div>
     </section>
     <section class="card login-card">
+      <p class="paper-kicker mono">EQUIVISION · RESEARCH WORKBENCH</p>
       <div class="login-card-brand"><span class="tile-icon">${icon("mark")}</span><div><strong>运动马研究中心</strong><small>影像辅助诊疗工作台</small></div></div>
       ${browserDemo ? `<form id="demo-entry-form" aria-describedby="demo-entry-description"><button class="primary wide" type="submit">一键进入本机演示 ${icon("arrow")}</button><p id="demo-entry-description" class="sub">仅保存在此浏览器，不用于诊断。与成员演示记录分开，请勿上传真实病例。</p>${errorBox}</form>` : ""}
       <h2>成员登录</h2>
       <p class="sub">${browserDemo ? "病例保存在本机浏览器，演示账号共享记录。" : "复核报告将使用登录成员姓名签署。"}</p>
-      <form id="login-form"><label>账号${usernameField}</label><label>密码<input name="password" type="password" autocomplete="current-password" required placeholder="请输入密码"></label><p class="error" role="alert" hidden></p><button class="primary wide" type="submit">登录工作台 ${icon("arrow")}</button></form>
+      <form id="login-form"><label>账号${usernameField}</label><label>密码<input name="password" type="password" autocomplete="current-password" required placeholder="请输入密码"></label><p class="error" role="alert" hidden></p><button class="${browserDemo ? "outline" : "primary"} wide" type="submit">登录工作台 ${icon("arrow")}</button></form>
       ${members.length ? '<p class="credentials">团队试用密码：小写拼音账号后加 <code>sportsHorse</code>，注意大写 H。<br>' + (browserDemo ? '<a href="./legacy/">查看旧版检测记录</a>' : '四位成员共享就诊记录，复核按登录姓名署名。') + '</p>' : ''}
     </section></div>`;
+  const crossFilm = page.querySelector(".login-cross-film");
+  const svgImage = crossFilm?.querySelector("image");
+  if (crossFilm && svgImage) {
+    svgImage.addEventListener("error", () => {
+      if (ticket === revision && crossFilm.isConnected) crossFilm.hidden = true;
+    }, {once:true});
+    fetch(new URL("./example-reports.json", import.meta.url))
+      .then(response => response.ok ? response.json() : null)
+      .then(items => {
+        if (ticket !== revision || !crossFilm.isConnected || !Array.isArray(items)) return;
+        const sample = items.find(item => String(item.id) === "18" || item.filename === "XR-018.jpg");
+        if (!sample) return;
+        const svg = crossFilm.querySelector("svg.xr");
+        const w = Number(sample.width) || 257, h = Number(sample.height) || 462;
+        svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+        svgImage.setAttribute("width", String(w));
+        svgImage.setAttribute("height", String(h));
+        const rectHTML = (boxes) => (boxes || []).map(box => {
+          const x = Number(box.x1), y = Number(box.y1), bw = Number(box.x2) - x, bh = Number(box.y2) - y;
+          return `<rect x="${x}" y="${y}" width="${bw}" height="${bh}"/>`;
+        }).join("");
+        const aiBoxes = sample.detections || [];
+        const refBoxes = sample.reference_boxes || [];
+        crossFilm.querySelector(".ov-ai").innerHTML = rectHTML(aiBoxes);
+        crossFilm.querySelector(".ov-ref").innerHTML = rectHTML(refBoxes);
+        const aiBtn = crossFilm.querySelector('[data-layer="ai"]');
+        const refBtn = crossFilm.querySelector('[data-layer="ref"]');
+        if (aiBtn && aiBoxes.length) { aiBtn.hidden = false; aiBtn.innerHTML = `<i></i>AI ${aiBoxes.length}`; }
+        if (refBtn && refBoxes.length) { refBtn.hidden = false; refBtn.innerHTML = `<i></i>参考 ${refBoxes.length}`; }
+      })
+      .catch(() => {});
+    crossFilm.addEventListener("click", event => {
+      const btn = event.target.closest(".login-tog");
+      if (!btn) return;
+      const next = btn.getAttribute("aria-pressed") !== "true";
+      btn.setAttribute("aria-pressed", String(next));
+      crossFilm.classList.toggle("show-" + btn.dataset.layer, next);
+    });
+  }
   const signIn = async (route, options, active) => {
     await api(route,options);
     const identity = await api("./api/me");
@@ -994,12 +1051,12 @@ function detail(record) {
   const notice = uploadMessage?.id === record.id ? uploadMessage.message : "";
   if (notice) uploadMessage = null;
   page.innerHTML = `<div class="clinical-page-head"><div class="case-line"><a class="back-link" href="#dashboard">‹ 历史记录</a>
-    <div class="case-heading"><h1 class="display-title">${escape(record.horse_name)}</h1><code>${escape(record.id)}</code>${statusBadge(record.status)}</div></div></div>
+    <div class="case-heading"><h1 class="display-title">${escape(record.horse_name)}</h1><code>${escape(record.id)}</code>${statusBadge(record.status)}</div></div>${hasImage ? progressBar(stage) : ""}</div>
     ${notice ? `<p class="error" role="alert">${escape(notice)}</p>` : ""}
     ${record.archived_at && !signed && hasImage ? '<p class="legacy-note">历史病例已归档，人工复核尚待完成。</p>' : ""}
     ${signed && record.signed_evidence && record.images.length > record.signed_evidence.images.length ?
       '<p class="legacy-note">签署后补充的影像仅供对照，未纳入已签署报告。</p>' : ""}
-    ${hasImage ? progressBar(stage) + analysisSummary(record, analyzed, signed, slot) + '<div id="viewer-host"></div>' + (record.archived_at ? '<div id="archive-images"></div>' : '') : ""}
+    ${hasImage ? analysisSummary(record, analyzed, signed, slot) + '<div id="viewer-host"></div>' + (record.archived_at ? '<div id="archive-images"></div>' : '') : ""}
     <section class="card visit-summary"><div class="spread"><div class="panel-title"><h2>就诊信息</h2>${archiveBadge(record)}</div>
       <div class="row-actions"><button id="edit-visit" class="secondary">编辑记录</button>${!hasImage && !record.archived_at ? archiveButton : ""}</div></div>
       <p class="visit-comment">${escape(record.comment || "暂无就诊备注")}</p><div class="detail-meta"><span>${icon("user")} 登记人：${escape(creator)}</span><span>${escape(dateText(record.created_at))}</span>${record.archived_at ? `<span>归档于 ${escape(dateText(record.archived_at))}</span>` : ""}</div>
@@ -1218,6 +1275,7 @@ async function render() {
   if(dialog.open) dialog.close();
   document.body.dataset.auth = user ? "in" : "out";
   document.body.classList.toggle("reading", !!user && /^#(?:case|report)\//.test(location.hash));
+  document.body.classList.toggle("case-reading", !!user && /^#case\//.test(location.hash));
   byId("navigation").hidden = byId("identity").hidden = !user;
   byId("display-name").textContent = user?.display_name || "";
   const research = document.querySelector(".top .research");
