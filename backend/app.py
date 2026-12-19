@@ -18,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import analysis, annotations, team
+from . import analysis, annotations, horses, team
 from .demo_library import demo_library
 from .annotations import ImagePoint
 from .annotation_export import annotated_png
@@ -33,7 +33,7 @@ SESSION_TTL = 8 * 3600
 MAX_BYTES = 10 * 1024 * 1024
 MIMES = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp"}
 TEAM = {"wangyiyi": "王一伊", "zhushijia": "朱诗嘉", "alimire": "阿里米热", "liqihang": "李其杭"}
-CASE_FIELDS = """number, slot_id, pending_detector, owner AS created_by, horse_name, comment, visit_revision, created_at, archived_at, status,
+CASE_FIELDS = """number, slot_id, pending_detector, owner AS created_by, horse_id, horse_name, comment, visit_revision, created_at, archived_at, status,
     detections, model, threshold, screening, analyzed_at, reviewer, review_note, reviewed_at, empty_review_confirmed, annotation_revision"""
 CASE_SCHEMA = """CREATE TABLE IF NOT EXISTS cases (
     number INTEGER PRIMARY KEY AUTOINCREMENT, owner TEXT NOT NULL,
@@ -60,6 +60,7 @@ def prepare_database(database, default_demo):
         high_water = database.execute("SELECT seq FROM sqlite_sequence WHERE name='cases'").fetchone()
         database.execute("ALTER TABLE cases RENAME TO cases_v1")
     database.execute(CASE_SCHEMA)
+    horses.prepare(database)
     case_columns = {row["name"] for row in database.execute("PRAGMA table_info(cases)")}
     if "slot_id" not in case_columns:
         database.execute(f"ALTER TABLE cases ADD COLUMN slot_id TEXT NOT NULL DEFAULT '{analysis.LEGACY_SLOT_ID}'")
@@ -107,10 +108,14 @@ def prepare_database(database, default_demo):
     database.execute("""CREATE TABLE IF NOT EXISTS case_reports (
         case_number INTEGER PRIMARY KEY REFERENCES cases(number) ON DELETE CASCADE, findings TEXT NOT NULL,
         conclusion TEXT NOT NULL, author TEXT NOT NULL, updated_at TEXT NOT NULL, revision INTEGER NOT NULL)""")
+    if "verdict" not in {row["name"] for row in database.execute("PRAGMA table_info(case_reports)")}:
+        database.execute("ALTER TABLE case_reports ADD COLUMN verdict TEXT")
     if default_demo and database.execute("PRAGMA user_version").fetchone()[0] == 0:
         database.execute("UPDATE cases SET owner='wangyiyi' WHERE owner='demo'")
+        database.execute("UPDATE horses SET owner='wangyiyi' WHERE owner='demo'")
         for username, name in TEAM.items():
             database.execute("UPDATE cases SET owner=? WHERE owner=?", (username, name))
+            database.execute("UPDATE horses SET owner=? WHERE owner=?", (username, name))
         database.execute("DELETE FROM sessions")
         database.execute("PRAGMA user_version=1")
 
@@ -135,9 +140,19 @@ class Review(BaseModel):
 
 class ReportDraft(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    findings: str = Field(max_length=4000)
-    conclusion: str = Field(max_length=2000)
+    findings: str = Field(default="", max_length=4000)
+    conclusion: str = Field(default="", max_length=2000)
+    verdict: Literal["fracture_seen", "no_fracture", "uncertain"] | None = None
     revision: int = Field(ge=0, strict=True)
+
+    def content(self, report):
+        # A verdict-only edit must not erase prose saved by an earlier client.
+        fields = self.model_fields_set
+        if not fields.intersection({"findings", "conclusion", "verdict"}):
+            raise HTTPException(422, "请提供复核内容")
+        return (self.findings.strip() if "findings" in fields else report["findings"],
+                self.conclusion.strip() if "conclusion" in fields else report["conclusion"],
+                self.verdict if "verdict" in fields else report.get("verdict"))
 
 
 class ReportConfirmation(ReportDraft):
@@ -173,6 +188,8 @@ class Measurement(BaseModel):
 
 class Visit(BaseModel):
     horse_name: str = Field(min_length=1, max_length=80)
+    horse_id: str | None = None
+    follow_up_of: str | None = None
     comment: str = Field(default="", max_length=4000)
     slot_id: str = analysis.DEFAULT_SLOT_ID
     detector: str | None = None
@@ -180,6 +197,7 @@ class Visit(BaseModel):
 
 class VisitUpdate(BaseModel):
     visit_revision: int | None = Field(default=None, ge=0, le=2**63-2, strict=True)
+    horse_id: str | None = None
     horse_name: str | None = Field(default=None, min_length=1, max_length=80)
     comment: str | None = Field(default=None, max_length=4000)
 
@@ -213,13 +231,7 @@ def image_position(image_id):
 def load_cases(database, owners, number=None):
     if not database.in_transaction:
         database.execute("BEGIN")
-    if owners is None:
-        # Private members retain access to cases whose original author has since left.
-        condition = "owner IN (SELECT username FROM team_members)"
-        params = ()
-    else:
-        condition = "owner IN (" + ",".join("?" for _ in owners) + ")"
-        params = tuple(owners)
+    condition, params = horses.scope(owners)
     if number is not None:
         condition += " AND number = ?"
         params += (number,)
@@ -227,6 +239,7 @@ def load_cases(database, owners, number=None):
     for row in database.execute(f"SELECT {CASE_FIELDS} FROM cases WHERE {condition} ORDER BY number DESC", params):
         case = dict(row)
         key = case.pop("number")
+        case.update(horse_code=horses.code(case["horse_id"]), horse_history=[])
         if case["pending_detector"] is None:
             del case["pending_detector"]
         case.update(id=f"EV-{key:06d}", detections=json.loads(case["detections"]), images=[],
@@ -236,9 +249,11 @@ def load_cases(database, owners, number=None):
         case["report"] = {"findings": "", "conclusion": case["review_note"] or "", "author": case["reviewer"],
                           "updated_at": case["reviewed_at"], "revision": 0}
         records[key] = case
-    for row in database.execute(f"""SELECT case_number, findings, conclusion, author, updated_at, revision
+    for row in database.execute(f"""SELECT case_number, findings, conclusion, author, updated_at, revision, verdict
         FROM case_reports JOIN cases ON number=case_number WHERE {condition}""", params):
         report = dict(row)
+        if report["verdict"] is None:
+            del report["verdict"]
         records[report.pop("case_number")]["report"] = report
     images = {}
     for row in database.execute(f"""SELECT case_number, position, filename, projection, width, height, quality_confirmed,
@@ -269,21 +284,18 @@ def load_cases(database, owners, number=None):
         mark.update(id=str(mark["id"]), points=json.loads(mark["points"]), unit="px" if mark["kind"] == "distance" else "°")
         image["measurements"].append(mark)
     for row in database.execute(f"""SELECT case_number, position, id, kind, label, points, revision,
+        assist_model, assist_index,
         image_annotations.created_by, image_annotations.created_at, updated_by, updated_at
         FROM image_annotations JOIN cases ON number=case_number
         WHERE {condition} AND deleted=0 ORDER BY image_annotations.rowid""", params):
         mark = dict(row)
         image = images[mark.pop("case_number"), mark.pop("position")]
+        model, index = mark.pop("assist_model"), mark.pop("assist_index")
+        if index is not None:
+            mark["ai_assist"] = {"candidate_index": index, "model": model}
         mark.update(source="manual", points=json.loads(mark["points"]))
         image["annotations"].append(mark)
     return [analysis.normalize(case) for case in records.values()]
-
-
-def read_case(database, number, owner):
-    records = load_cases(database, (owner,), number)
-    if not records:
-        raise HTTPException(404, "未找到此病例")
-    return records[0]
 
 
 def read_signed_evidence(database, number):
@@ -313,24 +325,25 @@ def editable_image(database, number, owner, position):
 
 
 def store_report(database, number, case, draft, author, *, confirmed_empty=False):
-    findings, conclusion = draft.findings.strip(), draft.conclusion.strip()
     if not case["has_image"] or case["status"] == "reviewed":
         raise HTTPException(409, "请在上传影像后、确认复核前编辑报告")
     report = case["report"]
+    findings, conclusion, verdict = draft.content(report)
     if draft.revision != report["revision"]:
         raise HTTPException(409, "报告已更新，请重新读取病例后核对")
-    if not (findings or conclusion or confirmed_empty):
-        raise HTTPException(422, "请填写影像所见或人工结论")
-    if confirmed_empty or (findings, conclusion) != (report["findings"], report["conclusion"]):
-        database.execute("""INSERT INTO case_reports(case_number,findings,conclusion,author,updated_at,revision)
-            VALUES (?,?,?,?,?,?) ON CONFLICT(case_number) DO UPDATE SET findings=excluded.findings,
+    if not (findings or conclusion or verdict or confirmed_empty):
+        raise HTTPException(422, "请填写目标判定、影像所见或人工结论")
+    if confirmed_empty or (findings, conclusion, verdict) != (report["findings"], report["conclusion"], report.get("verdict")):
+        database.execute("""INSERT INTO case_reports(case_number,findings,conclusion,verdict,author,updated_at,revision)
+            VALUES (?,?,?,?,?,?,?) ON CONFLICT(case_number) DO UPDATE SET findings=excluded.findings,
             conclusion=excluded.conclusion, author=excluded.author, updated_at=excluded.updated_at,
-            revision=excluded.revision""", (number, findings, conclusion, author, timestamp(), draft.revision + 1))
+            verdict=excluded.verdict, revision=excluded.revision""",
+                         (number, findings, conclusion, verdict, author, timestamp(), draft.revision + 1))
 
 
 def review_context(case):
     # A review covers the film set, its interpretation, and the visit identity.
-    keys = ("id", "slot_id", "horse_name", "comment", "images", "screening", "detections", "threshold", "model")
+    keys = ("id", "slot_id", "horse_id", "horse_name", "comment", "images", "screening", "detections", "threshold", "model")
     evidence = {key: case[key] for key in keys}
     encoded = json.dumps(evidence, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
@@ -372,14 +385,6 @@ def save_attachment(database, number, owner, values, slot_id):
         raise HTTPException(409, "检查项目已变更，请核对后重新上传")
     database.execute("""UPDATE cases SET status='uploaded', archived_at=NULL
         WHERE number=? AND owner=? AND status='registered'""", (number, owner))
-
-
-def create_case(database, owner, horse_name, comment, spec):
-    if not horse_name.strip():
-        raise HTTPException(422, "请填写马匹名称或编号")
-    return database.execute("""INSERT INTO cases(owner, horse_name, comment, created_at, slot_id, pending_detector)
-        VALUES (?, ?, ?, ?, ?, ?)""",
-        (owner, horse_name.strip(), comment.strip(), timestamp(), spec["slot_id"], spec["key"])).lastrowid
 
 
 def create_app(data_dir=None, *, research_v3=False):
@@ -562,22 +567,46 @@ def create_app(data_dir=None, *, research_v3=False):
         response.delete_cookie(COOKIE, httponly=True, secure=secure_cookie, samesite="strict")
         return response
 
+    def read_case(database, number, owner):
+        records = load_cases(database, (owner,), number)
+        if not records:
+            raise HTTPException(404, "未找到此病例")
+        case = records[0]
+        case["horse_history"] = horses.history(database, accounts, case["horse_id"], number)
+        return case
+
+    def create_case(database, owner, name, comment, spec, horse_id, follow_up_of):
+        if not name.strip():
+            raise HTTPException(422, "请填写马匹名称或编号")
+        previous = case_number(follow_up_of) if follow_up_of is not None else None
+        database.execute("BEGIN IMMEDIATE")
+        now = timestamp()
+        link = horses.resolve(database, accounts, owner, name, now, horse_id, previous)
+        return database.execute("""INSERT INTO cases(owner,horse_id,horse_name,comment,created_at,slot_id,pending_detector)
+            VALUES (?,?,?,?,?,?,?)""", (owner, link, name.strip(), comment.strip(), now, spec["slot_id"], spec["key"])).lastrowid
+
+    @api.get("/api/horses", dependencies=[Depends(current_user)])
+    def list_horses(q: str = ""):
+        with connect() as database:
+            return horses.summaries(database, accounts, q)
+
     @api.post("/api/visits", status_code=201)
     def visit(visit: Visit, user: Member = Depends(current_user)):
         spec = analysis.resolve(visit.slot_id, visit.detector, enabled=enabled)
         owner = user.username
         with connect() as database:
-            number = create_case(database, owner, visit.horse_name, visit.comment, spec)
+            number = create_case(database, owner, visit.horse_name, visit.comment, spec, visit.horse_id, visit.follow_up_of)
             return read_case(database, number, owner)
 
     @api.post("/api/cases", status_code=201)
     def upload(image: UploadFile = File(), horse_name: str = Form(min_length=1, max_length=80),
                projection: Projection = Form(), quality_confirmed: bool = Form(),
+               horse_id: str | None = Form(None), follow_up_of: str | None = Form(None),
                spec: dict = Depends(check_upload_slot), user: Member = Depends(current_user)):
         values = attachment(image, projection, quality_confirmed)
         owner = user.username
         with connect() as database:
-            number = create_case(database, owner, horse_name, "", spec)
+            number = create_case(database, owner, horse_name, "", spec, horse_id, follow_up_of)
             save_attachment(database, number, owner, values, spec["slot_id"])
             return read_case(database, number, owner)
 
@@ -600,7 +629,7 @@ def create_app(data_dir=None, *, research_v3=False):
 
     @api.patch("/api/cases/{identifier}")
     def edit(identifier: str, update: VisitUpdate, owner: str = Depends(record_owner)):
-        if update.horse_name is None and update.comment is None:
+        if update.horse_name is None and update.comment is None and update.horse_id is None:
             raise HTTPException(422, "请填写需要更新的资料")
         if update.horse_name is not None and not update.horse_name.strip():
             raise HTTPException(422, "请填写马匹名称或编号")
@@ -608,21 +637,31 @@ def create_app(data_dir=None, *, research_v3=False):
         if private and update.visit_revision is None:
             raise HTTPException(409, "缺少就诊记录版本，请刷新后重试")
         with connect() as database:
-            changed = database.execute("""UPDATE cases SET horse_name=COALESCE(?, horse_name),
-                comment=COALESCE(?, comment), visit_revision=visit_revision+1
-                WHERE number=? AND owner=? AND visit_revision=COALESCE(?, visit_revision)""",
-                (update.horse_name.strip() if update.horse_name is not None else None,
-                 update.comment.strip() if update.comment is not None else None, number, owner, update.visit_revision))
-            if not changed.rowcount:
+            database.execute("BEGIN IMMEDIATE")
+            old = database.execute("SELECT horse_id, horse_name, visit_revision FROM cases WHERE number=? AND owner=?",
+                                   (number, owner)).fetchone()
+            if not old or (update.visit_revision is not None and update.visit_revision != old["visit_revision"]):
                 raise HTTPException(409, "就诊记录已变化，请刷新后核对")
+            name = (update.horse_name or old["horse_name"]).strip()
+            link = old["horse_id"]
+            if update.horse_id is not None:
+                link = (horses.require(database, accounts, update.horse_id) if update.horse_id
+                        else horses.create(database, owner, name, timestamp()))
+            database.execute("""UPDATE cases SET horse_id=?, horse_name=?, comment=COALESCE(?, comment),
+                visit_revision=visit_revision+1 WHERE number=?""",
+                             (link, name, update.comment.strip() if update.comment is not None else None, number))
+            if link != old["horse_id"]:
+                horses.prune(database, old["horse_id"])
             return read_case(database, number, owner)
 
     @api.delete("/api/cases/{identifier}", status_code=204)
     def delete(identifier: str, owner: str = Depends(record_owner)):
         with connect() as database:
-            changed = database.execute("DELETE FROM cases WHERE number=? AND owner=?", (case_number(identifier), owner))
-            if not changed.rowcount:
+            deleted = database.execute("DELETE FROM cases WHERE number=? AND owner=? RETURNING horse_id",
+                                       (case_number(identifier), owner)).fetchone()
+            if not deleted:
                 raise HTTPException(404, "未找到此病例")
+            horses.prune(database, deleted["horse_id"])
         return Response(status_code=204)
 
     @api.post("/api/cases/{identifier}/archive")
@@ -698,6 +737,10 @@ def create_app(data_dir=None, *, research_v3=False):
         number, position = case_number(identifier), image_position(image_id)
         with connect() as database:
             image = editable_image(database, number, owner, position)
+            if "ai_assist" in edit.model_fields_set:
+                films = read_case(database, number, owner)["images"]
+                film = next(item for item in films if item["id"] == image_id)
+                annotations.validate_assist(edit, film["analysis"])
             annotations.save(database, (number, position, str(annotation_id)), edit, image, user.display_name, timestamp())
             return read_case(database, number, owner)
 
@@ -772,8 +815,8 @@ def create_app(data_dir=None, *, research_v3=False):
                 raise HTTPException(409, "病例或影像资料已有更新，请重新核对后签署")
             name = reviewer.display_name
             if isinstance(review, ReportConfirmation):
-                note = review.conclusion.strip()
-                empty = not (review.findings.strip() or note)
+                findings, note, verdict = review.content(case["report"])
+                empty = not (findings or note or verdict)
             else:
                 if case["report"]["revision"]:
                     raise HTTPException(409, "已有结构化草稿，请核对最新报告后提交")

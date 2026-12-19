@@ -2,9 +2,11 @@
 
 from html import escape
 
+VERDICTS = {"fracture_seen": "见骨折", "no_fracture": "未见骨折", "uncertain": "不确定"}
+
 
 def signed_evidence(case):
-    fields = ("id", "slot_id", "horse_name", "comment", "created_by", "created_at", "images", "report",
+    fields = ("id", "slot_id", "horse_id", "horse_code", "horse_name", "comment", "created_by", "created_at", "images", "report",
               "screening", "detections", "model", "threshold", "analyzed_at", "reviewer",
               "reviewed_at", "empty_review_confirmed")
     return {field: case[field] for field in fields}
@@ -47,6 +49,11 @@ def film_analysis(result):
     return "".join(parts)
 
 
+def annotation_name(mark):
+    aid = mark.get("ai_assist")
+    return mark["label"] + (f" · AI 辅助起稿 · 候选 {aid['candidate_index']:02d} · {aid['model']}" if aid else "")
+
+
 def image_record(image, position):
     role = "主图" if position == 0 else f"附图 {position}"
     parts = [f"<h3>{role} · {text(image['filename'])}</h3>",
@@ -56,7 +63,7 @@ def image_record(image, position):
     marks, measures = image["annotations"], image["measurements"]
     if marks:
         parts.append(table(("人工区域", "形状", "原图顶点（px）", "最后编辑人"),
-                           ((m["label"], "矩形" if m["kind"] == "rectangle" else
+                           ((annotation_name(m), "矩形" if m["kind"] == "rectangle" else
                              ("四边形" if len(m["points"]) == 4 else "多边形"),
                              point_list(m["points"]), m["updated_by"]) for m in marks)))
     if measures:
@@ -76,6 +83,7 @@ def report_html(case, *, historical):
              f"<h2>{text(case['horse_name'])}</h2><p>登记时间　{text(case['created_at'])}</p>",
              f"<p>就诊备注　{text(case['comment'])}</p>",
              "<h2>人工复核</h2>",
+             (f"<h3>目标判定</h3><p>{VERDICTS[report['verdict']]}</p>" if report.get("verdict") in VERDICTS else ""),
              f"<h3>影像所见</h3><p>{text(report['findings'])}</p>",
              f"<h3>复核结论</h3><p>{text(report['conclusion'])}</p>"]
     if case["empty_review_confirmed"]:

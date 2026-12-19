@@ -35,9 +35,24 @@ function idb(request) {
 
 async function database(name) {
   if (!connections.has(name)) {
-    const open = indexedDB.open(name, 1);
-    open.onupgradeneeded = () => open.result.createObjectStore("cases", { keyPath: "number", autoIncrement: true });
-    connections.set(name,idb(open).then(db => {
+    const open = indexedDB.open(name, 2);
+    open.onupgradeneeded = ({oldVersion}) => {
+      if (oldVersion < 1) open.result.createObjectStore("cases", { keyPath:"number", autoIncrement:true });
+      if (oldVersion < 2) {
+        open.result.createObjectStore("horses", {keyPath:"id"});
+        open.transaction.objectStore("cases").createIndex("horse_id", "horse_id");
+      }
+    };
+    const ready = new Promise((resolve, reject) => {
+      open.onblocked = () => {
+        // A blocked open can still succeed after the other tab releases its connection.
+        open.onsuccess = () => open.result.close();
+        reject(Object.assign(new Error("病例库升级受阻，请刷新或关闭其他工作台标签页后重试。"), {status:409}));
+      };
+      open.onsuccess = () => resolve(open.result);
+      open.onerror = () => reject(open.error);
+    });
+    connections.set(name,ready.then(db => {
       db.onversionchange = () => { db.close(); connections.delete(name); };
       return db;
     }).catch(error => { connections.delete(name); throw error; }));
@@ -45,15 +60,15 @@ async function database(name) {
   return connections.get(name);
 }
 
-async function transact(name, mode, operation) {
+async function transact(name, mode, operation, withHorses = false) {
   const db = await database(name);
-  const tx = db.transaction("cases", mode);
+  const tx = db.transaction(withHorses ? ["cases","horses"] : "cases", mode);
   const settled = new Promise(resolve => {
     tx.oncomplete = () => resolve(null);
     tx.onabort = () => resolve(tx.error || new Error("病例保存中断，请重试"));
   });
   try {
-    const result = await operation(tx.objectStore("cases"));
+    const result = await operation(tx.objectStore("cases"), withHorses ? tx.objectStore("horses") : null);
     const error = await settled;
     if (error) throw error;
     return result;
@@ -66,17 +81,105 @@ async function transact(name, mode, operation) {
 }
 
 const formattedId = (number, guest) => (guest ? "GV-" : "EV-") + String(number).padStart(6, "0");
+const horseCode = id => id ? "H-" + id.replaceAll("-", "").slice(0,6).toUpperCase() : null;
+const imageURL = (id, imageId) => new URL("api/cases/" + id + "/images/" + imageId, self.registration.scope).pathname;
+const byRecent = (a,b) => b.created_at.localeCompare(a.created_at) || b.number - a.number;
+
+function caseNumber(identifier, guest) {
+  const number = typeof identifier === "string" ? Number(identifier.slice(3)) : NaN;
+  if (!Number.isSafeInteger(number) || number <= 0 || formattedId(number, guest) !== identifier) {
+    fail(404, "未找到此病例");
+  }
+  return number;
+}
+
+async function requireHorse(horses, id) {
+  if (typeof id !== "string" || !await idb(horses.getKey(id))) fail(404, "未找到此马匹档案");
+  return id;
+}
+
+async function createHorse(horses, name, owner) {
+  return idb(horses.add({id:crypto.randomUUID(), name, owner, created_at:new Date().toISOString()}));
+}
+
+async function pruneHorse(store, horses, id) {
+  if (id && !await idb(store.index("horse_id").count(id))) await idb(horses.delete(id));
+}
+
+async function linkHorse(store, horses, record, id, followUp, guest) {
+  if (id != null) {
+    if (followUp != null) fail(422, "请只指定马匹档案或复查来源之一");
+    return requireHorse(horses, id);
+  }
+  if (followUp == null) return createHorse(horses, record.horse_name, record.created_by);
+  const old = await readRecord(store, caseNumber(followUp, guest), guest);
+  if (old.horse_id) return requireHorse(horses, old.horse_id);
+  old.horse_id = await createHorse(horses, old.horse_name, record.created_by);
+  old.visit_revision++;
+  old.evidence_revision++;
+  await idb(store.put(old));
+  return old.horse_id;
+}
+
+// Traverse linked visits once, retaining only summary fields, never a list of originals.
+async function horseSummaries(store, horses, guest, q) {
+  const term = (q || "").trim().toLowerCase();
+  const matches = new Map();
+  for (const {id,name,created_at} of await idb(horses.getAll())) {
+    const code = horseCode(id);
+    if (!term || name.toLowerCase().includes(term) || code.toLowerCase().includes(term)) {
+      matches.set(id,{id,name,created_at,code,visit_count:0,last_verdict:null});
+    }
+  }
+  if (!matches.size) return [];
+  const request = store.index("horse_id").openCursor();
+  for (let cursor = await idb(request); cursor; cursor = await idb(request)) {
+    const item = matches.get(cursor.key);
+    if (item) {
+      const visit = cursor.value;
+      item.visit_count++;
+      const key = {created_at:visit.created_at, number:visit.number};
+      if (!item.last || byRecent(key,item.last) < 0) {
+        item.last = key;
+        item.last_visit_at = visit.created_at;
+        item.last_case_id = formattedId(visit.number,guest);
+        item.last_slot_id = caseSlot(visit);
+      }
+      if (visit.status === "reviewed" && (!item.signed || byRecent(key,item.signed) < 0)) {
+        item.signed = key;
+        item.last_verdict = visit.report?.verdict ?? null;
+      }
+    }
+    cursor.continue();
+  }
+  return [...matches.values()].filter(h => h.last).sort((a,b) => byRecent(a.last,b.last))
+    .map(({last,signed,...item}) => item);
+}
+
+async function detail(store, record, guest, includeEvidence = false) {
+  const result = publicCase(record,includeEvidence,guest);
+  if (!record.horse_id) return result;
+  const visits = await idb(store.index("horse_id").getAll(record.horse_id));
+  result.horse_history = visits.filter(v => v.number !== record.number).sort(byRecent).map(v => {
+    const id = formattedId(v.number,guest);
+    return {id, created_at:v.created_at, status:v.status, slot_id:caseSlot(v), horse_name:v.horse_name,
+      archived_at:v.archived_at, reviewed_at:v.reviewed_at, verdict:v.status === "reviewed" ? v.report?.verdict ?? null : null,
+      primary_projection:v.images[0]?.projection ?? null, primary_image_url:v.images.length ? imageURL(id,"primary") : null};
+  });
+  return result;
+}
 
 function publicCase(record, includeEvidence, guest) {
   const { number, evidence_revision, signed_evidence, images, ...detail } = record;
   const id = formattedId(number, guest);
   const primary = images[0] || {};
-  const imageUrl = imageId => new URL("api/cases/" + id + "/images/" + imageId, self.registration.scope).pathname;
   const publicImages = source => source.images.map(({blob, removed_annotations, ...image}) => ({
-    ...image, analysis:analysisFor(source, image), url:imageUrl(image.id)
+    ...image, analysis:analysisFor(source, image), url:imageURL(id,image.id)
   }));
   const result = {
     ...detail, slot_id: caseSlot(record), id, filename: primary.filename ?? null, projection: primary.projection ?? null,
+    horse_id:record.horse_id ?? null, horse_code:horseCode(record.horse_id), horse_history:[],
+    visit_revision:record.visit_revision ?? 0,
     width: primary.width ?? null, height: primary.height ?? null, quality_confirmed: !!primary.quality_confirmed,
     quality: primary.quality ?? null, metadata_reviewer: primary.metadata_reviewer ?? null,
     metadata_reviewed_at: primary.metadata_reviewed_at ?? null,
@@ -93,6 +196,8 @@ async function readRecord(store, number, guest) {
   const record = await idb(store.get(number));
   if (!record) fail(404, "未找到此病例");
   record.id = formattedId(number, guest);
+  record.visit_revision ??= 0;
+  record.evidence_revision ??= 0;
   return record;
 }
 
@@ -106,7 +211,7 @@ function textField(value, maxLength, required = false) {
 function blankRecord(horse, comment, user, slotId) {
   return {
     slot_id: slotId, horse_name: textField(horse, 80, true), comment: textField(comment, 4000),
-    created_by: user.username, created_at: new Date().toISOString(), archived_at: null,
+    created_by: user.username, created_at: new Date().toISOString(), archived_at: null, visit_revision:0,
     status: "registered", images: [], has_image: false, detections: [], model: null,
     screening: null, threshold: null, analyzed_at: null, reviewer: null, review_note: null,
     reviewed_at: null, empty_review_confirmed: false, annotation_revision: 0, evidence_revision: 0,
@@ -176,41 +281,52 @@ export async function handleCases(request, route, user, runInference, assertSess
   const guest = user.browser_guest === true;
   // Named demo members retain their existing shared database unchanged.
   const dbName = (guest ? "equivision-pages-guest-cases-v1:" : "equivision-pages-cases-v1:") + scope;
-  const transaction = (mode, operation) => transact(dbName, mode, operation);
+  const transaction = (mode, operation, withHorses) => transact(dbName, mode, operation, withHorses);
   const read = (store, number) => readRecord(store, number, guest);
   const project = (record, includeEvidence = false) => publicCase(record, includeEvidence, guest);
   // Write only to this request's workspace and only if its session is still current.
-  const write = async operation => {
+  const write = async (operation, withHorses) => {
     await assertSession();
-    return transaction("readwrite", operation);
+    return transaction("readwrite", operation, withHorses);
   };
   const update = (number, change) => write(async store => {
     const record = await read(store, number);
     change(record);
     await idb(store.put(record));
-    return project(record);
+    return detail(store,record,guest);
   });
   const path = route.split("?")[0];
   const [, , resource, identifier, ...parts] = path.split("/");
   const { method } = request;
+  const query = new URL(request.url).searchParams;
   if (path === "/api/model-slots" && method === "GET") return json(await getSlots());
+  if (path === "/api/horses" && method === "GET") {
+    return json(await transaction("readonly", (store,horses) => horseSummaries(store,horses,guest,query.get("q")), true));
+  }
   if (!identifier) {
     if (method === "POST" && (resource === "visits" || resource === "cases")) {
-      let record;
+      let record, horseId, followUp;
       if (resource === "visits") {
         const data = await request.json();
         const slot = caseSlot(data);
         await caseDetector(slot);
         record = blankRecord(data.horse_name, data.comment ?? "", user, slot);
+        horseId = data.horse_id;
+        followUp = data.follow_up_of;
       } else {
         const data = await request.formData();
         const spec = await validateUpload(data);
         record = blankRecord(data.get("horse_name"), "", user, spec.slot_id);
+        horseId = data.get("horse_id");
+        followUp = data.get("follow_up_of");
         if (data.has("detector")) record.pending_detector = spec.key;
         attach(record, await inspectUpload(data));
       }
-      record.number = await write(store => idb(store.add(record)));
-      return json(project(record), 201);
+      return json(await write(async (store,horses) => {
+        record.horse_id = await linkHorse(store,horses,record,horseId,followUp,guest);
+        record.number = await idb(store.add(record));
+        return detail(store,record,guest);
+      }, true), 201);
     }
     if (resource === "cases" && method === "GET") {
       const rows = await transaction("readonly", store => idb(store.getAll()));
@@ -218,16 +334,14 @@ export async function handleCases(request, route, user, runInference, assertSess
     }
     fail(404, "未找到此操作");
   }
-  const number = Number(identifier.slice(3));
-  if (resource !== "cases" || !Number.isSafeInteger(number) || number <= 0 || formattedId(number, guest) !== identifier) {
-    fail(404, "未找到此病例");
-  }
-  const query = new URL(request.url).searchParams;
+  if (resource !== "cases") fail(404, "未找到此病例");
+  const number = caseNumber(identifier,guest);
   const [action, imageId, imageAction] = parts;
   const runningKey = dbName + identifier;
   if (method === "GET") {
+    if (!parts.length) return json(await transaction("readonly", async store =>
+      detail(store,await read(store,number),guest,query.get("include_signed_evidence") === "true")));
     const record = await transaction("readonly", store => read(store, number));
-    if (!parts.length) return json(project(record, query.get("include_signed_evidence") === "true"));
     if ((action === "image" && parts.length === 1) || (action === "images" && parts.length === 2)) {
       const image = record.images.find(im => im.id === (action === "image" ? "primary" : imageId));
       if (!image) fail(404, "未找到此影像");
@@ -239,21 +353,34 @@ export async function handleCases(request, route, user, runInference, assertSess
     return exportReview(record, parts);
   }
   if (!parts.length && method === "DELETE") {
-    await write(async store => {
-      await read(store, number);
+    await write(async (store,horses) => {
+      const record = await read(store, number);
       await idb(store.delete(number));
-    });
+      await pruneHorse(store,horses,record.horse_id);
+    }, true);
     return new Response(null, { status: 204 });
   }
   if (!parts.length && method === "PATCH") {
     const data = await request.json();
-    if (data.horse_name == null && data.comment == null) fail(422, "请填写需要更新的资料");
-    return json(await update(number, record => {
+    if (data.horse_name == null && data.comment == null && data.horse_id == null) fail(422, "请填写需要更新的资料");
+    return json(await write(async (store,horses) => {
+      const record = await read(store,number);
+      if (data.visit_revision != null) {
+        if (!Number.isSafeInteger(data.visit_revision) || data.visit_revision < 0) fail(422,"就诊版本无效");
+        if (record.visit_revision !== data.visit_revision) fail(409,"就诊记录已变化，请刷新后核对");
+      }
       const horse = data.horse_name == null ? record.horse_name : textField(data.horse_name, 80, true);
       const comment = data.comment == null ? record.comment : textField(data.comment, 4000);
-      if (record.horse_name !== horse || record.comment !== comment) record.evidence_revision++;
+      const old = record.horse_id;
+      if (data.horse_id != null) record.horse_id = data.horse_id === ""
+        ? await createHorse(horses,horse,user.username) : await requireHorse(horses,data.horse_id);
+      if (old !== record.horse_id || record.horse_name !== horse || record.comment !== comment) record.evidence_revision++;
       Object.assign(record, {horse_name: horse, comment});
-    }));
+      record.visit_revision++;
+      await idb(store.put(record));
+      if (old !== record.horse_id) await pruneHorse(store,horses,old);
+      return detail(store,record,guest);
+    }, true));
   }
   // An older tab may still probe this endpoint before starting live inference.
   // An empty response tells that tab to use /analyze. Never read or write a case here.

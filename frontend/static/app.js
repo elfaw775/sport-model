@@ -1,5 +1,6 @@
 import "./winter.js";
 import { bindViews } from "./projection-fields.js";
+import { horseField, bindHorse } from "./horse-picker.js";
 import { mountViewer } from "./viewer.js";
 import { mountArchiveImages } from "./archive-images.js";
 import { modelPicker, caseSlotId } from "./model-picker.js";
@@ -272,7 +273,7 @@ function login() {
     const identity = await api("./api/me");
     if (active()) {
       user = identity;
-      Object.assign(dashboardState, {query:"", filter:"all", page:1});
+      Object.assign(dashboardState, {query:"", filter:"all", verdict:"all", horseId:null, page:1});
       uploadMessage = null;
       if (!location.hash) history.replaceState(null, "", "#new");
       render();
@@ -287,14 +288,18 @@ function login() {
 const escape = escapeHTML;
 const dialog = byId("record-dialog");
 const errorBox = '<p class="error" role="alert" hidden></p>';
-const dashboardState = {query:"", filter:"all", page:1};
+const dashboardState = {query:"", filter:"all", verdict:"all", horseId:null, page:1};
+const verdicts = {fracture_seen:"见骨折", no_fracture:"未见骨折", uncertain:"不确定"};
+const verdictLabel = record => record.status === "reviewed" ? verdicts[record.report?.verdict] || "" : "";
+const followLink = id => "#new?followup=" + encodeURIComponent(id);
+const pickerOptions = {api,escape,dateText};
 let uploadMessage = null;
 const stateNames = {all:"全部状态",active:"未归档",archived:"已归档",registered:"仅登记",uploaded:"待分析",analyzed:"待复核",reviewed:"已复核"};
 const archiveBadge = record => `<span class="badge ${record.archived_at ? "filed" : "open"}">${record.archived_at ? "已归档" : "未归档"}</span>`;
 const newLink = '<a class="primary" href="#new" id="new-visit">' + icon("plus") + '新建检查</a>';
 
 function visitFields(record={}) {
-  return `<label>马匹名称 / 编号<input name="horse_name" id="horse-name" required maxlength="80" placeholder="例如：追风 或 H-001" value="${escape(record.horse_name)}"></label>
+  return `${horseField(record.id ? "edit" : "manual",escape,record.horse_name)}
     <label>就诊备注 <span class="optional">选填</span><textarea name="comment" rows="4" maxlength="4000" placeholder="记录就诊原因、观察或后续安排">${escape(record.comment)}</textarea></label>`;
 }
 const projectionOptions = '<option value="">请选择投照方向</option><option>正位</option><option>侧位</option><option>斜位</option><option>正位+侧位</option><option>正位+斜位</option><option>其他</option>';
@@ -469,7 +474,7 @@ function bindSampleReel(form) {
   }, {passive:false});
 }
 
-function createVisit() {
+function createVisit(followUp = null) {
   const selected = consumeSelection();
   const featured = [
     {id:16, file:"XR-014.jpg", alias:"16-侧位.jpg", projection:"侧位"},
@@ -511,7 +516,7 @@ function createVisit() {
         </section>
       </section>
       <section class="intake-settings"><h2>检查信息</h2>
-        <label>马匹名称 / 编号<input id="horse-name" name="horse_name" maxlength="80" required placeholder="例如：追风 或 H-001"></label>
+        ${horseField("intake",escape,followUp?.horse_name)}
         ${viewFields}
         ${exams.fields()}
         <div data-detectors></div>
@@ -522,8 +527,11 @@ function createVisit() {
     </form>
     <footer class="intake-foot"><span>暂时没有影像？ <a id="manual-visit" href="#manual">手动登记就诊</a></span><a href="#dashboard">${icon("book")} 查找历史记录</a></footer>`;
   const form = byId("visit-form");
+  const horse = bindHorse(form,{...pickerOptions,followUp});
   const prepare = byId("prepare-models");
   bindModelTools(form);
+  const priorSlot = followUp && exams.find(followUp);
+  if (exams.available(priorSlot)) form.elements.anatomical_site.value = priorSlot.site;
   const scope = exams.bind(form, selected, siteChanged => {
     if (siteChanged) {
       if (currentSample || request) input.value = "";
@@ -541,7 +549,6 @@ function createVisit() {
     status.textContent = key ? "所有影像均在本机实时推理。" + downloadSize(key) : "";
     byId("quick-examples").href = "./static/examples.html" + (key === "v3" ? "?detector=v3" : "");
   }
-  refreshModels();
   if (prepare) {
     const status = prepare.nextElementSibling;
     prepare.onclick = async () => {
@@ -572,6 +579,11 @@ function createVisit() {
   let catalog, currentSample, request, suggestedName = "";
   const horseName = form.elements.horse_name;
   horseName.addEventListener("input", () => { suggestedName = ""; });
+  if (exams.available(priorSlot) && scope.current()?.id !== priorSlot.id) {
+    form.elements.lesion_focus.value = priorSlot.lesion;
+    form.elements.lesion_focus.onchange();
+  }
+  refreshModels();
 
   function showHoverPreview(button) {
     if (input.files.length > 0 || currentSample || request) return;
@@ -651,6 +663,7 @@ function createVisit() {
       if (!active()) return;
       const selection = new DataTransfer();
       selection.items.add(new File([blob], sample.filename, {type:blob.type}));
+      horse.resetSample();
       input.files = selection.files;
       input.dispatchEvent(new CustomEvent("change", {detail:{sample}}));
       currentSample = {...sample, url:response.headers.get("Content-Location") || sample.url};
@@ -684,6 +697,7 @@ function createVisit() {
     const quality = form.elements.quality_confirmed.checked;
     const payload = imagePayload(mainImage, projection, quality, slot.id);
     payload.set("horse_name", horseName);
+    for (const [key,value] of Object.entries(horse.fields())) payload.set(key,value);
     if (browserDemo) {
       const {detectorForSlot} = await import("../detectors.js");
       await detectorForSlot(slot.id, key);
@@ -706,12 +720,13 @@ function manualVisit() {
     <section class="card manual-card"><h2>就诊信息</h2><form id="manual-form">${visitFields()}${exams.fields()}${errorBox}
       <button type="submit" class="primary">保存登记 ${icon("arrow")}</button></form></section>`;
   const form = byId("manual-form");
+  const horse = bindHorse(form,pickerOptions);
   const scope = exams.bind(form);
   form.querySelector('[type="submit"]').disabled = !scope.current();
   action(form, "正在登记…", async active => {
     const horse_name = form.elements.horse_name.value.trim();
     if (!horse_name) throw new Error("请填写马匹名称或编号。");
-    const record = await api("./api/visits", json({horse_name, comment:form.elements.comment.value.trim(), slot_id:scope.read().slot.id}));
+    const record = await api("./api/visits", json({horse_name, ...horse.fields(), comment:form.elements.comment.value.trim(), slot_id:scope.read().slot.id}));
     if (active()) {
       location.hash = caseLink(record.id);
       notify("就诊登记已保存。");
@@ -730,12 +745,13 @@ function editVisit(record, saved) {
   openDialog(`<h2 id="dialog-title">编辑就诊记录</h2><p class="dim">${escape(record.id)}</p>
     <form id="edit-form">${visitFields(record)}${errorBox}<div class="dialog-actions"><button class="secondary" type="button" id="cancel-edit">取消</button><button class="primary" type="submit">保存修改</button></div></form>`,"cancel-edit");
   const form=byId("edit-form");
+  const horse = bindHorse(form,{...pickerOptions,record});
   action(form,"正在保存…",async active=>{
     const horse_name=form.elements.horse_name.value.trim(),comment=form.elements.comment.value.trim();
     if(!horse_name) throw new Error("请填写马匹名称或编号。");
     const cancel=byId("cancel-edit");cancel.disabled=true;
     try {
-      const updated=await api(casePath(record.id),{...json({horse_name,comment,visit_revision:record.visit_revision}),method:"PATCH"});
+      const updated=await api(casePath(record.id),{...json({horse_name,comment,...horse.fields(),visit_revision:record.visit_revision}),method:"PATCH"});
       if(active()){dialog.close();saved(updated);notify("就诊信息已更新。");}
     } finally { cancel.disabled=false; }
   });
@@ -859,7 +875,7 @@ function worklist(route, records) {
       const evidence = reviewing ? Array.from(reviewResultKeys(r), key =>
         `<span class="queue-signal" data-signal="${key}">${reviewResultLabels[key]}</span>`).join(" / ") : "";
       return `<article class="queue-row">${horseMedia(r)}<div class="queue-person"><strong>${reviewing ? `<a href="${caseLink(r.id)}" title="打开病例原片">${escape(r.horse_name)}</a>` : escape(r.horse_name)}</strong><small>${escape(r.id)}</small>${evidence}</div>
-        <div class="queue-meta"><span>${escape(status)}</span><small>${r.images.length} 张影像 · ${escape(dateText(time))}</small></div>
+        <div class="queue-meta"><span>${escape(status)}${verdictLabel(r) ? " · " + verdictLabel(r) : ""}</span><small>${r.images.length} 张影像 · ${escape(dateText(time))}</small></div>
         <a class="secondary" href="${openReport ? reportLink(r.id) : caseLink(r.id)}">${action} ${icon("arrow")}</a></article>`;
     }).join("") : `<div class="empty large-empty"><span class="tile-icon">${icon(queue.icon)}</span><h3>${filtering ? "没有匹配的病例" : showArchived ? "目前没有已归档的病例" : queue.empty}</h3>${filtering ? '<button class="secondary" id="clear-queue">清除筛选</button>' : '<a class="secondary" href="#dashboard">查看历史记录</a>'}</div>`;
     hydrateThumbs(byId("queue-list"), ticket);
@@ -890,17 +906,21 @@ function archive(records) {
     <dl class="ledger-counts" aria-label="工作台概览">${stats.map(({title,count,filter})=> filter
       ? `<div class="count-cell"><button type="button" class="count-filter" data-quick-filter="${filter}" aria-pressed="${dashboardState.filter === filter}"><dt>${title}</dt><dd>${count}</dd></button></div>`
       : `<div class="count-cell count-static"><dt>${title}</dt><dd>${count}</dd></div>`).join("")}</dl>
-    <section class="card ledger"><header class="ledger-head"><div><h2>就诊记录 <span class="count-tag">${records.length}</span></h2></div><div class="tools"><label class="search-field">${icon("search")}<input type="search" id="case-search" placeholder="搜索马匹、编号或备注" aria-label="搜索就诊记录"></label><select id="status-filter" aria-label="筛选记录状态">${Object.entries(stateNames).map(([key,label])=>`<option value="${key}">${label}</option>`).join("")}</select></div></header>
+    <section class="card ledger"><header class="ledger-head"><div><h2>就诊记录 <span class="count-tag">${records.length}</span></h2></div><div class="tools">
+      <label class="search-field">${icon("search")}<input type="search" id="case-search" placeholder="搜索马匹、编号或备注" aria-label="搜索就诊记录"></label>
+      <select id="status-filter" aria-label="筛选记录状态">${Object.entries(stateNames).map(([key,label])=>`<option value="${key}">${label}</option>`).join("")}</select>
+      <select id="verdict-filter" aria-label="复核判定"><option value="all">全部结论</option>${Object.entries(verdicts).map(([key,label])=>`<option value="${key}">${label}</option>`).join("")}</select></div></header>
+    <div id="horse-filter" hidden></div>
     <div class="selection-bar"><span id="match-count"></span><div class="row-actions"><button type="button" class="text-button" id="refresh-records">刷新记录</button><button type="button" class="text-danger" id="batch-delete" disabled>${icon("trash")} 批量删除</button></div></div>
     <p id="batch-feedback" role="status" hidden></p><div id="case-list"></div><footer class="pager" id="pager"></footer></section>
     <aside class="casebook-shelf" aria-label="公开只读报告">
       <span class="shelf-title"><svg class="winter-ornament" aria-hidden="true"><use href="#winter-star"/></svg><strong>快速展示 · 预计算报告</strong></span>
       <div class="shelf-links"><a href="./static/examples.html#18">18 号 · 球节正位片 →</a><a href="./static/examples.html#75">75 号 · 球节正位片 →</a></div>
     </aside>`;
-  const query=byId("case-search"),filter=byId("status-filter");
+  const query=byId("case-search"),filter=byId("status-filter"),verdict=byId("verdict-filter");
   const quickFilters = [...page.querySelectorAll("[data-quick-filter]")];
   byId("refresh-records").onclick=render;
-  query.value=dashboardState.query;filter.value=dashboardState.filter;
+  query.value=dashboardState.query;filter.value=dashboardState.filter;verdict.value=dashboardState.verdict;
   let currentShown = [], currentMatches = 0;
 
   function syncSelection() {
@@ -921,15 +941,27 @@ function archive(records) {
 
   function refresh() {
     const term=query.value.trim().toLowerCase(),key=filter.value;
+    const horse = dashboardState.horseId && records.find(r => r.horse_id === dashboardState.horseId);
+    const bar = byId("horse-filter");
+    bar.hidden = !horse;
+    if (horse) {
+      bar.innerHTML = `<strong>${escape(horse.horse_name)} · ${escape(horse.horse_code)}</strong>
+        <a href="${followLink(horse.id)}">＋ 为该马新建复查</a><button type="button" class="text-button">清除马匹筛选</button>`;
+      bar.querySelector("button").onclick = () => { dashboardState.horseId=null;change(); };
+    } else dashboardState.horseId = null;
     for (const btn of quickFilters) btn.setAttribute("aria-pressed", String(btn.dataset.quickFilter === key));
-    const matches=records.filter(r=>[r.id,r.horse_name,r.comment].some(v=>String(v??"").toLowerCase().includes(term)) && (key==="all" || (key==="archived"?Boolean(r.archived_at):key==="active"?!r.archived_at:r.status===key)));
+    const matches=records.filter(r=>(!horse || r.horse_id===horse.horse_id)
+      && (verdict.value==="all" || (r.status==="reviewed" && r.report?.verdict===verdict.value))
+      && [r.id,r.horse_code,r.horse_name,r.comment].some(v=>String(v??"").toLowerCase().includes(term))
+      && (key==="all" || (key==="archived"?Boolean(r.archived_at):key==="active"?!r.archived_at:r.status===key)));
     const pages=Math.max(1,Math.ceil(matches.length/perPage));dashboardState.page=Math.max(1,Math.min(pages,dashboardState.page));
     const shown=matches.slice((dashboardState.page-1)*perPage,dashboardState.page*perPage);
     currentShown = shown;
     currentMatches = matches.length;
     byId("case-list").innerHTML=shown.length ? `<div class="table-scroll"><table><thead><tr><th class="col-check"><input type="checkbox" id="select-page" aria-label="全选本页记录"></th><th>马匹 / 就诊编号</th><th>就诊备注</th><th>影像</th><th>状态</th><th>登记时间</th><th>操作</th></tr></thead><tbody>${shown.map(record=>`<tr data-id="${escape(record.id)}" class="${selected.has(record.id)?"is-selected":""}"><td class="col-check"><input type="checkbox" class="row-select" aria-label="选择 ${escape(record.id)}" ${selected.has(record.id)?"checked":""}></td>
-    <td class="col-horse"><a class="horse-cell" href="${caseLink(record.id)}">${horseMedia(record)}<span class="horse-text"><strong>${escape(record.horse_name)}</strong><small>${escape(record.id)}</small></span></a></td>
-    <td class="comment-cell col-comment" title="${escape(record.comment)}">${escape(record.comment||"暂无备注")}</td><td class="col-images">${record.images?.length||0} 张</td><td class="col-status">${archiveBadge(record)}<small>${escape(statusNames[record.status])}</small></td><td class="col-time">${escape(dateText(record.created_at))}</td>
+    <td class="col-horse"><a class="horse-cell" href="${caseLink(record.id)}">${horseMedia(record)}<span class="horse-text"><strong>${escape(record.horse_name)}</strong><small>${escape(record.id)}</small></span></a>
+      ${record.horse_id ? `<button type="button" class="horse-code" title="筛选这匹马的就诊记录">${escape(record.horse_code)}</button>` : ""}</td>
+    <td class="comment-cell col-comment" title="${escape(record.comment)}">${escape(record.comment||"暂无备注")}</td><td class="col-images">${record.images?.length||0} 张</td><td class="col-status">${archiveBadge(record)}<small>${escape(statusNames[record.status])}</small>${verdictLabel(record) ? `<strong class="ledger-verdict">${verdictLabel(record)}</strong>` : ""}</td><td class="col-time">${escape(dateText(record.created_at))}</td>
     <td class="col-actions"><div class="row-actions"><a href="${caseLink(record.id)}">查看</a><button type="button" class="text-button row-edit">编辑</button><button type="button" class="text-danger row-delete">删除</button></div></td></tr>`).join("")}</tbody></table></div>` : `<div class="empty large-empty"><span class="tile-icon">${icon("book")}</span><h3>${records.length?"没有匹配的就诊记录":"从第一条就诊记录开始"}</h3><p>${records.length?"请更换搜索词或筛选条件。":"登记马匹和就诊备注即可保存，稍后也能补充影像。"}</p>${records.length?'<button class="secondary" id="reset-search">清除筛选</button>':'<a class="secondary" href="#new">新建第一条记录</a>'}</div>`;
     byId("pager").innerHTML=`<span>每页 ${perPage} 条 · 第 ${dashboardState.page} / ${pages} 页</span><div><button class="secondary" id="prev-page" ${dashboardState.page<=1?"disabled":""}>上一页</button><button class="secondary" id="next-page" ${dashboardState.page>=pages?"disabled":""}>下一页</button></div>`;
     if (shown.length) {
@@ -938,6 +970,8 @@ function archive(records) {
     }
     for(const row of byId("case-list").querySelectorAll("tr[data-id]")) {
       const rec=shown.find(r=>r.id===row.dataset.id);
+      const code = row.querySelector(".horse-code");
+      if (code) code.onclick = () => { dashboardState.horseId=rec.horse_id;change(); };
       row.querySelector(".row-select").onchange=event=>{event.target.checked?selected.add(rec.id):selected.delete(rec.id);syncSelection();};
       row.querySelector(".row-edit").onclick=()=>editVisit(rec,updated=>archive(records.map(r=>r.id===updated.id?updated:r)));
       row.querySelector(".row-delete").onclick=()=>remove([rec]);
@@ -945,9 +979,9 @@ function archive(records) {
     syncSelection();
     hydrateThumbs(byId("case-list"), ticket);
     byId("prev-page").onclick=()=>{dashboardState.page--;refresh();};byId("next-page").onclick=()=>{dashboardState.page++;refresh();};
-    if(byId("reset-search"))byId("reset-search").onclick=()=>{query.value="";filter.value="all";change();};
+    if(byId("reset-search"))byId("reset-search").onclick=()=>{query.value="";filter.value=verdict.value="all";dashboardState.horseId=null;change();};
   }
-  function change() { selected.clear();dashboardState.query=query.value;dashboardState.filter=filter.value;dashboardState.page=1;refresh(); }
+  function change() { selected.clear();dashboardState.query=query.value;dashboardState.filter=filter.value;dashboardState.verdict=verdict.value;dashboardState.page=1;refresh(); }
   for (const btn of quickFilters) btn.onclick = () => { filter.value = btn.dataset.quickFilter; change(); };
   function remove(items) {
     deleteVisits(items,(removed,failed)=>{
@@ -957,7 +991,7 @@ function archive(records) {
       feedback.className=failed.length?"error":"success";feedback.hidden=false;
     });
   }
-  query.oninput=change;filter.onchange=change;byId("batch-delete").onclick=()=>remove(records.filter(r=>selected.has(r.id)));
+  query.oninput=change;filter.onchange=verdict.onchange=change;byId("batch-delete").onclick=()=>remove(records.filter(r=>selected.has(r.id)));
   refresh();
 }
 
@@ -1048,6 +1082,47 @@ function analysisSummary(record, analyzed, signed, slot) {
         ${browserDemo ? `<div class="analysis-tools">${modelTools()}</div>` : ""}`}</div>${action}</section>`;
 }
 
+// History belongs to the live visit. Keep it outside the signed document and
+// fetch only the previous visit if a better matching projection is needed.
+function bindHorseHistory(record) {
+  const toggle = byId("horse-history-toggle"), panel = byId("horse-history");
+  if (!toggle || !panel) return;
+  const visits = record.horse_history;
+  const recent = visits.find(v => v.slot_id === caseSlotId(record) && v.status === "reviewed");
+  const projection = record.images[0]?.projection;
+  toggle.onclick = async () => {
+    panel.hidden = !panel.hidden;
+    toggle.setAttribute("aria-expanded",String(!panel.hidden));
+    if (panel.hidden || panel.childElementCount) return;
+    panel.innerHTML = visits.map(v => {
+      const signed = v.status === "reviewed";
+      const result = signed ? verdicts[v.verdict] || "已签署 · 未记录判定" : statusNames[v.status];
+      return `<article ${v === recent ? 'class="recent-signed"' : ""}>
+        ${v.primary_image_url ? `<img loading="lazy" alt="${escape(v.primary_projection)}" src="${escape(v.primary_image_url)}">` : ""}
+        <div>${v === recent ? "<small>同项目最近签署</small>" : ""}<strong>${escape(result)}</strong>
+        <small>${escape(dateText(v.created_at))} · ${escape(v.id)}</small><span>${escape(v.primary_projection || "无影像")}</span></div>
+        <nav>${signed ? `<a href="${reportLink(v.id)}" target="_blank" rel="noopener">原报告 ↗</a>` : ""}
+        <a href="${caseLink(v.id)}" target="_blank" rel="noopener">原病例 ↗</a></nav></article>`;
+    }).join("");
+    if (!recent || !projection || projection === "未确认" || projection === recent.primary_projection) return;
+    try {
+      const full = await api(casePath(recent.id) + "?include_signed_evidence=true");
+      if (!panel.isConnected || full.horse_id !== record.horse_id) return;
+      const matching = (full.signed_evidence || full).images.find(image => image.projection === projection);
+      const item = panel.querySelector(".recent-signed");
+      if (matching && item.querySelector("img")) {
+        const thumb = item.querySelector("img");
+        thumb.src = matching.url;
+        thumb.alt = projection;
+        item.querySelector("span").textContent = projection + " · 同投照";
+      }
+    } catch { /* Keep the primary thumbnail when the other visit is unavailable. */ }
+  };
+}
+
+const historyToggle = record => record.horse_history?.length
+  ? `<button type="button" id="horse-history-toggle" aria-expanded="false" aria-controls="horse-history">同马历史 ${record.horse_history.length}</button>` : "";
+
 function detail(record) {
   const slot = exams.find(record);
   unmountViewer?.();
@@ -1062,7 +1137,9 @@ function detail(record) {
   const notice = uploadMessage?.id === record.id ? uploadMessage.message : "";
   if (notice) uploadMessage = null;
   page.innerHTML = `<div class="clinical-page-head"><div class="case-line"><a class="back-link" href="#dashboard">‹ 历史记录</a>
-    <div class="case-heading"><h1 class="display-title">${escape(record.horse_name)}</h1><code>${escape(record.id)}</code>${statusBadge(record.status)}</div></div>${hasImage ? progressBar(stage) : ""}</div>
+    <div class="case-heading"><h1 class="display-title">${escape(record.horse_name)}</h1><code>${escape(record.id)}</code>${statusBadge(record.status)}
+      <div class="case-follow">${historyToggle(record)}<a href="${followLink(record.id)}">＋ 新建复查</a></div></div></div>${hasImage ? progressBar(stage) : ""}</div>
+    <section id="horse-history" aria-label="同马历史" hidden></section>
     ${notice ? `<p class="error" role="alert">${escape(notice)}</p>` : ""}
     ${record.archived_at && !signed && hasImage ? '<p class="legacy-note">历史病例已归档，人工复核尚待完成。</p>' : ""}
     ${signed && record.signed_evidence && record.images.length > record.signed_evidence.images.length ?
@@ -1079,6 +1156,7 @@ function detail(record) {
     enableAttachment(byId("attach-form"),record,refreshDetail);
   };
   const refreshDetail = updated => updated.archived_at ? render() : detail(updated);
+  bindHorseHistory(record);
   mountArchiveImages(byId("archive-images"),record,escapeHTML,openDialog);
   byId("edit-visit").onclick = () => editVisit(record,refreshDetail);
   byId("add-images")?.addEventListener("click",add);
@@ -1145,6 +1223,13 @@ function detail(record) {
   });
 }
 
+function verdictField(selected) {
+  return `<fieldset class="verdict-field"><legend>目标判定 <span class="optional">选填 · 本次检查</span></legend>
+    <div>${Object.entries(verdicts).map(([key,label]) =>
+      `<label><input type="radio" name="verdict" value="${key}" ${selected === key ? "checked" : ""}><span>${label}</span></label>`).join("")}
+      <button type="button" class="text-button" id="clear-verdict">清除</button></div></fieldset>`;
+}
+
 function reportFields(findings = "", conclusion = "") {
   return `<label>影像所见（选填）<textarea name="findings" rows="4" maxlength="4000" placeholder="记录不同投照位观察到的影像特征、位置与测量情况">${escape(findings)}</textarea></label>
     <label>复核结论（选填）<textarea name="conclusion" rows="3" maxlength="2000" placeholder="记录人工判断及需要进一步核查的内容">${escape(conclusion)}</textarea></label>`;
@@ -1166,6 +1251,7 @@ function reportPage(record) {
     return;
   }
   const signed = record.status === "reviewed";
+  const live = record;
   if (signed && record.signed_evidence) {
     record = {...record, ...record.signed_evidence, archived_at:record.archived_at};
   }
@@ -1174,13 +1260,13 @@ function reportPage(record) {
   const images = record.images || [];
   const priorFindings = report.findings || "";
   const priorConclusion = report.conclusion || (signed ? record.review_note : "") || "";
-  const formBody = signed ? `<section class="signed-section">${record.empty_review_confirmed
+  const formBody = signed ? `<section class="signed-section">${verdictLabel(record) ? `<h3>目标判定</h3><p class="signed-verdict">${verdictLabel(record)}</p>` : ""}${record.empty_review_confirmed
     ? '<p>复核人已确认留空提交，未填写人工所见或结论。</p>'
     : `<h3>影像所见</h3><p>${escape(priorFindings || "未填写")}</p><h3>复核结论</h3><p>${escape(priorConclusion || "未填写")}</p>`}
     <div class="report-signature">${icon("check")} ${escape(record.reviewer)} 已确认 <time>${escape(dateText(record.reviewed_at))}</time></div>
     ${record.signed_evidence ? "" : '<p class="dim">历史报告依据当前留存的病例资料整理。</p>'}
     <a href="${casePath(record.id)}/report/download" class="secondary" id="download-report" download>下载签署报告（HTML）</a></section>` : `<form id="report-form">
-    ${reportFields(priorFindings, priorConclusion)}
+    ${verdictField(report.verdict)}${reportFields(priorFindings, priorConclusion)}
     <p class="dim" id="draft-status" role="status">${escape(draftStatus(report))}</p>
     ${errorBox}<div class="report-buttons"><button class="secondary" type="submit" id="save-report-draft">保存草稿</button><button class="primary" id="confirm-report" type="submit">${icon("check")} 确认复核</button></div></form>`;
   page.innerHTML = `<header class="clinical-page-head"><div><a class="back-link" href="${caseLink(record.id)}">‹ 返回阅片</a><div class="case-heading">
@@ -1193,26 +1279,31 @@ function reportPage(record) {
         <span>复核人 <b>${escape(signed ? record.reviewer : user.display_name)}</b></span></div>
       ${record.comment ? `<p class="visit-context"><strong>就诊备注</strong>　${escape(record.comment)}</p>` : ""}
       ${formBody}${record.archived_at ? `<p class="dim">归档时间 · ${escape(dateText(record.archived_at))}</p>` : ""}</article>
-    <aside class="report-aside"><section class="card"><div class="panel-title"><h2>影像、标注与测量</h2><a href="${caseLink(record.id)}">返回阅片</a></div>
+    <aside class="report-aside">${live.horse_history?.length ? `<section class="report-history">${historyToggle(live)}<div id="horse-history" hidden></div></section>` : ""}
+      <section class="card"><div class="panel-title"><h2>影像、标注与测量</h2><a href="${caseLink(record.id)}">返回阅片</a></div>
       ${images.map((im,i)=>`<div class="report-evidence"><img src="${escape(im.url)}" alt=""><div><b>${i===0?"主图":"附图 "+i} · ${escape(im.projection)}</b><small>${escape(im.filename)}</small><small>${signalText(filmAnalysis(record, im))}</small><small>影像质量 · ${escape(im.quality || "未确认")}</small>
       ${(im.measurements || []).map(m=>`<span>${m.kind==="distance"?"距离":"角度"}　${Number(m.value).toFixed(1)} ${m.kind==="distance"?"px":"°"}</span>`).join("")}
-      ${(im.annotations || []).map(a=>`<span>人工标注 · ${escape(a.label)}（${escape(a.updated_by)}）</span>`).join("")}</div></div>`).join("")}</section>
+      ${(im.annotations || []).map(a=>`<span>人工标注 · ${escape(a.label)}（${escape(a.updated_by)}）${a.ai_assist ? " · AI 辅助起稿 · 候选 " + String(a.ai_assist.candidate_index).padStart(2,"0") : ""}</span>`).join("")}</div></div>`).join("")}</section>
       ${reportResults(record, escapeHTML)}</aside></div>${signed ? '<div id="archive-images"></div>' : ''}`;
+  bindHorseHistory(live);
   mountArchiveImages(byId("archive-images"),record,escapeHTML,openDialog);
   archiveAction(record,render);
   const form = byId("report-form");
   if (!form) return;
+  byId("clear-verdict").onclick = () => {
+    for (const input of form.elements.verdict) input.checked = false;
+  };
   let version = report.revision || 0;
   const save = async (confirm) => {
     const {findings,conclusion} = reportText(form);
-    const body = {findings,conclusion,revision:version};
+    const body = {findings,conclusion,verdict:form.elements.verdict.value || null,revision:version};
     if (confirm) {
       body.annotation_revision = record.annotation_revision || 0;
       body.review_context = record.review_context;
     }
-    if (!findings && !conclusion) {
+    if (!findings && !conclusion && !body.verdict) {
       if (!confirm) throw new Error("请先填写一项草稿内容。");
-      openDialog(`<h2 id="dialog-title">留空提交复核？</h2><p class="sub">影像所见和复核结论均为空。继续将以${escape(user.display_name)}的姓名签署此报告，并记录留空确认。</p>
+      openDialog(`<h2 id="dialog-title">留空提交复核？</h2><p class="sub">目标判定、影像所见和复核结论均为空。继续将以${escape(user.display_name)}的姓名签署此报告，并记录留空确认。</p>
         <div class="dialog-actions"><button class="secondary" type="button" id="cancel-empty-review" autofocus>返回填写</button><button class="primary" type="button" id="sign-empty-review">确认留空提交</button></div>`, "cancel-empty-review");
       const confirmed = await new Promise(resolve => {
         let accepted = false;
@@ -1251,20 +1342,23 @@ function reportPage(record) {
             const latest = await api(casePath(record.id) + "?include_signed_evidence=true");
             if (!form.isConnected) return;
             // Keep unsubmitted text while refreshing the image evidence.
-            const fields = ["findings", "conclusion"];
+            const fields = ["findings", "conclusion", "verdict"];
             const pending = fields.map(key => form.elements[key].value);
             reportPage(latest);
             const updatedForm = byId("report-form");
             if (updatedForm && latest.report.revision === version) {
-              fields.forEach((key, i) => { updatedForm.elements[key].value = pending[i]; });
+              fields.forEach((key, i) => {
+                if (key === "verdict" && !pending[i]) byId("clear-verdict").click();
+                else updatedForm.elements[key].value = pending[i];
+              });
             } else if (updatedForm) {
               const previous = document.createElement("details");
               const summary = document.createElement("summary");
-              summary.textContent = "查看本次未提交的文字";
+              summary.textContent = "查看本次未提交的文字与判定";
               previous.append(summary);
-              for (const [i, label] of ["影像所见", "复核结论"].entries()) {
+              for (const [i, label] of ["影像所见", "复核结论", "目标判定"].entries()) {
                 const text = document.createElement("p");
-                text.textContent = label + " · " + (pending[i] || "未填写");
+                text.textContent = label + " · " + ((i === 2 ? verdicts[pending[i]] : pending[i]) || "未填写");
                 previous.append(text);
               }
               updatedForm.prepend(previous);
@@ -1298,6 +1392,7 @@ async function render() {
   if (!user) { login(); return; }
   if (!location.hash) history.replaceState(null, "", "#new");
   const route = location.hash.slice(1);
+  const followUp = route.startsWith("new?") && new URLSearchParams(route.slice(4)).get("followup");
   const isReport = route.startsWith("report/");
   const isCase = route.startsWith("case/") || isReport;
   const historyPage = route === "dashboard" || route === "archive";
@@ -1305,13 +1400,15 @@ async function render() {
   byId("crumb").textContent = historyPage ? "历史记录" : queue ? worklists[route].title : isReport ? "复核报告" : isCase ? "阅片工作台" : route === "manual" ? "手动登记" : "新建检查";
   selectNav(historyPage ? "dashboard" : queue ? route : isCase ? "" : "new");
   if (route === "manual") { manualVisit(); return; }
-  if (!historyPage && !isCase && !queue) { createVisit(); return; }
+  if (!historyPage && !isCase && !queue && !followUp) { createVisit(); return; }
   page.innerHTML = '<p class="sub">正在读取病例…</p>';
   page.setAttribute("aria-busy","true");
   try {
-    const result = await api(historyPage || queue ? "./api/cases" : casePath(decodeURIComponent(route.slice(route.indexOf("/")+1))) + "?include_signed_evidence=true");
+    const result = await api(followUp ? casePath(followUp) : historyPage || queue ? "./api/cases"
+      : casePath(decodeURIComponent(route.slice(route.indexOf("/")+1))) + "?include_signed_evidence=true");
     if (ticket !== revision) return;
-    if (historyPage) archive(result);
+    if (followUp) createVisit(result);
+    else if (historyPage) archive(result);
     else if (queue) worklist(route, result);
     else if (isReport) reportPage(result);
     else detail(result);

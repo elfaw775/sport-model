@@ -44,23 +44,35 @@ const shapeLabel = a => a.kind === "rectangle" ? "矩形" : a.points.length === 
 
 // Reuse the original image resource. The thumbnail stays in source space even
 // when a clinician rotates, mirrors or changes the tones of the main film.
-function candidateCards(image, boxes) {
+// Detector right/bottom edges may reach the image boundary. Manual vertices
+// must stay inside the original, regardless of the active display transform.
+export function candidatePoints(image, box) {
+  if (!box || ![box.x1,box.y1,box.x2,box.y2,image.width,image.height].every(Number.isFinite)) return null;
+  const crop = (x,y) => ({x:Math.max(0,Math.min(image.width-.001,x)), y:Math.max(0,Math.min(image.height-.001,y))});
+  const a = crop(box.x1,box.y1), b = crop(box.x2,box.y2);
+  return a.x < b.x && a.y < b.y ? [a,b] : null;
+}
+
+function candidateCards(image, result, locked) {
+  const boxes = result?.detections;
   if (!boxes?.length) return "";
   const iw = Number(image.width), ih = Number(image.height);
   return `<div class="cand-list" role="group" aria-label="AI 候选区域">${boxes.map((box,i) => {
+    if (!candidatePoints(image,box)) return `<small>AI 候选 ${sequence(i)} · 无有效坐标</small>`;
     const x1 = Number(box.x1), y1 = Number(box.y1), x2 = Number(box.x2), y2 = Number(box.y2);
     const bw = x2 - x1, bh = y2 - y1;
     const vx = Math.max(0, x1 - .22*bw), vy = Math.max(0, y1 - .22*bh);
     const vw = Math.min(iw, x2 + .22*bw) - vx, vh = Math.min(ih, y2 + .22*bh) - vy;
     const from = `${Math.round(x1)},${Math.round(y1)}`, to = `${Math.round(x2)},${Math.round(y2)}`;
-    return `<button type="button" class="cand-card" data-candidate="${i}" title="在原片上查看候选 ${sequence(i)}">
+    return `<div class="cand-item"><button type="button" class="cand-card" data-candidate="${i}" title="在原片上查看候选 ${sequence(i)}">
       <span class="cand-crop" aria-hidden="true"><svg viewBox="${vx} ${vy} ${vw} ${vh}" preserveAspectRatio="xMidYMid meet">
         <image href="${escape(image.url)}" width="${iw}" height="${ih}"/>
         <rect x="${x1}" y="${y1}" width="${bw}" height="${bh}" vector-effect="non-scaling-stroke"/>
       </svg></span>
       <span class="cand-data"><b>AI 候选 ${sequence(i)}</b><span>分值 ${Number(box.score).toFixed(3)}</span>
         <small class="mono">${from} → ${to}</small></span>
-    </button>`;
+    </button>${locked || !result.model ? "" : `<button type="button" class="cand-adopt" data-adopt-candidate="${i}"
+      aria-label="用此框标注 · 候选 ${sequence(i)}">用此框标注</button>`}</div>`;
   }).join("")}</div>`;
 }
 
@@ -90,7 +102,7 @@ export function mountViewer(container, record, {api, onUpload, onReport, reviewB
   const views = new Map();
   let active = "left", compare = false, tool = "pan", showBoxes = true, pending = false;
   let points = [], drag = null, rectangleStart = null, preview = null;
-  let draftId = null, editRevision = 0, showAnnotations = true, originalOnly = false;
+  let draftId = null, draftAssist = null, editRevision = 0, showAnnotations = true, originalOnly = false;
   let probe = null;
   // Undo follows click order. Renaming an existing polygon keeps its saved boundary.
   function draftBoundary() {
@@ -261,7 +273,7 @@ export function mountViewer(container, record, {api, onUpload, onReport, reviewB
     const boxes = filmAnalysis(record, image)?.detections || [];
     const boxLayer = stage.querySelector(".detection-boxes");
     boxLayer.style.display = showBoxes ? "" : "none";
-    boxLayer.innerHTML = boxes.map((box,i) => `<rect data-candidate="${i}" x="${Number(box.x1)}" y="${Number(box.y1)}" width="${Number(box.x2)-Number(box.x1)}" height="${Number(box.y2)-Number(box.y1)}"><title>AI 候选 ${sequence(i)} · 定位分数 ${Number(box.score).toFixed(3)}</title></rect>`).join("");
+    boxLayer.innerHTML = boxes.map((box,i) => !candidatePoints(image,box) ? "" : `<rect data-candidate="${i}" x="${Number(box.x1)}" y="${Number(box.y1)}" width="${Number(box.x2)-Number(box.x1)}" height="${Number(box.y2)-Number(box.y1)}"><title>AI 候选 ${sequence(i)} · 定位分数 ${Number(box.score).toFixed(3)}</title></rect>`).join("");
     const drawing = annotationTool(tool) && pane === active;
     const draft = !drawing && pane === active && points.length ? [{points, draft:true}] : [];
     const annotations = showAnnotations ? image.annotations || [] : [];
@@ -280,7 +292,7 @@ export function mountViewer(container, record, {api, onUpload, onReport, reviewB
       const anchor = m.points[1];
       return `<span class="mark-label" data-x="${Number(anchor.x)}" data-y="${Number(anchor.y)}">${sequence(i)} · ${Number(m.value).toFixed(1)} ${escape(m.unit)}</span>`;
     });
-    const tags = showBoxes ? boxes.map((box,i) => `<span class="box-label" data-candidate="${i}" data-x="${Number(box.x1)}" data-y="${Number(box.y1)}" data-x2="${Number(box.x2)}" data-y2="${Number(box.y2)}">AI 候选 ${sequence(i)}</span>`) : [];
+    const tags = showBoxes ? boxes.map((box,i) => !candidatePoints(image,box) ? "" : `<span class="box-label" data-candidate="${i}" data-x="${Number(box.x1)}" data-y="${Number(box.y1)}" data-x2="${Number(box.x2)}" data-y2="${Number(box.y2)}">AI 候选 ${sequence(i)}</span>`) : [];
     const manual = annotations.map(a => {
       const xs = a.points.map(p => p.x), ys = a.points.map(p => p.y);
       return `<span class="manual-label" data-x="${Math.min(...xs)}" data-y="${Math.min(...ys)}" data-x2="${Math.max(...xs)}" data-y2="${Math.max(...ys)}">人工标注 · ${escape(a.label)}</span>`;
@@ -303,13 +315,14 @@ export function mountViewer(container, record, {api, onUpload, onReport, reviewB
       ${readonly() ? "" : '<button type="submit" class="metadata-save">保存影像信息</button>'}</form>
       ${image.metadata_reviewer ? `<small class="metadata-by">核对人 · ${escape(image.metadata_reviewer)}</small>` : ""}
       ${boxesVisible ? `<label class="overlay-switch" title="显示 AI 候选框 (B)"><input type="checkbox" aria-keyshortcuts="B" id="viewer-boxes" ${showBoxes ? "checked" : ""}> 显示 AI 候选框${compare ? "（双片）" : result?.detections?.length ? ` <b>${result.detections.length}</b>` : ""}</label>` : ""}
-      ${candidateCards(image, result?.detections)}`;
+      ${candidateCards(image, result, readonly())}`;
     const saved = image.measurements || [];
     const annotations = image.annotations || [];
     find(".inspector-annotations").innerHTML = `<div class="viewer-section-title"><h2>人工标注</h2><span class="film-count">${annotations.length}</span></div>
       ${annotations.length ? `<label class="overlay-switch"><input id="annotation-layer" type="checkbox" ${showAnnotations ? "checked" : ""}> 显示人工标注</label>
         <ul class="annotation-list">${annotations.map(a=>`<li data-annotation-id="${escape(a.id)}"><strong>${escape(a.label)}</strong>
           <small>${shapeLabel(a)} · ${escape(a.updated_by)}</small>
+          ${a.ai_assist ? `<small class="assist-note">AI 辅助起稿 · 候选 ${sequence(a.ai_assist.candidate_index-1)}</small>` : ""}
           ${readonly() ? "" : `<div><button type="button" data-rename="${escape(a.id)}">修改名称</button><button type="button" data-delete-annotation="${escape(a.id)}">删除</button></div>`}</li>`).join("")}</ul>
         <a class="annotation-export" id="annotation-export" download href="${rootPath}${encodeURIComponent(image.id)}/annotations.png">导出标注 PNG</a>` :
         `<p class="measure-empty">${readonly() ? "本片无人工标注" : "选择矩形或四点四边形，在本片上标记关注区域。"}</p>`}`;
@@ -318,12 +331,12 @@ export function mountViewer(container, record, {api, onUpload, onReport, reviewB
         <b>${Number(m.value).toFixed(1)} ${escape(m.unit)}</b><small>${escape(m.created_by)}</small></div>${readonly() ? "" : `<button type="button" data-remove-measurement="${escape(m.id)}" aria-label="删除测量 ${i+1}" title="删除此测量">${icon("remove")}</button>`}</div>`).join("") || '<p class="measure-empty">本片暂无测量</p>'}</div>
       <p class="measure-unit">像素间距未标定，距离以 px 显示。</p><button id="viewer-cancel" type="button" hidden>取消本次测量</button>`;
   }
-  const annotationStarted = () => annotationTool(tool) && Boolean(points.length || editRevision || find("#viewer-annotation-form").elements.label.value.trim());
+  const annotationStarted = () => annotationTool(tool) && Boolean(points.length || editRevision || draftAssist || find("#viewer-annotation-form").elements.label.value.trim());
   function syncTools() {
     const view = state(active);
     const drawing = annotationTool(tool), draftActive = annotationStarted();
     const busy = Boolean(pending || draftActive || points.length);
-    for (const card of viewer.querySelectorAll(".cand-card")) card.disabled = busy;
+    for (const card of viewer.querySelectorAll(".cand-card,.cand-adopt")) card.disabled = busy;
     if (reviewButton) reviewButton.disabled = busy;
     if (resultsHost) for (const button of resultsHost.children) button.disabled = busy;
     const form = find("#viewer-annotation-form");
@@ -376,13 +389,14 @@ export function mountViewer(container, record, {api, onUpload, onReport, reviewB
     return Boolean(draftActive);
   }
   function clearDraft() {
-    points = [];draftId = null;editRevision = 0;rectangleStart = preview = null;
+    points = [];draftId = null;draftAssist = null;editRevision = 0;rectangleStart = preview = null;
     find("#viewer-annotation-form").elements.label.value = "";
   }
   function startAnnotation(kind, annotation) {
     clearDraft();tool = kind;showAnnotations = true;originalOnly = false;
     draftId = annotation?.id || crypto.randomUUID();
     editRevision = annotation?.revision || 0;
+    draftAssist = editRevision ? null : annotation?.ai_assist;
     points = annotation ? [...annotation.points] : [];
     find("#viewer-annotation-form").elements.label.value = annotation?.label || "";
     redraw();feedback("");
@@ -623,6 +637,17 @@ export function mountViewer(container, record, {api, onUpload, onReport, reviewB
     if (button.id === "viewer-report") return onReport?.(record);
     if (button.dataset.view) return changeView(button.dataset.view);
     if (pending) return;
+    if (button.hasAttribute("data-adopt-candidate")) {
+      if (readonly() || annotationStarted() || points.length || rectangleStart || drag) return;
+      const index = Number(button.dataset.adoptCandidate), image = currentImage();
+      const result = filmAnalysis(record,image);
+      const boundary = candidatePoints(image,result?.detections?.[index]);
+      if (!boundary || !result.model) return;
+      startAnnotation("rectangle", {points:boundary, label:`可疑骨折（候选 ${sequence(index)}）`,
+        ai_assist:{candidate_index:index+1, model:result.model}});
+      feedback("AI 辅助起稿，请核对区域与名称后保存。");
+      return;
+    }
     if (button.classList.contains("cand-card")) {
       if (!showBoxes || originalOnly) {
         showBoxes = true;
@@ -644,7 +669,7 @@ export function mountViewer(container, record, {api, onUpload, onReport, reviewB
       clearDraft();tool = "pan";redraw();feedback("");return;
     }
     if (button.id === "undo-vertex") {
-      points.pop();preview = null;drawOverlays(active);syncTools();return;
+      points.pop();if (!points.length) draftAssist = null;preview = null;drawOverlays(active);syncTools();return;
     }
     if (button.dataset.rename) {
       const a = currentImage().annotations.find(a=>a.id === button.dataset.rename);
@@ -704,7 +729,9 @@ export function mountViewer(container, record, {api, onUpload, onReport, reviewB
       if (!boundary || (tool === "rectangle" && boundary.length !== 2)) {
         feedback(tool === "polygon" ? "请选满四个顶点，围成有效的四边形。" : "请选取矩形的两个对角。",true);return;
       }
-      if (await write(rootPath + encodeURIComponent(image.id) + "/annotations/" + draftId,"PUT",{kind:tool,label,points:boundary,revision:editRevision})) {
+      const body = {kind:tool,label,points:boundary,revision:editRevision};
+      if (draftAssist) body.ai_assist = draftAssist;
+      if (await write(rootPath + encodeURIComponent(image.id) + "/annotations/" + draftId,"PUT",body)) {
         tool = "pan";clearDraft();redraw();
       }
       return;

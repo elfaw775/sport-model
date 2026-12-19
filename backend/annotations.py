@@ -11,12 +11,19 @@ class ImagePoint(BaseModel):
     y: float = Field(ge=0, allow_inf_nan=False, strict=True)
 
 
+class AIAssist(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    candidate_index: int = Field(ge=1, strict=True)
+    model: str = Field(min_length=1)
+
+
 class AnnotationEdit(BaseModel):
     model_config = ConfigDict(extra="forbid")
     kind: Literal["rectangle", "polygon"]
     points: list[ImagePoint] = Field(min_length=2, max_length=32)
     label: str = Field(min_length=1, max_length=80)
     revision: int = Field(strict=True, ge=0, le=2**63-2)
+    ai_assist: AIAssist | None = None
 
     def geometry(self, width, height, original=None):
         pts = [(p.x, p.y) for p in self.points]
@@ -92,6 +99,20 @@ def prepare(database):
         deleted INTEGER NOT NULL DEFAULT 0, created_by TEXT NOT NULL, created_at TEXT NOT NULL,
         updated_by TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY(case_number,position,id),
         FOREIGN KEY(case_number,position) REFERENCES case_images(case_number,position) ON DELETE CASCADE)""")
+    columns = {row["name"] for row in database.execute("PRAGMA table_info(image_annotations)")}
+    for name, kind in (("assist_source", "TEXT"), ("assist_model", "TEXT"), ("assist_index", "INTEGER")):
+        if name not in columns:
+            database.execute(f"ALTER TABLE image_annotations ADD COLUMN {name} {kind}")
+
+
+def validate_assist(edit, result):
+    aid = edit.ai_assist
+    if (not aid or edit.revision or edit.kind != "rectangle" or not result or
+            aid.model != result.get("model") or aid.candidate_index > len(result["detections"])):
+        raise HTTPException(422, "请从本片已保存的 AI 候选区域起稿，标注来源不可更改")
+    box = result["detections"][aid.candidate_index - 1]
+    if not all(axis in box for axis in ("x1", "x2", "y1", "y2")) or box["x1"] >= box["x2"] or box["y1"] >= box["y2"]:
+        raise HTTPException(422, "此候选区域缺少有效坐标")
 
 
 def save(database, key, edit, image, actor, now):
@@ -101,14 +122,17 @@ def save(database, key, edit, image, actor, now):
     original = row["points"] if row is not None and row["kind"] == "polygon" else None
     shape = edit.geometry(image["width"], image["height"], original)
     fields = (edit.kind, edit.label.strip(), shape)
+    aid = edit.ai_assist
+    origin = ("ai", aid.model, aid.candidate_index) if aid else (None, None, None)
     if row is None and edit.revision == 0:
         database.execute("""INSERT INTO image_annotations(case_number,position,id,kind,label,points,revision,
-            created_by,created_at,updated_by,updated_at) VALUES (?,?,?,?,?,?,1,?,?,?,?)""",
-            (*key, *fields, actor, now, actor, now))
+            created_by,created_at,updated_by,updated_at,assist_source,assist_model,assist_index)
+            VALUES (?,?,?,?,?,?,1,?,?,?,?,?,?,?)""", (*key, *fields, actor, now, actor, now, *origin))
     elif row is None or row["deleted"]:
         raise HTTPException(409, "标注已移除或不存在，请刷新影像")
     elif (row["revision"] - 1 == edit.revision and row["updated_by"] == actor
-          and fields == (row["kind"], row["label"], row["points"])):
+          and fields == (row["kind"], row["label"], row["points"])
+          and (edit.revision or origin == (row["assist_source"], row["assist_model"], row["assist_index"]))):
         return
     elif row["revision"] != edit.revision:
         raise HTTPException(409, "标注已被更新，请刷新影像后核对")

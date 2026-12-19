@@ -177,6 +177,15 @@ body.case-reading .study-viewer :is(.film-card, .add-film, .view-toolbar button,
 .inspector-info .overlay-switch { margin-top:14px; border-top:1px solid var(--rule); padding-top:14px; }
 .inspector-info { min-width:0; }
 .cand-list { display:grid; gap:6px; grid-template-columns:minmax(0,1fr); }
+.cand-item { display:grid; min-width:0; grid-template-columns:minmax(0,1fr); }
+.study-viewer .cand-item:has(.cand-adopt) .cand-card { border-bottom-left-radius:0; border-bottom-right-radius:0; }
+.study-viewer .cand-adopt {
+  min-height:30px; border:1px solid #bfc8bb; border-top:0; border-radius:0 0 4px 4px;
+  background:#e5ece4; color:#164133; font-size:12px; font-weight:650;
+}
+.study-viewer .cand-adopt:enabled:is(:hover,:focus-visible) { color:#fff; background:#1a4235; }
+.study-viewer .annotation-list .assist-note { grid-column:1/-1; color:#795014; }
+@media (max-width:560px) { .study-viewer .cand-adopt { min-height:44px; } }
 .study-viewer .cand-card {
   display:grid; grid-template-columns:52px minmax(0,1fr); gap:10px; align-items:center;
   min-width:0; padding:5px; text-align:left; color:#192925; background:#f1eee5;

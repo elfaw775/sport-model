@@ -1,5 +1,6 @@
 import {analysisFor, caseSlot} from "./analysis.js";
 import {largestQuadrilateral} from "./static/polygon.js";
+const verdicts = {fracture_seen:"见骨折", no_fracture:"未见骨折", uncertain:"不确定"};
 // Synchronous edits run inside the case store's IndexedDB write transaction.
 function fail(status, message) {
   throw Object.assign(new Error(message), {status});
@@ -38,7 +39,7 @@ function shapePoints(image, {kind, points}, original) {
   return ring;
 }
 
-function editAnnotation(image, id, method, body, query, actor, now) {
+function editAnnotation(image, id, method, body, query, actor, now, result) {
   if (!/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id)) fail(422, "标注编号无效。");
   const original = image.annotations.find(a => a.id === id);
   const removed = image.removed_annotations?.[id];
@@ -54,16 +55,29 @@ function editAnnotation(image, id, method, body, query, actor, now) {
     return true;
   }
   const {kind, revision} = body;
+  let assist;
+  if (Object.hasOwn(body,"ai_assist")) {
+    const aid = body.ai_assist, index = aid?.candidate_index;
+    const box = Number.isSafeInteger(index) && index > 0 && result?.detections?.[index-1];
+    if (revision !== 0 || kind !== "rectangle" || !box || !result.model || aid.model !== result.model ||
+        Object.keys(aid).length !== 2 || ![box.x1,box.y1,box.x2,box.y2].every(Number.isFinite) ||
+        box.x1 >= box.x2 || box.y1 >= box.y2) {
+      fail(422,"请从本片已保存的 AI 候选区域起稿，标注来源不可更改。");
+    }
+    assist = {candidate_index:index, model:result.model};
+  }
   const label = textField(body.label, 80), points = shapePoints(image, body, original);
   if (!label || !Number.isSafeInteger(revision) || revision < 0) fail(422, "请填写标注名称和有效的版本号。");
   if (removed || (!original && revision !== 0)) fail(409, "标注已移除或不存在，请刷新影像。");
-  const same = original?.kind === kind && original.label === label && JSON.stringify(original.points) === JSON.stringify(points);
+  const same = original?.kind === kind && original.label === label && JSON.stringify(original.points) === JSON.stringify(points)
+    && (revision !== 0 || (original.ai_assist?.candidate_index === assist?.candidate_index && original.ai_assist?.model === assist?.model));
   if (original && original.revision !== revision) {
     if (same && original.revision === revision + 1 && original.updated_by === actor) return false;
     fail(409, "标注已被更新，请刷新影像后核对。");
   }
   if (same) return false;
   const changes = {kind, label, points, revision:revision + 1, updated_by:actor, updated_at:now};
+  if (assist) changes.ai_assist = assist;
   if (original) Object.assign(original, changes);
   else image.annotations.push({id, source:"manual", created_by:actor, created_at:now, ...changes});
   return true;
@@ -96,20 +110,28 @@ function writeReport(record, body, sign, actor, now, publicCase) {
   }
   const legacy = sign && Object.hasOwn(body, "note");
   const report = record.report;
-  const findings = legacy ? "" : textField(body.findings, 4000);
-  const conclusion = textField(legacy ? body.note : body.conclusion, 2000);
-  if (report.revision !== (legacy ? 0 : body.revision)) fail(409, "报告已更新，请重新读取病例后核对。");
-  const empty = !findings && !conclusion;
-  if (empty && !(sign && body.empty_review_confirmed === true)) {
-    fail(422, sign ? "复核内容为空，请再次确认留空提交。" : "请填写影像所见或人工结论。");
+  const verdict = Object.hasOwn(body,"verdict") ? body.verdict : report.verdict ?? null;
+  if ((legacy && Object.hasOwn(body,"verdict")) ||
+      (verdict !== null && (typeof verdict !== "string" || !Object.hasOwn(verdicts,verdict)))) {
+    fail(422,"目标判定无效。");
   }
-  if (empty || findings !== report.findings || conclusion !== report.conclusion) {
+  if (!legacy && !["findings","conclusion","verdict"].some(key => Object.hasOwn(body,key))) fail(422,"请提供复核内容");
+  const findings = legacy ? "" : Object.hasOwn(body,"findings") ? textField(body.findings,4000) : report.findings;
+  const conclusion = legacy ? textField(body.note,2000)
+    : Object.hasOwn(body,"conclusion") ? textField(body.conclusion,2000) : report.conclusion;
+  if (report.revision !== (legacy ? 0 : body.revision)) fail(409, "报告已更新，请重新读取病例后核对。");
+  const empty = !findings && !conclusion && !verdict;
+  if (empty && !(sign && body.empty_review_confirmed === true)) {
+    fail(422, sign ? "复核内容为空，请再次确认留空提交。" : "请填写目标判定、影像所见或人工结论。");
+  }
+  if (empty || findings !== report.findings || conclusion !== report.conclusion || verdict !== (report.verdict ?? null)) {
     record.report = {findings, conclusion, author:actor, updated_at:now, revision:report.revision+1};
+    if (verdict) record.report.verdict = verdict;
   }
   if (sign) {
     Object.assign(record, {status:"reviewed", review_note:conclusion, reviewed_at:now, reviewer:actor, empty_review_confirmed:empty});
     const source = publicCase(record);
-    const keys = ["id","slot_id","horse_name","comment","created_by","created_at","images","report","screening","detections",
+    const keys = ["id","slot_id","horse_id","horse_code","horse_name","comment","created_by","created_at","images","report","screening","detections",
       "model","threshold","analyzed_at","reviewer","reviewed_at","empty_review_confirmed"];
     record.signed_evidence = structuredClone(Object.fromEntries(keys.map(key => [key,source[key]])));
     for (const image of record.signed_evidence.images) delete image.url;
@@ -140,7 +162,7 @@ export function editReview(record, parts, method, body, query, user, publicCase)
     if (index === -1) fail(404, "未找到此影像的测量记录。");
     image.measurements.splice(index,1);
   } else if (action === "annotations" && parts.length === 4 && ["PUT","DELETE"].includes(method)) {
-    if (!editAnnotation(image, mark, method, body, query, actor, now)) return;
+    if (!editAnnotation(image, mark, method, body, query, actor, now, analysisFor(record,image))) return;
     record.annotation_revision++;
   } else fail(404, "未找到此阅片操作。");
   record.evidence_revision++;
@@ -182,7 +204,8 @@ function reportDocument(record) {
     filmAnalysis(analysisFor(data, im)) +
     im.annotations.map((mark,n) => field("人工标注 " + (n+1), mark.label + " · " +
       (mark.kind === "rectangle" ? "矩形" : mark.points.length === 4 ? "四边形" : "多边形") +
-      " · " + coords(mark.points) + " px · " + mark.updated_by)).join("") +
+      " · " + coords(mark.points) + " px · " + mark.updated_by +
+      (mark.ai_assist ? " · AI 辅助起稿 · 候选 " + String(mark.ai_assist.candidate_index).padStart(2,"0") + " · " + mark.ai_assist.model : ""))).join("") +
     im.measurements.map((m,n) => field("人工测量 " + (n+1), (m.kind === "angle" ? "角度" : "距离") + " · " + m.value.toFixed(2) +
       " " + m.unit + " · " + coords(m.points) + " px · " + m.created_by)).join("") + '</section>').join("");
   return '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
@@ -192,6 +215,7 @@ function reportDocument(record) {
     field("病例编号",data.id) + '</header><h2>' + escape(data.horse_name) + '</h2>' +
     field("资料来源",record.signed_evidence ? "签署时保存的病例资料" : "历史报告 · 按现存病例资料整理") +
     field("登记时间",data.created_at) + field("就诊备注",data.comment) + '<h2>人工复核</h2>' +
+    (data.report.verdict ? field("目标判定",verdicts[data.report.verdict]) : "") +
     field("影像所见",data.report.findings) + field("复核结论",data.report.conclusion) +
     (data.empty_review_confirmed ? '<p>复核人已二次确认两项留空。</p>' : '') +
     field("复核人",data.reviewer) + field("签署时间",data.reviewed_at) + '<h2>检查影像与阅片记录</h2>' +

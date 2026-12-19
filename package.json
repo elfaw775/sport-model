@@ -25,6 +25,7 @@
     "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "fake-indexeddb": "6.2.4",
     "puppeteer-core": "^25.16.0",
     "typescript": "^5"
   }
