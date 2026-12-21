@@ -64,8 +64,12 @@ echo "==> Python: $($PYTHON_BIN --version)"
 if [ ! -x "$VENV/bin/python" ]; then
   run_as_user "$PYTHON_BIN" -m venv "$VENV"
 fi
-run_as_user "$VENV/bin/python" -m pip install --upgrade pip >/dev/null
-run_as_user "$VENV/bin/python" -m pip install -r "$REPO_DIR/backend/requirements.txt"
+PIP_MIRROR="${PIP_INDEX_URL:-https://mirrors.aliyun.com/pypi/simple/}"
+run_as_user "$VENV/bin/python" -m pip install --upgrade pip -i "$PIP_MIRROR" >/dev/null || true
+if ! run_as_user "$VENV/bin/python" -m pip install -i "$PIP_MIRROR" -r "$REPO_DIR/backend/requirements.txt"; then
+  echo "==> 镜像源安装失败，改用默认 PyPI 重试…"
+  run_as_user "$VENV/bin/python" -m pip install -r "$REPO_DIR/backend/requirements.txt"
+fi
 echo "==> 依赖安装完成"
 
 # 3) 团队数据目录
