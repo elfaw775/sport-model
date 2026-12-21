@@ -5,6 +5,7 @@ import { mountViewer } from "./viewer.js";
 import { mountArchiveImages } from "./archive-images.js";
 import { modelPicker, caseSlotId } from "./model-picker.js";
 import { bindSummary, filmAnalysis, reportResults, resultStrip, reviewResultKeys, reviewResultLabels, signalText } from "./study-results.js";
+import { mountSnowrun } from "./snowrun.js";
 
 const page = document.querySelector("#page");
 const browserDemo = document.documentElement.dataset.storage === "browser";
@@ -22,6 +23,7 @@ let revision = 0;
 let noticeTimer;
 let loginOptions = {};
 let unmountViewer;
+let unmountSnowrun;
 
 const catalog = browserDemo ? await (await import("../detectors.js")).getCatalog()
   : await api("./api/model-catalog").catch(() => null);
@@ -184,33 +186,44 @@ function login() {
       members.map(([account,name]) => '<option value="' + escapeHTML(account) + '">' + escapeHTML(name) + ' · ' + escapeHTML(account) + '</option>').join("") + '</select>'
     : '<input name="username" autocomplete="username" required placeholder="请输入账号">';
   page.innerHTML = `<div class="login-grid">
-    <section class="login-film">
-      <winter-paddock variant="cover"></winter-paddock>
-      <div class="cover-title">
-        <span lang="en">EQUIVISION<span class="dot">.</span></span>
+    <section class="login-film login-film--snowrun">
+      <section id="scene" aria-label="雪坡奔马">
+       <div class="world" aria-hidden="true">
+        <canvas id="valley"></canvas>
+        <canvas id="pines"></canvas>
+        <canvas id="powder"></canvas>
+        <div id="track">
+         <div id="shade"></div>
+         <canvas id="hurdle" hidden width="300" height="240"></canvas>
+         <canvas id="art"></canvas>
+         <canvas id="frontGate" hidden width="300" height="240"></canvas>
+         <canvas id="puff" width="320" height="160"></canvas>
+        </div>
+       </div>
+
+       <div class="mast">
+        <div class="brand"><svg class="logo"><use href="#emblem"/></svg>EQUIVISION<span>.</span></div>
+       </div>
+       <header class="intro">
         <h1>运动马影像工作台</h1>
-        <p>球节 X 线影像筛查与骨折定位</p>
-      </div>
-      <figure class="login-cross-film" aria-label="公开示例 18 号球节正位 X 线片">
-        <svg class="radiograph xr" viewBox="0 0 257 462" preserveAspectRatio="xMidYMid meet" role="img" aria-label="公开示例 18 号球节正位 X 线原片">
-          <image href="./samples/XR-018.jpg" width="257" height="462"/>
-          <g class="ov-ref" aria-hidden="true"></g>
-          <g class="ov-ai" aria-hidden="true"></g>
-        </svg>
-        <figcaption class="login-film-bar">
-          <div class="login-film-caption">
-            <span class="mono">XR-018<span> · 预计算</span></span>
-            <span class="login-layer-hint">读取中…</span>
-          </div>
-          <div class="login-film-toggles" role="group" aria-label="示例图层开关" hidden>
-            <button type="button" class="login-tog ai" data-layer="ai" aria-pressed="false"><i aria-hidden="true"></i>AI<span>候选</span><b></b></button>
-            <button type="button" class="login-tog ref" data-layer="ref" aria-pressed="false"><i aria-hidden="true"></i>参考<b></b></button>
-          </div>
-        </figcaption>
-      </figure>
-      <div class="login-night-foot">
-        <a class="login-example-link" href="./static/examples.html">快速展示 · 2 份预计算报告 ${icon("arrow")}</a>
-      </div>
+        <p class="tagline">球节 X 线影像筛查与骨折定位</p>
+       </header>
+       <div class="tools">
+        <button id="jump" type="button" aria-keyshortcuts="Space ArrowUp" aria-label="让黑马跳跃">
+         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18Q12 -7 21 16M15 13l6 3 1-6"/></svg>
+         <span class="keys">空格跳跃</span><span class="tap">点按跳跃</span>
+        </button>
+        <button id="settings" aria-expanded="false" aria-controls="options" aria-label="动效设置" title="动效设置"><svg><use href="#tune"/></svg></button>
+        <div hidden id="options">
+         <button id="motion" aria-label="暂停动画"><svg><use href="#pause"/></svg><span>暂停动画</span></button>
+         <button id="again"><svg><use href="#restart"/></svg>重播开场</button>
+         <button id="full" aria-label="沉浸模式"><svg><use href="#expand"/></svg><span>沉浸模式</span></button>
+         <label for="speed">播放速度 <output id="rate">1.0×</output></label>
+         <input type="range" id="speed" min="0.4" max="2" step=".1" value="1">
+        </div>
+       </div>
+
+      </section>
     </section>
     <section class="card login-card">
       <p class="paper-kicker mono">EQUIVISION · RESEARCH WORKBENCH</p>
@@ -220,54 +233,14 @@ function login() {
       <p class="sub">${browserDemo ? "病例保存在本机浏览器，演示账号共享记录。" : "复核报告将使用登录成员姓名签署。"}</p>
       <form id="login-form"><label>账号${usernameField}</label><label>密码<input name="password" type="password" autocomplete="current-password" required placeholder="请输入密码"></label><p class="error" role="alert" hidden></p><button class="${browserDemo ? "outline" : "primary"} wide" type="submit">登录工作台 ${icon("arrow")}</button></form>
       ${members.length ? '<p class="credentials">团队试用密码：小写拼音账号后加 <code>sportsHorse</code>，注意大写 H。<br>' + (browserDemo ? '<a href="./legacy/">查看旧版检测记录</a>' : '四位成员共享就诊记录，复核按登录姓名署名。') + '</p>' : ''}
-    </section></div>`;
-  const crossFilm = page.querySelector(".login-cross-film");
-  const svgImage = crossFilm?.querySelector("image");
-  if (crossFilm && svgImage) {
-    svgImage.addEventListener("error", () => {
-      if (ticket === revision && crossFilm.isConnected) crossFilm.hidden = true;
-    }, {once:true});
-    const controls = crossFilm.querySelector(".login-film-toggles");
-    const hint = crossFilm.querySelector(".login-layer-hint");
-    const setLayer = (button, enabled) => {
-      crossFilm.classList.toggle("show-" + button.dataset.layer, enabled);
-      button.setAttribute("aria-pressed", String(enabled));
-      const name = button.dataset.layer === "ai" ? "AI 候选框" : "数据集参考框";
-      button.title = "点击切换框 · " + (enabled ? "隐藏" : "显示") + name;
-    };
-    fetch(new URL("./example-reports.json", import.meta.url))
-      .then(response => response.ok ? response.json() : null)
-      .then(items => {
-        if (ticket !== revision || !crossFilm.isConnected) return;
-        const sample = Array.isArray(items) && items.find(item => String(item.id) === "18" || item.public_filename === "XR-018.jpg");
-        if (!sample?.detections?.length || !sample.reference_boxes?.length) {
-          hint.textContent = "框不可用";
-          return;
-        }
-        const svg = crossFilm.querySelector("svg.xr");
-        const w = Number(sample.width) || 257, h = Number(sample.height) || 462;
-        svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
-        svgImage.setAttribute("width", String(w));
-        svgImage.setAttribute("height", String(h));
-        for (const [layer, boxes, name] of [["ai", sample.detections, "AI 候选框"], ["ref", sample.reference_boxes, "数据集参考框"]]) {
-          crossFilm.querySelector(".ov-" + layer).innerHTML = boxes.map(box => {
-            const x = Number(box.x1), y = Number(box.y1), bw = Number(box.x2) - x, bh = Number(box.y2) - y;
-            return `<rect x="${x}" y="${y}" width="${bw}" height="${bh}"/>`;
-          }).join("");
-          const button = controls.querySelector("." + layer);
-          button.querySelector("b").textContent = boxes.length;
-          button.setAttribute("aria-label", name + " " + boxes.length);
-          setLayer(button, true);
-        }
-        hint.textContent = "点击切换框";
-        controls.hidden = false;
-      })
-      .catch(() => { hint.textContent = "框不可用"; });
-    controls.addEventListener("click", event => {
-      const btn = event.target.closest(".login-tog");
-      if (btn) setLayer(btn, btn.getAttribute("aria-pressed") !== "true");
-    });
-  }
+      <p class="login-example-line"><a class="login-example-link" href="./static/examples.html">快速展示 · 2 份预计算报告 ${icon("arrow")}</a></p>
+    </section></div>
+    <div id="curtain" hidden aria-label="正在载入影像工作台" role="status">
+  <div id="dusk"></div>
+  <canvas id="passage" width="1" height="1" aria-hidden="true"></canvas>
+  <div id="type">EQUIVISION</div>
+</div>`;
+  unmountSnowrun = mountSnowrun();
   const signIn = async (route, options, active) => {
     await api(route,options);
     const identity = await api("./api/me");
@@ -1377,6 +1350,8 @@ async function render() {
   clearPreview();
   unmountViewer?.();
   unmountViewer = undefined;
+  unmountSnowrun?.();
+  unmountSnowrun = undefined;
   if(dialog.open) dialog.close();
   document.body.dataset.auth = user ? "in" : "out";
   document.body.classList.toggle("reading", !!user && /^#(?:case|report)\//.test(location.hash));

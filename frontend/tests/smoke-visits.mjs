@@ -33,42 +33,45 @@ async function startTestService() {
 }
 
 async function checkLoginHorse(page) {
-  const cover = 'winter-paddock[variant="cover"]';
-  await page.waitForFunction(selector => {
-    const layer = document.querySelector(selector)?.shadowRoot?.querySelector("canvas[data-horse]");
-    return layer?.width > 0 && layer.height > 0;
-  }, {}, cover);
-  const snapshot = () => page.$eval(cover, el => {
+  const cover = '.login-film--snowrun #scene';
+  await page.waitForSelector(cover, {visible:true});
+  await page.waitForFunction(() => {
+    const art = document.querySelector('#art'), valley = document.querySelector('#valley');
+    return art?.width > 0 && valley?.width > 0;
+  });
+  const snapshot = () => page.$eval('#art', el => {
     const canvas = document.createElement("canvas");
     canvas.width = 96;
     canvas.height = 72;
     const ctx = canvas.getContext("2d");
-    ctx.drawImage(el.shadowRoot.querySelector("canvas[data-horse]"), 0, 0, 96, 72);
+    ctx.drawImage(el, 0, 0, 96, 72);
     return ctx.getImageData(0, 0, 96, 72).data.some(value => value !== 0) && canvas.toDataURL();
   });
   const motion = async expected => {
     const first = await snapshot();
-    assert.ok(first, "The foreground of the login cover should be painted");
-    await delay(210);
-    assert.equal((await snapshot()) !== first, expected, "Unexpected cover animation state");
+    assert.ok(first, "The foreground of the login scene should be painted");
+    await delay(260);
+    assert.equal((await snapshot()) !== first, expected, "Unexpected login scene animation state");
   };
-  const pressed = () => page.$eval("#snow-toggle", el => el.getAttribute("aria-pressed"));
-  assert.equal(await pressed(), "true");
-  await page.click(".jump-trigger");
+  // The ~2.4s curtain opening plays on load and makes <main> inert while it runs.
+  await page.waitForFunction(() => document.querySelector('#curtain')?.hidden === true, null, {timeout: 15000});
   await motion(true);
-  await page.click("#snow-toggle");
-  assert.equal(await pressed(), "false");
+  await page.click("#jump");
+  await motion(true);
+  await page.click("#settings");
+  await page.click("#motion");
+  await delay(250);
   await motion(false);
-  await page.click("#snow-toggle");
+  await page.click("#motion");
   await motion(true);
+  await page.keyboard.press("Escape");
   try {
     await page.emulateMediaFeatures([{name:"prefers-reduced-motion", value:"reduce"}]);
-    await page.waitForSelector(".jump-trigger", {hidden:true});
+    await delay(150);
     await motion(false);
   } finally {
     await page.emulateMediaFeatures([]);
   }
-  await page.waitForSelector(".jump-trigger", {visible:true});
   await motion(true);
 }
 

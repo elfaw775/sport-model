@@ -24,7 +24,7 @@ flowchart TD
 
 | 要改什么 | 从这里开始 |
 | --- | --- |
-| 工作台与动效 | [共用界面](../frontend/static/app.js) · [阅片器](../frontend/static/viewer.js) · [逐片结果](../frontend/static/study-results.js) · [步态](../frontend/static/winter-gait.js) · [页顶冰晶](../frontend/static/frost.js) |
+| 工作台与动效 | [共用界面](../frontend/static/app.js) · [阅片器](../frontend/static/viewer.js) · [逐片结果](../frontend/static/study-results.js) · [步态](../frontend/static/winter-gait.js) · [页顶冰晶](../frontend/static/frost.js) · [登录雪坡开场](../frontend/static/snowrun.js) · [开场样式](../frontend/static/snowrun.css) |
 | 马匹与复查 | [马匹联想](../frontend/static/horse-picker.js) · [马匹档案与历史](../backend/horses.py) · [浏览器病例与 IndexedDB](../frontend/pages/cases.js) |
 | 标注、签署与导出 | [人工标注](../backend/annotations.py) · [报告导出](../backend/report_export.py) · [浏览器端复核与导出](../frontend/pages/review.js) |
 | 模型版本与检查项目 | [注册表](../backend/models/registry.py) · [筛查参数](../backend/models/dinov2-fetlock-84.json) · [选择器](../frontend/static/model-picker.js) |
