@@ -69,7 +69,7 @@ def test_blank_and_legacy_reports(team, tmp_path, monkeypatch):
     assert team.post(path + "/review", json={"note": ""}).status_code == 422
     assert team.get(path + "/report/download").status_code == 409
     assert team.post(path + "/review", json={"note": "", "empty_review_confirmed": True}).status_code == 200
-    assert "已二次确认两项留空" in team.get(path + "/report/download").text
+    assert "已二次确认留空提交" in team.get(path + "/report/download").text
 
     # Older workbenches kept the review and score without a signature snapshot or box coordinates.
     with sqlite3.connect(tmp_path / "cases.sqlite3") as db:

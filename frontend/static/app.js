@@ -1261,7 +1261,7 @@ function reportPage(record) {
   const priorFindings = report.findings || "";
   const priorConclusion = report.conclusion || (signed ? record.review_note : "") || "";
   const formBody = signed ? `<section class="signed-section">${verdictLabel(record) ? `<h3>目标判定</h3><p class="signed-verdict">${verdictLabel(record)}</p>` : ""}${record.empty_review_confirmed
-    ? '<p>复核人已确认留空提交，未填写人工所见或结论。</p>'
+    ? '<p>复核人已确认留空提交，未填写目标判定、影像所见或复核结论。</p>'
     : `<h3>影像所见</h3><p>${escape(priorFindings || "未填写")}</p><h3>复核结论</h3><p>${escape(priorConclusion || "未填写")}</p>`}
     <div class="report-signature">${icon("check")} ${escape(record.reviewer)} 已确认 <time>${escape(dateText(record.reviewed_at))}</time></div>
     ${record.signed_evidence ? "" : '<p class="dim">历史报告依据当前留存的病例资料整理。</p>'}

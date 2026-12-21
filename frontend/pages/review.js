@@ -217,7 +217,7 @@ function reportDocument(record) {
     field("登记时间",data.created_at) + field("就诊备注",data.comment) + '<h2>人工复核</h2>' +
     (data.report.verdict ? field("目标判定",verdicts[data.report.verdict]) : "") +
     field("影像所见",data.report.findings) + field("复核结论",data.report.conclusion) +
-    (data.empty_review_confirmed ? '<p>复核人已二次确认两项留空。</p>' : '') +
+    (data.empty_review_confirmed ? '<p>复核人已二次确认留空提交。</p>' : '') +
     field("复核人",data.reviewer) + field("签署时间",data.reviewed_at) + '<h2>检查影像与阅片记录</h2>' +
     field("检查项目",caseSlot(data)) + '<p>模型输出仅供人工阅片参考。</p>' + images + '</main></html>';
 }

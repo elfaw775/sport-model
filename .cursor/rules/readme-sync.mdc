@@ -1,0 +1,18 @@
+---
+description: Audit and sync README.md, README.en.md, docs/, and docs/images/ on every user-facing project update
+alwaysApply: true
+---
+
+# Automatic README & Docs Sync Check
+
+Before committing or pushing any change to `backend/`, `frontend/`, `scripts/`, or `backend/models/`, run a brief documentation sync audit against the actual code:
+
+1. **Check factual alignment**:
+   - [README.md](README.md) & [README.en.md](README.en.md): UI workflows, overlay colors (`#ffbd58` AI / `#54efac` manual / `#61e0ec` reference), login/guest entry, signing & empty-review rules, export behavior, and model metrics.
+   - [docs/development.md](docs/development.md): code entry-point table, SQLite / IndexedDB schema version & storage rules, test commands, and Pages build/smoke commands.
+   - [docs/evaluation.md](docs/evaluation.md): update only when model weights, post-processing thresholds/NMS, or verified evaluation metrics change.
+2. **Check `docs/images/` screenshots**:
+   - If visible UI layout, darkroom/viewer chrome, or overlay colors changed materially, refresh affected screenshots (`workbench-review.png`, `case-18-v2.png`, `case-report-18.png`, `case-18-layers.gif`) from live Chrome renders and remove any unreferenced orphan images.
+3. **Keep docs honest & minimal**:
+   - Never claim clinical diagnostic accuracy or unseen-horse generalization; only document implemented, verified behavior.
+   - If a pure internal refactor or bugfix causes zero doc drift, note "README/docs checked — no changes needed" in the final report instead of making churn edits.

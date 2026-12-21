@@ -87,7 +87,7 @@ def report_html(case, *, historical):
              f"<h3>影像所见</h3><p>{text(report['findings'])}</p>",
              f"<h3>复核结论</h3><p>{text(report['conclusion'])}</p>"]
     if case["empty_review_confirmed"]:
-        parts.append("<p>复核人已二次确认两项留空。</p>")
+        parts.append("<p>复核人已二次确认留空提交。</p>")
     parts.append(f"<p class='signature'>复核人　{text(case['reviewer'])}<br>签署时间　{text(case['reviewed_at'])}</p>"
                  "<h2>检查影像与阅片记录</h2>"
                  f"<p>检查项目　{text(case['slot_id'])}。模型输出仅供人工阅片参考。</p>")

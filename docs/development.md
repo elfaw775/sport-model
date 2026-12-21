@@ -25,13 +25,18 @@ flowchart TD
 | 要改什么 | 从这里开始 |
 | --- | --- |
 | 工作台与动效 | [共用界面](../frontend/static/app.js) · [阅片器](../frontend/static/viewer.js) · [逐片结果](../frontend/static/study-results.js) · [步态](../frontend/static/winter-gait.js) · [页顶冰晶](../frontend/static/frost.js) |
+| 马匹与复查 | [马匹联想](../frontend/static/horse-picker.js) · [马匹档案与历史](../backend/horses.py) · [浏览器病例与 IndexedDB](../frontend/pages/cases.js) |
+| 标注、签署与导出 | [人工标注](../backend/annotations.py) · [报告导出](../backend/report_export.py) · [浏览器端复核与导出](../frontend/pages/review.js) |
 | 模型版本与检查项目 | [注册表](../backend/models/registry.py) · [筛查参数](../backend/models/dinov2-fetlock-84.json) · [选择器](../frontend/static/model-picker.js) |
-| Pages 浏览器版 | [启动](../frontend/pages/boot.js) · [病例与 IndexedDB](../frontend/pages/cases.js) · [批量分析](../frontend/pages/analysis.js) · [推理线程](../frontend/pages/inference.js) |
+| Pages 浏览器版 | [启动](../frontend/pages/boot.js) · [批量分析](../frontend/pages/analysis.js) · [推理线程](../frontend/pages/inference.js) |
 | FastAPI 服务版 | [接口与 SQLite](../backend/app.py) · [批量分析](../backend/analysis.py) · [后端测试](../backend/tests/) |
 | 数据、训练和复现 | [数据清单](../training/data/index_20261212.tsv) · [校验及训练命令](../training/data/README.md) · [训练归档](../training/README.md) |
 | 打包与发布 | [打包脚本](../scripts/build-pages.py) · [GitHub Actions](../.github/workflows/deploy.yml) · [旧版 Next.js 源码](../frontend/legacy/) |
 
-**存储范围**　Pages 版的原片、结果和病例只保存在当前浏览器的 IndexedDB。演示账号在同一浏览器内共享记录。FastAPI 版用 CPU 运行默认 V2，演示库默认位于 `var/cases.sqlite3`。多台设备须连接同一服务才能共享病例，浏览器记录不会自动同步过去。
+**存储范围**
+
+- Pages 版的原片、结果和病例只保存在当前浏览器的 IndexedDB。成员演示账号共享记录，免密访客使用独立工作区（病例号前缀 `GV-`）。成员库和访客库分别沿用 `equivision-pages-cases-v1:` 和 `equivision-pages-guest-cases-v1:` 前缀，后接 Service Worker 的作用域路径。数据库版本升至 **v2**，新增 `horses` 对象仓库和 `cases.horse_id` 索引。升级不重写旧病例，也不按马名自动合并。
+- FastAPI 版用 CPU 运行默认 V2，演示库默认位于 `var/cases.sqlite3`。多台设备须连接同一服务才能共享病例，浏览器记录不会自动同步过去。
 
 ## 本地运行
 
@@ -50,7 +55,9 @@ Windows PowerShell 建环境用 `py -3.12 -m venv .venv`，激活用 `.\.venv\Sc
 
 ## 团队试用
 
-一台主机运行 FastAPI，成员通过同一服务使用独立账号。原片、分析、标注、报告和账号都保存在该主机的 `team.sqlite3`。团队成员可以查看、修改和删除共享病例。报告分别记录草稿作者和签署人。遇到编辑冲突先复制未保存的内容，再刷新核对。
+一台主机运行 FastAPI，成员通过同一服务使用独立账号。原片、分析、标注、报告和账号都保存在该主机的 `team.sqlite3`。团队成员可以查看、修改和删除共享病例。报告分别记录草稿作者和签署人。
+
+**报告冲突（HTTP 409）**　报告页点「核对最新报告」重新载入影像证据。草稿版本未变时，表单会恢复本次未提交的文字和判定。已有新版草稿时，展开「查看本次未提交的文字与判定」对照后再保存。分析前的「先写人工草稿」窗口遇到冲突时，先复制文字，再返回阅片并刷新。
 
 在已安装依赖的环境里执行以下命令。若演示服务正在运行，先结束它以释放端口。首次创建账号时按提示输入密码，至少 12 个字符。账号与签署姓名均需唯一。
 
@@ -82,6 +89,8 @@ python scripts/evaluate_models.py
 node scripts/study-audit.mjs
 ```
 
+- `pnpm test` 和 `pnpm test:backend` 分别包含 [Pages](../frontend/tests/follow-up.test.mjs) 和 [FastAPI](../backend/tests/test_follow_up.py) 的同马复查、签署判定与 AI 辅助起稿测试。
+- CI 还会执行 `python -m unittest training.tests.test_retrain`。本地复现该项测试需检出 `training/retrain/`。
 - `pnpm test:visits` 使用 Chrome 和临时病例库跑完整流程。可通过 `CHROME_BIN` 和 `PYTHON` 指定可执行文件。[浏览器验收脚本](../frontend/tests/smoke-visits.mjs)
 - `python training/data/prepare_20261212.py` 校验两份数据包并解到 `work/datasets/20261212/`。腕片请读 `carpus_v1_confirmed`。YOLO 训练和整片研究分别建独立环境，保留现有数据划分。
 - 修改逐片结果结构时，同步检查两条分析路径、签署快照和导出。旧病例的顶层字段只代表主图，禁止用它们填充附图。
@@ -97,7 +106,14 @@ python -m http.server 8766 --bind 127.0.0.1 --directory work/pages-build
 
 打开 [Pages 本地预览](http://127.0.0.1:8766/sport-model/)。构建产物位于 `work/pages-build/sport-model/`，修改源码后重新生成。提交到面向 `main` 的 PR 时执行测试和构建，发布由 `main` 的工作流完成。
 
-预览站点运行时，可另开终端执行 `PAGES_SMOKE_URL=http://127.0.0.1:8766/sport-model/ pnpm test:visits`。[旧版记录](https://elfaw775.github.io/sport-model/legacy/)只读本浏览器历史，可下载旧预览图。离线对照可单独运行 `python scripts/build-pages.py --with-v3`，正式发布固定使用 `pnpm build:pages`。
+预览站点运行时，另开终端分别验证 Pages 成员流程和访客专项。第二条命令检查访客与成员数据隔离，并模拟第二张片推理中断后恢复。
+
+```bash
+PAGES_SMOKE_URL=http://127.0.0.1:8766/sport-model/ pnpm test:visits
+PAGES_GUEST_DEMO=1 PAGES_SMOKE_URL=http://127.0.0.1:8766/sport-model/ pnpm test:visits
+```
+
+[旧版记录](https://elfaw775.github.io/sport-model/legacy/)只读本浏览器历史，可下载旧预览图。离线对照可单独运行 `python scripts/build-pages.py --with-v3`，正式发布固定使用 `pnpm build:pages`。
 
 ## 模型下载
 
