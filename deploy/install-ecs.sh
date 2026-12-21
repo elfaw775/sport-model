@@ -64,7 +64,15 @@ echo "==> Python: $($PYTHON_BIN --version)"
 if [ ! -x "$VENV/bin/python" ]; then
   run_as_user "$PYTHON_BIN" -m venv "$VENV"
 fi
-PIP_MIRROR="${PIP_INDEX_URL:-https://mirrors.aliyun.com/pypi/simple/}"
+# 阿里云 ECS 内网源（不占公网带宽，更快）；不在 ECS 上时回退到公网镜像
+PIP_MIRROR="${PIP_INDEX_URL:-}"
+if [ -z "$PIP_MIRROR" ]; then
+  if curl -s -m 3 -o /dev/null http://mirrors.cloud.aliyuncs.com/pypi/simple/; then
+    PIP_MIRROR="http://mirrors.cloud.aliyuncs.com/pypi/simple/"
+  else
+    PIP_MIRROR="https://mirrors.aliyun.com/pypi/simple/"
+  fi
+fi
 run_as_user "$VENV/bin/python" -m pip install --upgrade pip -i "$PIP_MIRROR" >/dev/null || true
 if ! run_as_user "$VENV/bin/python" -m pip install -i "$PIP_MIRROR" -r "$REPO_DIR/backend/requirements.txt"; then
   echo "==> 镜像源安装失败，改用默认 PyPI 重试…"
