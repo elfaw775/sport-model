@@ -42,6 +42,14 @@ echo "==> 监听端口:   $PORT"
 
 [ "$(id -u)" -eq 0 ] || { echo "请用 sudo 运行本脚本" >&2; exit 1; }
 
+run_as_user() {
+  if [ "$SERVICE_USER" = "root" ]; then
+    "$@"
+  else
+    sudo -u "$SERVICE_USER" "$@"
+  fi
+}
+
 # 1) 系统依赖
 if command -v apt-get >/dev/null 2>&1; then
   apt-get update -y
@@ -54,10 +62,10 @@ echo "==> Python: $($PYTHON_BIN --version)"
 
 # 2) 虚拟环境与依赖（服务端 numpy 2.x，勿与训练环境混用）
 if [ ! -x "$VENV/bin/python" ]; then
-  sudo -u "$SERVICE_USER" "$PYTHON_BIN" -m venv "$VENV"
+  run_as_user "$PYTHON_BIN" -m venv "$VENV"
 fi
-sudo -u "$SERVICE_USER" "$VENV/bin/python" -m pip install --upgrade pip >/dev/null
-sudo -u "$SERVICE_USER" "$VENV/bin/python" -m pip install -r "$REPO_DIR/backend/requirements.txt"
+run_as_user "$VENV/bin/python" -m pip install --upgrade pip >/dev/null
+run_as_user "$VENV/bin/python" -m pip install -r "$REPO_DIR/backend/requirements.txt"
 echo "==> 依赖安装完成"
 
 # 3) 团队数据目录
@@ -93,6 +101,38 @@ systemctl restart equivision.service
 sleep 2
 systemctl --no-pager --lines=5 status equivision.service || true
 
+# 5) 自动更新（默认开启）：systemd timer 每 2 分钟检查 origin/main，
+#    有更新就 git reset +（依赖变了才）pip install + 重启服务。
+#    不想自动更新就 AUTO_UPDATE=0 运行本脚本，或之后 systemctl disable --now equivision-update.timer
+if [ "${AUTO_UPDATE:-1}" = "1" ] && git -C "$REPO_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+cat > /etc/systemd/system/equivision-update.service <<EOF
+[Unit]
+Description=EQUIVISION auto update (git fetch + reset + restart)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Environment=REPO_DIR=$REPO_DIR
+ExecStart=/bin/bash $REPO_DIR/deploy/auto-update.sh
+EOF
+cat > /etc/systemd/system/equivision-update.timer <<EOF
+[Unit]
+Description=Check EQUIVISION updates every 2 minutes
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=2min
+AccuracySec=15s
+Unit=equivision-update.service
+
+[Install]
+WantedBy=timers.target
+EOF
+systemctl daemon-reload
+systemctl enable --now equivision-update.timer
+fi
+
 echo ""
 echo "=============================================================="
 echo "✅ EQUIVISION 团队版已启动"
@@ -101,6 +141,9 @@ PUBLIC_IP="$(curl -s -m 5 https://api.ipify.org || true)"
 [ -n "$PUBLIC_IP" ] && echo "   外网地址:  http://$PUBLIC_IP:$PORT/#new  （需先在阿里云安全组放行 TCP $PORT）"
 echo "   查看日志:  sudo journalctl -u equivision -f"
 echo "   重启服务:  sudo systemctl restart equivision"
+echo "   自动更新:  已启用（每 2 分钟检查 GitHub main，有更新自动拉取+重启）"
+echo "              日志: sudo journalctl -u equivision-update -f"
+echo "              关闭: sudo systemctl disable --now equivision-update.timer"
 echo ""
 echo "📌 还不能登录——请先创建账号（密码至少 12 位）："
 echo "   cd $REPO_DIR"

@@ -36,6 +36,48 @@ sudo -u ubuntu SPORT_MODEL_TEAM_DIR=/home/ubuntu/equivision-private \
 
 浏览器打开：**http://<ECS公网IP>:8765/#new**
 
+## 自动更新（默认已开，无需任何 GitHub 配置）
+
+`install-ecs.sh` 会装一个 systemd timer `equivision-update.timer`，**每 2 分钟**执行
+`deploy/auto-update.sh`：
+
+1. `git fetch origin main`，和本地 HEAD 比较
+2. 有更新 → `git reset --hard` 到最新 main
+3. `backend/requirements.txt` 变了才重新 `pip install`
+4. `systemctl restart equivision.service`
+
+之后你只要 `git push` 到 GitHub 的 `main`，最多 2 分钟 ECS 自动更新，不用再 SSH。
+
+```bash
+sudo journalctl -u equivision-update -f      # 看自动更新日志
+sudo systemctl disable --now equivision-update.timer   # 关闭自动更新
+sudo systemctl enable --now equivision-update.timer    # 重新开启
+
+# 首次安装时不想开自动更新：AUTO_UPDATE=0 sudo -E bash deploy/install-ecs.sh
+```
+
+> 前提：ECS 上是 `git clone` 的仓库（有 `.git`）且仓库公开（`git fetch` 不需要凭据）。
+> 如果以后改成私有仓库，需要给 ECS 配一个只读 deploy key。
+
+## 可选：GitHub Actions 推送即部署（SSH）
+
+仓库里还有 `.github/workflows/deploy-ecs.yml`，push 到 main 后由 GitHub Actions
+SSH 到 ECS 触发同一个 `auto-update.sh`（比 timer 更快、且能看 Actions 日志）。
+**默认关闭**，需要在 GitHub 仓库里一次性配置：
+
+1. **Settings → Secrets and variables → Actions → Secrets**
+   - `ECS_HOST`：ECS 公网 IP（如 `47.111.117.31`）
+   - `ECS_USER`：SSH 用户（如 `root`）
+   - `ECS_SSH_KEY`：对应私钥全文（PEM，含 BEGIN/END 行；若用密钥对登录就用下载的那个）
+2. **Variables** 新建：
+   - `ECS_AUTO_DEPLOY` = `true`（不设则 workflow 直接跳过）
+   - 可选 `ECS_REPO_DIR` = ECS 上仓库路径（默认 `/root/sport-model`）
+3. ECS 安全组放行 TCP 22 给 GitHub runner 来源（简单做法 `0.0.0.0/0`，并确保只允许密钥登录、禁用 root 密码登录）
+
+> 注意：如果 ECS 是「自定义密码」登录且没装 SSH 公钥，需要先把公钥加到
+> ECS 的 `/root/.ssh/authorized_keys`，Actions 才能用密钥 SSH 进去。
+> 用 timer 自动更新则完全不需要这个步骤。
+
 ## 域名 / HTTPS 说明
 
 - 阿里云**按量付费试用实例不支持国内 ICP 备案** → 大陆地域只能用 **IP:端口** 访问。

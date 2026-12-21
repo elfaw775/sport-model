@@ -1,0 +1,39 @@
+name: Deploy to Aliyun ECS
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-ecs
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # 默认关闭：在仓库 Settings → Secrets and variables → Actions → Variables
+    # 新建 ECS_AUTO_DEPLOY = true 之后才启用。没配置时本 job 直接跳过（不会报红）。
+    if: ${{ vars.ECS_AUTO_DEPLOY == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Deploy over SSH
+        env:
+          ECS_HOST: ${{ secrets.ECS_HOST }}
+          ECS_USER: ${{ secrets.ECS_USER }}
+          ECS_SSH_KEY: ${{ secrets.ECS_SSH_KEY }}
+          ECS_REPO: ${{ vars.ECS_REPO_DIR }}
+        run: |
+          set -euo pipefail
+          REPO_DIR="${ECS_REPO:-/root/sport-model}"
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$ECS_SSH_KEY" > ~/.ssh/ecs_deploy
+          chmod 600 ~/.ssh/ecs_deploy
+          ssh-keyscan -T 10 -H "$ECS_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+          ssh -i ~/.ssh/ecs_deploy -o BatchMode=yes -o ConnectTimeout=15 \
+              -o StrictHostKeyChecking=accept-new "$ECS_USER@$ECS_HOST" \
+              "cd '$REPO_DIR' && bash deploy/auto-update.sh"
+          rm -f ~/.ssh/ecs_deploy
