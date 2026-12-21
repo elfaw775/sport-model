@@ -27,6 +27,18 @@ sudo bash deploy/install-ecs.sh
 脚本会：装 Python 依赖 → 建 `.venv` → 创建团队数据目录
 `/home/ubuntu/equivision-private` → 写 `/etc/systemd/system/equivision.service` 并启动。
 
+### 演示模式（不建的自建账号，用默认 4 个账号）
+
+如果只想用 GitHub Pages 相同的那 4 个默认账号（密码 = 账号 + `sportsHorse`：
+`wangyiyi`、`zhushijia`、`alimire`、`liqihang`），运行时加 `DEMO_MODE=1`，
+脚本不会写 `SPORT_MODEL_TEAM_DIR`，数据落在仓库下 `var/cases.sqlite3`，四人共享：
+
+```bash
+DEMO_MODE=1 sudo -E bash deploy/install-ecs.sh
+```
+
+> 演示模式的密码是公开的，只适合内网/临时演示，别对公网长期开放。
+
 然后创建账号（每个成员一条，**交互输入密码，至少 12 位**）：
 
 ```bash

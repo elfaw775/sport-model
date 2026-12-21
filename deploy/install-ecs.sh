@@ -19,6 +19,7 @@ set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PORT="${PORT:-8765}"
+DEMO_MODE="${DEMO_MODE:-0}"   # DEMO_MODE=1：公开演示模式（默认 4 个账号，SPORT_MODEL_TEAM_DIR 不设）
 
 # 运行服务的用户：优先 SERVICE_USER，其次 sudo 前的用户，再次 ubuntu
 if [ -z "${SERVICE_USER:-}" ]; then
@@ -80,11 +81,19 @@ if ! run_as_user "$VENV/bin/python" -m pip install -i "$PIP_MIRROR" -r "$REPO_DI
 fi
 echo "==> 依赖安装完成"
 
-# 3) 团队数据目录
-mkdir -p "$TEAM_DIR"
-chown -R "$SERVICE_USER":"$SERVICE_USER" "$TEAM_DIR"
+# 3) 团队数据目录（演示模式下不需要）
+if [ "$DEMO_MODE" = "1" ]; then
+  echo "==> 演示模式：使用默认 4 个公开账号，数据在 $REPO_DIR/var/cases.sqlite3"
+else
+  mkdir -p "$TEAM_DIR"
+  chown -R "$SERVICE_USER":"$SERVICE_USER" "$TEAM_DIR"
+fi
 
 # 4) systemd 服务（单 worker：SQLite + 每个 worker 各自加载一份模型）
+UNIT_TEAM_ENV="Environment=SPORT_MODEL_TEAM_DIR=$TEAM_DIR"
+if [ "$DEMO_MODE" = "1" ]; then
+  UNIT_TEAM_ENV="# demo mode: SPORT_MODEL_TEAM_DIR intentionally unset"
+fi
 cat > /etc/systemd/system/equivision.service <<EOF
 [Unit]
 Description=EQUIVISION equine X-ray workbench (FastAPI + SQLite + ONNX Runtime CPU)
@@ -94,7 +103,7 @@ After=network.target
 Type=simple
 User=$SERVICE_USER
 WorkingDirectory=$REPO_DIR
-Environment=SPORT_MODEL_TEAM_DIR=$TEAM_DIR
+$UNIT_TEAM_ENV
 Environment=PYTHONUNBUFFERED=1
 ExecStart=$VENV/bin/python -m uvicorn backend.app:app --host 0.0.0.0 --port $PORT --workers 1
 Restart=on-failure
@@ -157,10 +166,18 @@ echo "   自动更新:  已启用（每 2 分钟检查 GitHub main，有更新�
 echo "              日志: sudo journalctl -u equivision-update -f"
 echo "              关闭: sudo systemctl disable --now equivision-update.timer"
 echo ""
-echo "📌 还不能登录——请先创建账号（密码至少 12 位）："
-echo "   cd $REPO_DIR"
-echo "   sudo -u $SERVICE_USER SPORT_MODEL_TEAM_DIR=$TEAM_DIR $VENV/bin/python -m backend.team add alice \"Alice\""
-echo "   其他账号重复上面的 add 命令即可（如 12 个同学就建 12 个）"
-echo "📌 备份数据（含原片与账号）："
-echo "   cd $REPO_DIR && SPORT_MODEL_TEAM_DIR=$TEAM_DIR $VENV/bin/python scripts/backup_cases.py $TEAM_DIR/snapshot-01.sqlite3"
+if [ "$DEMO_MODE" = "1" ]; then
+  echo "📌 演示模式：用默认账号登录（密码 = 账号 + sportsHorse）："
+  echo "   wangyiyi / wangyiyisportsHorse    zhushijia / zhushijiasportsHorse"
+  echo "   alimire  / alimiresportsHorse     liqihang / liqihangsportsHorse"
+  echo "   四人共享病例，数据: $REPO_DIR/var/cases.sqlite3"
+  echo "📌 备份：cd $REPO_DIR && $VENV/bin/python scripts/backup_cases.py $REPO_DIR/var/snapshot-01.sqlite3"
+else
+  echo "📌 还不能登录——请先创建账号（密码至少 12 位）："
+  echo "   cd $REPO_DIR"
+  echo "   sudo -u $SERVICE_USER SPORT_MODEL_TEAM_DIR=$TEAM_DIR $VENV/bin/python -m backend.team add alice \"Alice\""
+  echo "   其他账号重复上面的 add 命令即可（如 12 个同学就建 12 个）"
+  echo "📌 备份数据（含原片与账号）："
+  echo "   cd $REPO_DIR && SPORT_MODEL_TEAM_DIR=$TEAM_DIR $VENV/bin/python scripts/backup_cases.py $TEAM_DIR/snapshot-01.sqlite3"
+fi
 echo "=============================================================="
