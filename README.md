@@ -86,7 +86,7 @@
 
 筛查按片计，定位按病灶计。仅用图像高度也能判对 81 / 84 张历史片，采集条件可能影响筛查结果。**本项目用于研究与教学，尚未验证对新马匹的泛化能力，不能作为临床诊断依据。**
 
-[查看评测方法与局限](docs/evaluation.md) · [核对模型版本](backend/models/registry.py)
+[查看评测方法与局限](docs/evaluation.md) · [训练与发版标准](docs/model-eval-standard.md) · [核对模型版本](backend/models/registry.py)
 
 ## 项目导航
 

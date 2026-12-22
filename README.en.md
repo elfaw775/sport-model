@@ -86,7 +86,7 @@ The `XR-018` preview at the top right of the sign-in screen opens with both prec
 
 Screening counts films. Localization counts lesions. Image height alone classified 81 of the 84 historical films correctly, suggesting possible acquisition bias. **For research and teaching only. Performance on unseen horses remains unverified. Do not use these outputs for clinical diagnosis.**
 
-[Evaluation methods and limitations](docs/evaluation.md) · [Model registry](backend/models/registry.py)
+[Evaluation methods and limitations](docs/evaluation.md) · [Release eval standard (zh)](docs/model-eval-standard.md) · [Model registry](backend/models/registry.py)
 
 ## Run locally
 

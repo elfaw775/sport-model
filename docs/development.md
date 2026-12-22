@@ -30,7 +30,7 @@ flowchart TD
 | 模型版本与检查项目 | [注册表](../backend/models/registry.py) · [筛查参数](../backend/models/dinov2-fetlock-84.json) · [选择器](../frontend/static/model-picker.js) |
 | Pages 浏览器版 | [启动](../frontend/pages/boot.js) · [批量分析](../frontend/pages/analysis.js) · [推理线程](../frontend/pages/inference.js) |
 | FastAPI 服务版 | [接口与 SQLite](../backend/app.py) · [批量分析](../backend/analysis.py) · [后端测试](../backend/tests/) |
-| 数据、训练和复现 | [数据清单](../training/data/index_20261212.tsv) · [校验及训练命令](../training/data/README.md) · [训练归档](../training/README.md) |
+| 数据、训练和复现 | [发版评测标准](model-eval-standard.md) · [数据清单](../training/data/index_20261212.tsv) · [校验及训练命令](../training/data/README.md) · [训练归档](../training/README.md) |
 | 打包与发布 | [打包脚本](../scripts/build-pages.py) · [GitHub Actions](../.github/workflows/deploy.yml) · [旧版 Next.js 源码](../frontend/legacy/) |
 
 **存储范围**

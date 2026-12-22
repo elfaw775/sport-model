@@ -1,6 +1,6 @@
 # 模型评测
 
-[返回工作台介绍](../README.md) · [本地运行](development.md#本地运行) · [数据与划分](../training/data/README.md)
+[返回工作台介绍](../README.md) · [发版评测标准](model-eval-standard.md) · [本地运行](development.md#本地运行) · [数据与划分](../training/data/README.md)
 
 **一张片可能有多处病灶。** DINOv2 的评测单位是影像，YOLO11s 的评测单位是候选框与参考病灶。同一张片可以触发整片提示，同时没有任何候选框。[75 号报告](https://elfaw775.github.io/sport-model/static/examples.html#75)展示了这种情况。
 
@@ -22,7 +22,7 @@ V2 先保留分数 ≥ 0.20 的候选框。按分数从高到低，和已保留�
 
 疑似同源的 32/48、29/148 号片可能影响评估，[CUDA 五折对照](../training/retrain/README.md)已将两对分别合组。离线 V3 仍保留原去重配置。**误报框数**按框计，**整片误报率**只在阴性片中计算。历史留出集已反复用于版本比较。部署版 DINOv2 用全部 84 张重新拟合，五折结果来自逐折独立拟合。以上均不能证明对新马匹或新设备的效果。
 
-[评测脚本](../scripts/evaluate_models.py) · [片高对照与分组](../scripts/study-audit.mjs) · [逐片折外结果](../image-study/published/cv84/three-model-oof.csv) · [整片研究](../image-study/README.zh-CN.md) · [投照验证](../training/scripts/train-projection.mjs) · [历史定位实验](../training/results/yolo-family-2026-11-19/README.md)
+[发版评测标准](model-eval-standard.md) · [评测脚本](../scripts/evaluate_models.py) · [片高对照与分组](../scripts/study-audit.mjs) · [逐片折外结果](../image-study/published/cv84/three-model-oof.csv) · [整片研究](../image-study/README.zh-CN.md) · [投照验证](../training/scripts/train-projection.mjs) · [历史定位实验](../training/results/yolo-family-2026-11-19/README.md)
 
 ## 下载、运行和定位的边界
 
