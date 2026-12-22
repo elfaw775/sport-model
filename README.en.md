@@ -88,6 +88,8 @@ Screening counts films. Localization counts lesions. Image height alone classifi
 
 [Evaluation methods and limitations](docs/evaluation.md) · [Release eval standard (zh)](docs/model-eval-standard.md) · [Model registry](backend/models/registry.py)
 
+On the FastAPI deployment, the model evaluation summary is at `/evaluation` and needs no login; training scripts report the latest key metrics automatically (the static Pages site does not include this route).
+
 ## Run locally
 
 The public site runs ONNX Runtime Web and stores cases in the current browser's IndexedDB. For a shared case library, use [one FastAPI service with SQLite](docs/development.md#团队试用). Browser records do not sync to the server.

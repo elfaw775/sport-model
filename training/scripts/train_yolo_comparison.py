@@ -9,6 +9,32 @@ from time import monotonic
 
 ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / "work/model-comparison"
+EVAL_CUTOFF = .20  # the threshold registered for the deployed V2/V3 locators
+
+
+def report_training_result(args, output, dataset_root, config):
+    """POST the four dashboard metrics from the predictions just written."""
+    if args.no_report:
+        return
+    try:
+        from training.eval_hook import film_accuracy, report
+        from training.scripts.compare_detectors import counts, truth
+
+        labels = {split: truth(split, dataset_root) for split in ("val", "test")}
+        predicted = {split: json.loads((output / f"{split}_predictions.json").read_text(encoding="utf-8"))
+                     for split in labels}
+        tally = counts(predicted["test"], labels["test"], EVAL_CUTOFF)
+        predicted_boxes = tally["tp"] + tally["fp"]
+        box_accuracy = tally["tp"] / predicted_boxes if predicted_boxes else 0.0
+        train_images = sum(1 for path in (dataset_root / config["train"]).iterdir()
+                           if path.suffix.lower() in {".jpg", ".jpeg", ".png"})
+        report(model=args.eval_name or output.name,
+               screen_accuracy=film_accuracy(predicted["test"], labels["test"], EVAL_CUTOFF),
+               box_accuracy=box_accuracy, train_images=train_images,
+               test_images=len(labels["test"]),
+               note=f"阈值 {EVAL_CUTOFF:.2f} · IoU≥0.50 · {args.epochs} epochs")
+    except Exception as error:  # A dashboard hook must never fail a successful training.
+        print(f"[eval_hook] 计算/上报评测指标失败（不影响训练）：{error}", flush=True)
 
 
 def main():
@@ -22,6 +48,8 @@ def main():
     parser.add_argument("--batch", default=4, type=int)
     parser.add_argument("--imgsz", default=640, type=int, help="Square training and inference size, in pixels")
     parser.add_argument("--optimizer-profile", choices=("baseline", "fetlock-box"), default="baseline")
+    parser.add_argument("--eval-name", help="看板上显示的模型名称（默认 --output 目录名）")
+    parser.add_argument("--no-report", action="store_true", help="训练完不向 /evaluation 看板上报")
     args = parser.parse_args()
     output = args.output.resolve()
     data = args.data.resolve(strict=True)
@@ -96,6 +124,7 @@ def main():
     if transfer:
         metadata["wrist_initialization"] = transfer
     (output / "run.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
+    report_training_result(args, output, dataset_root, config)
 
 
 if __name__ == "__main__":

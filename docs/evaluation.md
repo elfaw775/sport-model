@@ -24,6 +24,8 @@ V2 先保留分数 ≥ 0.20 的候选框。按分数从高到低，和已保留�
 
 [发版评测标准](model-eval-standard.md) · [评测脚本](../scripts/evaluate_models.py) · [片高对照与分组](../scripts/study-audit.mjs) · [逐片折外结果](../image-study/published/cv84/three-model-oof.csv) · [整片研究](../image-study/README.zh-CN.md) · [投照验证](../training/scripts/train-projection.mjs) · [历史定位实验](../training/results/yolo-family-2026-11-19/README.md)
 
+FastAPI 服务版还提供一个小的免登录[模型评测看板](../frontend/evaluation.html)（`/evaluation`）：训练脚本通过 `/api/model-evals` 把每次训练后的四个关键指标（判断是否病变正确率、框选部位正确率、训练集图片数量、测试集数量）写进 SQLite，页面显示最新一条，详见[开发说明](development.md#模型评测看板)。
+
 ## 下载、运行和定位的边界
 
 2026-12-12 在同一台 Apple Silicon Mac 上分段测量。两条路径的计时范围不同，不能把耗时相除作为用户提速倍数。

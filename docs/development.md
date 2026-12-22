@@ -30,6 +30,7 @@ flowchart TD
 | 模型版本与检查项目 | [注册表](../backend/models/registry.py) · [筛查参数](../backend/models/dinov2-fetlock-84.json) · [选择器](../frontend/static/model-picker.js) |
 | Pages 浏览器版 | [启动](../frontend/pages/boot.js) · [批量分析](../frontend/pages/analysis.js) · [推理线程](../frontend/pages/inference.js) |
 | FastAPI 服务版 | [接口与 SQLite](../backend/app.py) · [批量分析](../backend/analysis.py) · [后端测试](../backend/tests/) |
+| 模型评测看板 | [评测数据与接口](../backend/evaluation.py) · [看板页面](../frontend/evaluation.html) · [训练上报钩子](../training/eval_hook.py) · [测试](../backend/tests/test_evaluation_dashboard.py) |
 | 数据、训练和复现 | [发版评测标准](model-eval-standard.md) · [数据清单](../training/data/index_20261212.tsv) · [校验及训练命令](../training/data/README.md) · [训练归档](../training/README.md) |
 | 打包与发布 | [打包脚本](../scripts/build-pages.py) · [GitHub Actions](../.github/workflows/deploy.yml) · [旧版 Next.js 源码](../frontend/legacy/) |
 
@@ -72,6 +73,17 @@ python -m uvicorn backend.app:app --host 127.0.0.1 --port 8765
 - 使用 [成员命令](../backend/team.py) 管理账号。例如 `python -m backend.team disable reader01` 会撤销登录并保留病例。另有 `enable` 和 `passwd`。公开 Pages 的演示密码在私有库中无效。
 - 命令默认仅监听本机。跨设备访问时通过受限网络和 HTTPS 反向代理连接同一服务，保留外部主机名与协议，设置 `SPORT_MODEL_SECURE_COOKIE=1`。数据库放在服务器的持久化本地磁盘，避免网盘共享数据库文件。
 - 服务完成首次启动后，可在相同环境执行 `python scripts/backup_cases.py "$HOME/equivision-private/snapshot-01.sqlite3"`。[在线备份](../scripts/backup_cases.py) 校验完整性，保留原片和账号密码哈希，剔除会话，拒绝覆盖。将副本另存至受保护的独立介质。恢复时停服，在新建的私有目录中将备份命名为 `team.sqlite3`，切换目录变量后重启。成员须重新登录。
+
+### 模型评测看板
+
+FastAPI 服务版提供一个小看板 `/evaluation`（JSON：`GET /api/model-evals`），只显示最新一条训练记录的四个数字：判断是否病变正确率、框选部位正确率、训练集图片数量、测试集数量；下面保留最近 30 条记录。免登录，Pages 版没有这个路由。数据存在同一个 SQLite 的 `model_evals` 表（[backend/evaluation.py](../backend/evaluation.py)），每次训练后 POST 一条，页面每 30 秒自动刷新：
+
+```bash
+python -m training.eval_hook --model V3-640 \
+  --screen-accuracy 0.92 --box-accuracy 0.64 --train-images 128 --test-images 12
+```
+
+上报地址默认 `http://47.111.117.31:8765/api/model-evals`，可用 `SPORT_MODEL_EVAL_URL` 或 `--url` 覆盖；POST 失败只打警告，不会让训练失败。也可以直接 POST JSON：`{"model": "...", "screen_accuracy": 0.92, "box_accuracy": 0.64, "train_images": 128, "test_images": 12, "note": "..."}`（两个 accuracy 是 0–1 的小数）。[training/scripts/train_yolo_comparison.py](../training/scripts/train_yolo_comparison.py) 训练完已经自动调用这个 hook（`--no-report` 可关，`--eval-name` 可改显示名）：在 test 集上、阈值 0.20、IoU≥0.50 计 `判断是否病变正确率 = 整片判对 / 全部片`（有任何预测框即判为阳性）和 `框选部位正确率 = 命中框 /（命中框 + 错框）`。页面在 [frontend/evaluation.html](../frontend/evaluation.html)。测试：`python -m pytest -q backend/tests/test_evaluation_dashboard.py`。
 
 ## 测试与复现
 
