@@ -3,11 +3,14 @@ import argparse
 import hashlib
 import json
 import os
+import sys
 from pathlib import Path
 from time import monotonic
 
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))   # allow `python training/scripts/...` to import training.eval_hook
 WORK = ROOT / "work/model-comparison"
 EVAL_CUTOFF = .20  # the threshold registered for the deployed V2/V3 locators
 
