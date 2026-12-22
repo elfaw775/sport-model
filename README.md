@@ -88,7 +88,7 @@
 
 [查看评测方法与局限](docs/evaluation.md) · [核对模型版本](backend/models/registry.py)
 
-部署在 FastAPI 服务版时，还可以直接打开免登录的只读[模型评测看板](docs/development.md#模型评测看板)（`/evaluation`；GitHub Pages 没有这个路由）。
+部署在 FastAPI 服务版时，还可以直接打开免登录的[模型评测看板](docs/development.md#模型评测看板)（`/evaluation`）：训练脚本会自动上报最近一次的关键指标。
 
 ## 项目导航
 

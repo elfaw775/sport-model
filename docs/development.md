@@ -30,7 +30,7 @@ flowchart TD
 | 模型版本与检查项目 | [注册表](../backend/models/registry.py) · [筛查参数](../backend/models/dinov2-fetlock-84.json) · [选择器](../frontend/static/model-picker.js) |
 | Pages 浏览器版 | [启动](../frontend/pages/boot.js) · [批量分析](../frontend/pages/analysis.js) · [推理线程](../frontend/pages/inference.js) |
 | FastAPI 服务版 | [接口与 SQLite](../backend/app.py) · [批量分析](../backend/analysis.py) · [后端测试](../backend/tests/) |
-| 模型评测看板 | [评测数据快照](../backend/evaluation.py) · [看板页面](../frontend/evaluation.html) · [测试](../backend/tests/test_evaluation_dashboard.py) |
+| 模型评测看板 | [评测数据与接口](../backend/evaluation.py) · [看板页面](../frontend/evaluation.html) · [训练上报钩子](../training/eval_hook.py) · [测试](../backend/tests/test_evaluation_dashboard.py) |
 | 数据、训练和复现 | [数据清单](../training/data/index_20261212.tsv) · [校验及训练命令](../training/data/README.md) · [训练归档](../training/README.md) |
 | 打包与发布 | [打包脚本](../scripts/build-pages.py) · [GitHub Actions](../.github/workflows/deploy.yml) · [旧版 Next.js 源码](../frontend/legacy/) |
 
@@ -76,9 +76,14 @@ python -m uvicorn backend.app:app --host 127.0.0.1 --port 8765
 
 ### 模型评测看板
 
-FastAPI 服务版另有免登录的只读看板 `/evaluation`（JSON：`/api/evaluation`），登录后的侧栏有「模型评测」入口。它汇总 V2 去重收紧、V3/扩增训练、三票共识与 RAD-DINO 修框的 16 轮实验、腕关节 AUC 和对应来源文件；不需要账号即可直接打开，方便调试。
+FastAPI 服务版提供一个小看板 `/evaluation`（JSON：`GET /api/model-evals`），只显示最新一条训练记录的四个数字：判断是否病变正确率、框选部位正确率、训练集图片数量、测试集数量；下面保留最近 30 条记录。免登录，Pages 版没有这个路由。数据存在同一个 SQLite 的 `model_evals` 表（[backend/evaluation.py](../backend/evaluation.py)），每次训练后 POST 一条，页面每 30 秒自动刷新：
 
-看板数据是 [backend/evaluation.py](../backend/evaluation.py) 里的静态快照（数字来自 [docs/evaluation.md](evaluation.md)、[three_vote 审计](../research/three_vote/evening-consensus-audit.json) 等文件），模型评测更新后需要同步修改。页面 [frontend/evaluation.html](../frontend/evaluation.html) 由 FastAPI 路由提供，不进入 GitHub Pages 静态产物；Pages 版没有这个路由。测试：`python -m pytest -q backend/tests/test_evaluation_dashboard.py`。
+```bash
+python -m training.eval_hook --model V3-640 \
+  --screen-accuracy 0.92 --box-accuracy 0.64 --train-images 128 --test-images 12
+```
+
+上报地址默认 `http://47.111.117.31:8765/api/model-evals`，可用 `SPORT_MODEL_EVAL_URL` 或 `--url` 覆盖；POST 失败只打警告，不会让训练失败。也可以直接 POST JSON：`{"model": "...", "screen_accuracy": 0.92, "box_accuracy": 0.64, "train_images": 128, "test_images": 12, "note": "..."}`（两个 accuracy 是 0–1 的小数）。[training/scripts/train_yolo_comparison.py](../training/scripts/train_yolo_comparison.py) 训练完已经自动调用这个 hook（`--no-report` 可关，`--eval-name` 可改显示名）：在 test 集上、阈值 0.20、IoU≥0.50 计 `判断是否病变正确率 = 整片判对 / 全部片`（有任何预测框即判为阳性）和 `框选部位正确率 = 命中框 /（命中框 + 错框）`。页面在 [frontend/evaluation.html](../frontend/evaluation.html)。测试：`python -m pytest -q backend/tests/test_evaluation_dashboard.py`。
 
 ## 测试与复现
 

@@ -102,6 +102,7 @@ def prepare_database(database, default_demo):
     database.execute("CREATE INDEX IF NOT EXISTS measurements_image ON image_measurements(case_number,position)")
     annotations.prepare(database)
     analysis.prepare(database)
+    evaluation.prepare(database)
     database.execute("""CREATE TABLE IF NOT EXISTS signed_reports (
         case_number INTEGER PRIMARY KEY REFERENCES cases(number) ON DELETE CASCADE,
         evidence TEXT NOT NULL)""")
@@ -128,6 +129,16 @@ class Member(NamedTuple):
 class Credentials(BaseModel):
     username: str = Field(min_length=1, max_length=128)
     password: str = Field(min_length=1, max_length=512)
+
+
+class ModelEvalInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    model: str = Field(min_length=1, max_length=120)
+    screen_accuracy: float = Field(ge=0, le=1)
+    box_accuracy: float = Field(ge=0, le=1)
+    train_images: int = Field(ge=0, le=100_000_000)
+    test_images: int = Field(ge=0, le=100_000_000)
+    note: str = Field(default="", max_length=300)
 
 
 class Review(BaseModel):
@@ -559,9 +570,16 @@ def create_app(data_dir=None, *, research_v3=False):
             identity["private_team"] = True
         return identity
 
-    @api.get("/api/evaluation")
-    def evaluation_data():
-        return evaluation.report()
+    @api.get("/api/model-evals")
+    def model_eval_runs():
+        with connect() as database:
+            runs = evaluation.runs(database)
+        return {"latest": runs[0] if runs else None, "runs": runs}
+
+    @api.post("/api/model-evals", status_code=201)
+    def submit_model_eval(payload: ModelEvalInput):
+        with connect() as database:
+            return evaluation.record(database, **payload.model_dump())
 
     @api.get("/evaluation", include_in_schema=False)
     def evaluation_page():

@@ -1,13 +1,15 @@
-"""Public model evaluation dashboard (page + JSON API)."""
+"""Small SQLite-backed model evaluation dashboard (`/evaluation`, `/api/model-evals`)."""
+
+import json
 
 from fastapi.testclient import TestClient
 
-from backend import evaluation
 from backend.app import create_app
+from training.eval_hook import endpoint, film_accuracy, report
 
 
 ENV_KEYS = ("SPORT_MODEL_TEAM_DIR", "SPORT_MODEL_USERNAME", "SPORT_MODEL_PASSWORD",
-            "SPORT_MODEL_DISPLAY_NAME", "SPORT_MODEL_SECURE_COOKIE")
+            "SPORT_MODEL_DISPLAY_NAME", "SPORT_MODEL_SECURE_COOKIE", "SPORT_MODEL_EVAL_URL")
 
 
 def _clean(monkeypatch):
@@ -15,54 +17,105 @@ def _clean(monkeypatch):
         monkeypatch.delenv(key, raising=False)
 
 
-def test_evaluation_payload_is_internally_consistent():
-    report = evaluation.report()
-    assert report["updated"] == "2026-12-22"
-    assert report["nms"]["totals"]["before"] == 25
-    assert report["nms"]["totals"]["after"] == 17
-    assert report["nms"]["totals"]["duplicatesAfter"] == 1
-    assert sum(s["wrongBefore"] for s in report["nms"]["splits"]) == 25
-    assert sum(s["wrongAfter"] for s in report["nms"]["splits"]) == 17
-    assert [s["hits"] for s in report["threeVote"]["stages"]] == [10, 16, 17, 16]
-    assert [s["wrong"] for s in report["threeVote"]["stages"]] == [14, 14, 13, 9]
-    assert report["threeVote"]["residual"] == {"hits": 17, "wrong": 8,
-                                                "smallHits": 4, "historicalHits": 3}
-    assert report["v3"]["single"]["val"]["v3"] == {"hits": 4, "wrong": 9, "missed": 8}
-    assert report["v3"]["single"]["val"]["v2"]["wrong"] == 3
-    assert [r["hits"] for r in report["v3"]["retrain"]["runs"]] == [14, 8, 19]
-    assert [r["wrong"] for r in report["v3"]["retrain"]["runs"]] == [8, 7, 13]
-    assert len(report["experiments"]) == 16
-    assert report["wrist"]["aucDino"] == 0.619
-    assert report["wrist"]["aucProjection"] == 0.623
+def _payload(**overrides):
+    body = {"model": "V3-640-seed42", "screen_accuracy": 0.92, "box_accuracy": 0.64,
+            "train_images": 128, "test_images": 12, "note": "IoU≥0.50 · 阈值 0.20"}
+    body.update(overrides)
+    return body
 
 
-def test_evaluation_dashboard_is_public_without_login(tmp_path, monkeypatch):
+def test_model_eval_api_roundtrip_and_history(tmp_path, monkeypatch):
     _clean(monkeypatch)
     with TestClient(create_app(tmp_path)) as client:
-        assert client.get("/api/me").status_code == 401
-        response = client.get("/api/evaluation")
-        assert response.status_code == 200
-        assert response.headers["cache-control"] == "no-store"
-        data = response.json()
-        assert data["nms"]["totals"]["after"] == 17
-        assert len(data["experiments"]) == 16
+        assert client.get("/api/model-evals").json() == {"latest": None, "runs": []}
         page = client.get("/evaluation")
         assert page.status_code == 200
         assert "text/html" in page.headers["content-type"]
-        assert "模型评测看板" in page.text
-        assert "../api/evaluation" in page.text
-        assert "SPORT_MODEL_ADMINS" not in page.text
-        assert page.headers["cache-control"] == "no-store"
-        # The former admin-gated addresses are gone; no auth is needed anymore.
-        assert client.get("/api/admin/evaluation").status_code == 404
-        assert client.get("/admin/evaluation").status_code == 404
+        assert "模型评测" in page.text
+        assert "../api/model-evals" in page.text
+
+        saved = client.post("/api/model-evals", json=_payload())
+        assert saved.status_code == 201
+        row = saved.json()
+        assert row["id"] == 1
+        assert row["model"] == "V3-640-seed42"
+        assert row["screen_accuracy"] == 0.92 and row["box_accuracy"] == 0.64
+        assert row["train_images"] == 128 and row["test_images"] == 12
+        assert row["created_at"].endswith("+00:00")
+
+        second = client.post("/api/model-evals", json=_payload(model="V4-640", screen_accuracy=0.95,
+                                                               box_accuracy=0.7, test_images=16))
+        assert second.status_code == 201
+        data = client.get("/api/model-evals").json()
+        assert data["latest"]["model"] == "V4-640"
+        assert [run["id"] for run in data["runs"]] == [2, 1]
+        assert data["runs"][1]["screen_accuracy"] == 0.92
+
+    # The rows live in SQLite: a new app process on the same directory sees them.
+    with TestClient(create_app(tmp_path)) as client:
+        assert client.get("/api/model-evals").json()["latest"]["model"] == "V4-640"
 
 
-def test_evaluation_dashboard_still_works_when_logged_in(tmp_path, monkeypatch):
+def test_model_eval_api_validates_the_four_metrics(tmp_path, monkeypatch):
     _clean(monkeypatch)
     with TestClient(create_app(tmp_path)) as client:
-        assert client.post("/api/login", json={"username": "wangyiyi",
-                                                "password": "wangyiyisportsHorse"}).status_code == 200
-        assert "admin" not in client.get("/api/me").json()
-        assert client.get("/api/evaluation").status_code == 200
-        assert client.get("/evaluation").status_code == 200
+        for bad in (
+            _payload(screen_accuracy=1.2),
+            _payload(box_accuracy=-0.01),
+            _payload(train_images=-1),
+            _payload(test_images=12.5),
+            _payload(note="x" * 301),
+            {k: v for k, v in _payload().items() if k != "box_accuracy"},
+            _payload(unexpected="x"),
+        ):
+            assert client.post("/api/model-evals", json=bad).status_code == 422
+        assert client.get("/api/model-evals").json()["latest"] is None
+
+
+def test_training_hook_posts_the_dashboard_payload(monkeypatch):
+    captured = {}
+
+    class Reply:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return json.dumps({"id": 7, "created_at": "2026-12-22T06:00:00+00:00"}).encode()
+
+    def fake_urlopen(request, timeout=None):
+        captured["url"] = request.full_url
+        captured["body"] = json.loads(request.data.decode("utf-8"))
+        captured["timeout"] = timeout
+        return Reply()
+
+    monkeypatch.setattr("training.eval_hook.urlopen", fake_urlopen)
+    saved = report(model="V3-640", screen_accuracy=0.92, box_accuracy=0.64,
+                   train_images=128, test_images=12, note="seed 42",
+                   url="http://47.111.117.31:8765/api/model-evals")
+    assert saved["id"] == 7
+    assert captured["url"].endswith("/api/model-evals")
+    assert captured["body"] == {"model": "V3-640", "screen_accuracy": 0.92, "box_accuracy": 0.64,
+                                "train_images": 128, "test_images": 12, "note": "seed 42"}
+
+
+def test_hook_endpoint_env_and_offline_failure(monkeypatch):
+    monkeypatch.setenv("SPORT_MODEL_EVAL_URL", " http://10.0.0.5:8765/api/model-evals ")
+    assert endpoint() == "http://10.0.0.5:8765/api/model-evals"
+    assert endpoint("http://example.test/x") == "http://example.test/x"
+
+    def boom(*args, **kwargs):
+        raise OSError("offline")
+    monkeypatch.setattr("training.eval_hook.urlopen", boom)
+    # A network failure must not raise: training has already succeeded.
+    assert report(model="m", screen_accuracy=0.5, box_accuracy=0.5,
+                  train_images=1, test_images=1) is None
+
+
+def test_film_accuracy_uses_any_box_over_threshold():
+    labels = {"pos.jpg": [[0, 0, 10, 10]], "neg.jpg": []}
+    predictions = {"pos.jpg": [{"score": 0.8}], "neg.jpg": [{"score": 0.1}]}
+    assert film_accuracy(predictions, labels, 0.20) == 1.0
+    assert film_accuracy({"pos.jpg": [{"score": 0.1}], "neg.jpg": []}, labels, 0.20) == 0.5
