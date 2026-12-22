@@ -88,8 +88,6 @@
 
 [查看评测方法与局限](docs/evaluation.md) · [训练与发版标准](docs/model-eval-standard.md) · [核对模型版本](backend/models/registry.py)
 
-部署在 FastAPI 服务版时，还可以直接打开免登录的[模型评测看板](docs/development.md#模型评测看板)（`/evaluation`）：训练脚本会自动上报最近一次的关键指标。
-
 ## 项目导航
 
 **在线试用**通过 ONNX Runtime Web 在浏览器里推理，病例保存在当前浏览器的 IndexedDB。**[团队部署](docs/development.md#团队试用)**使用 FastAPI 和 SQLite，多台设备连接同一服务即可共享病例。两边的数据不会自动同步。

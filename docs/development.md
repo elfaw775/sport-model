@@ -76,7 +76,7 @@ python -m uvicorn backend.app:app --host 127.0.0.1 --port 8765
 
 ### 模型评测看板
 
-FastAPI 服务版提供一个小看板 `/evaluation`（JSON：`GET /api/model-evals`），只显示最新一条训练记录的四个数字：判断是否病变正确率、框选部位正确率、训练集图片数量、测试集数量；下面保留最近 30 条记录。免登录，Pages 版没有这个路由。数据存在同一个 SQLite 的 `model_evals` 表（[backend/evaluation.py](../backend/evaluation.py)），每次训练后 POST 一条，页面每 30 秒自动刷新：
+FastAPI 服务版另有一个不公开的评测地址 `/evaluation`（JSON：`GET /api/model-evals`），只给内部调试用，**没有侧栏入口，README 也不放链接**。它只显示最新一条训练记录的四个数字：判断是否病变正确率、框选部位正确率、训练集图片数量、测试集数量；下面保留最近 30 条记录。免登录，Pages 版没有这个路由。数据存在同一个 SQLite 的 `model_evals` 表（[backend/evaluation.py](../backend/evaluation.py)），每次训练后 POST 一条，页面每 30 秒自动刷新：
 
 ```bash
 python -m training.eval_hook --model V3-640 \
