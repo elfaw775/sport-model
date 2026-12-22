@@ -13,12 +13,12 @@ from typing import Literal, NamedTuple
 from uuid import UUID
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import analysis, annotations, horses, team
+from . import analysis, annotations, evaluation, horses, team
 from .demo_library import demo_library
 from .annotations import ImagePoint
 from .annotation_export import annotated_png
@@ -123,6 +123,11 @@ def prepare_database(database, default_demo):
 class Member(NamedTuple):
     username: str
     display_name: str
+
+
+def admin_usernames():
+    """Admin allowlist for the private evaluation dashboard (comma separated usernames)."""
+    return {name.strip() for name in os.environ.get("SPORT_MODEL_ADMINS", "").split(",") if name.strip()}
 
 
 class Credentials(BaseModel):
@@ -477,6 +482,11 @@ def create_app(data_dir=None, *, research_v3=False):
                         return Member(row["username"], accounts[row["username"]][1])
         raise HTTPException(401, "请先登录工作台")
 
+    def require_admin(user: Member = Depends(current_user)):
+        if user.username not in admin_usernames():
+            raise HTTPException(403, "仅管理员可查看模型评测看板")
+        return user
+
     def record_owner(identifier: str, _user: Member = Depends(current_user)):
         with connect() as database:
             query = "SELECT owner FROM cases WHERE number=?"
@@ -550,14 +560,26 @@ def create_app(data_dir=None, *, research_v3=False):
                              (now, token_hash(request.cookies.get(COOKIE, ""))))
             database.execute("INSERT INTO sessions VALUES (?, ?, ?)", (token_hash(token), username, now + SESSION_TTL))
         response.set_cookie(COOKIE, token, httponly=True, secure=secure_cookie, samesite="strict", max_age=SESSION_TTL)
-        return {"username": username, "display_name": name}
+        return {"username": username, "display_name": name, "admin": username in admin_usernames()}
 
     @api.get("/api/me")
     def me(user: Member = Depends(current_user)):
         identity = user._asdict()
+        identity["admin"] = user.username in admin_usernames()
         if private:
             identity["private_team"] = True
         return identity
+
+    @api.get("/api/admin/evaluation")
+    def admin_evaluation(user: Member = Depends(require_admin)):
+        data = evaluation.report()
+        data["viewer"] = {"username": user.username, "display_name": user.display_name}
+        return data
+
+    @api.get("/admin/evaluation", include_in_schema=False)
+    def admin_evaluation_page(_user: Member = Depends(require_admin)):
+        return FileResponse(ROOT / "frontend/admin/evaluation.html",
+                            headers={"Cache-Control": "no-store"})
 
     @api.post("/api/logout", status_code=204)
     def logout(request: Request):

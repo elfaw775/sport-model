@@ -39,6 +39,21 @@ DEMO_MODE=1 sudo -E bash deploy/install-ecs.sh
 
 > 演示模式的密码是公开的，只适合内网/临时演示，别对公网长期开放。
 
+### 管理员模型评测看板
+
+FastAPI 服务版还带一个只读看板：`http://<ECS公网IP>:8765/admin/evaluation`。访问它需要用 **`SPORT_MODEL_ADMINS`** 中列出的账号登录（逗号分隔，如 `wangyiyi,alice`）；不配置时任何账号都看不到（403）。配置好后，管理员登录会在左侧看到「模型评测」入口。
+
+```bash
+# 安装时一并写入管理员账号
+DEMO_MODE=1 ADMINS=wangyiyi bash deploy/install-ecs.sh
+
+# 已装好的服务：给单元补一行，然后重载重启
+sed -i '/^Environment=PYTHONUNBUFFERED=1/i Environment=SPORT_MODEL_ADMINS=wangyiyi' /etc/systemd/system/equivision.service
+systemctl daemon-reload && systemctl restart equivision
+```
+
+`install-ecs.sh` 重跑且未传 `ADMINS` 时会沿用旧单元里的名单。看板是静态数据快照（`backend/evaluation.py`），不进入 GitHub Pages 静态站；数据更新需修改该文件并重新部署。
+
 然后创建账号（每个成员一条，**交互输入密码，至少 12 位**）：
 
 ```bash

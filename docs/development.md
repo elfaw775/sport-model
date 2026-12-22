@@ -30,6 +30,7 @@ flowchart TD
 | 模型版本与检查项目 | [注册表](../backend/models/registry.py) · [筛查参数](../backend/models/dinov2-fetlock-84.json) · [选择器](../frontend/static/model-picker.js) |
 | Pages 浏览器版 | [启动](../frontend/pages/boot.js) · [批量分析](../frontend/pages/analysis.js) · [推理线程](../frontend/pages/inference.js) |
 | FastAPI 服务版 | [接口与 SQLite](../backend/app.py) · [批量分析](../backend/analysis.py) · [后端测试](../backend/tests/) |
+| 模型评测看板（管理员） | [评测数据快照](../backend/evaluation.py) · [管理员页面](../frontend/admin/evaluation.html) · [测试](../backend/tests/test_evaluation_dashboard.py) |
 | 数据、训练和复现 | [数据清单](../training/data/index_20261212.tsv) · [校验及训练命令](../training/data/README.md) · [训练归档](../training/README.md) |
 | 打包与发布 | [打包脚本](../scripts/build-pages.py) · [GitHub Actions](../.github/workflows/deploy.yml) · [旧版 Next.js 源码](../frontend/legacy/) |
 
@@ -72,6 +73,17 @@ python -m uvicorn backend.app:app --host 127.0.0.1 --port 8765
 - 使用 [成员命令](../backend/team.py) 管理账号。例如 `python -m backend.team disable reader01` 会撤销登录并保留病例。另有 `enable` 和 `passwd`。公开 Pages 的演示密码在私有库中无效。
 - 命令默认仅监听本机。跨设备访问时通过受限网络和 HTTPS 反向代理连接同一服务，保留外部主机名与协议，设置 `SPORT_MODEL_SECURE_COOKIE=1`。数据库放在服务器的持久化本地磁盘，避免网盘共享数据库文件。
 - 服务完成首次启动后，可在相同环境执行 `python scripts/backup_cases.py "$HOME/equivision-private/snapshot-01.sqlite3"`。[在线备份](../scripts/backup_cases.py) 校验完整性，保留原片和账号密码哈希，剔除会话，拒绝覆盖。将副本另存至受保护的独立介质。恢复时停服，在新建的私有目录中将备份命名为 `team.sqlite3`，切换目录变量后重启。成员须重新登录。
+
+### 模型评测看板（仅管理员）
+
+FastAPI 服务版另有只读看板 `/admin/evaluation`（JSON：`/api/admin/evaluation`）。两种鉴权都走登录会话；管理员名单来自环境变量 `SPORT_MODEL_ADMINS`，写登录账号、逗号分隔，留空时任何人都看不到。管理员登录后侧栏出现「模型评测」入口。看板汇总 V2 去重收紧、V3/扩增训练、三票共识与 RAD-DINO 修框的 16 轮实验、腕关节 AUC 和对应来源文件。
+
+```bash
+export SPORT_MODEL_ADMINS=wangyiyi
+python -m uvicorn backend.app:app --host 127.0.0.1 --port 8765
+```
+
+ECS 的 systemd 单元加一行 `Environment=SPORT_MODEL_ADMINS=wangyiyi` 后执行 `systemctl daemon-reload && systemctl restart equivision`；`deploy/install-ecs.sh` 也可以用 `ADMINS=wangyiyi` 在生成单元时写入。看板数据是 [backend/evaluation.py](../backend/evaluation.py) 里的静态快照（数字来自 [docs/evaluation.md](evaluation.md)、[three_vote 审计](../research/three_vote/evening-consensus-audit.json) 等文件），模型评测更新后需要同步修改。页面 [frontend/admin/evaluation.html](../frontend/admin/evaluation.html) 只由 FastAPI 管理员路由提供，不进入 GitHub Pages 静态产物；Pages 版没有这个看板。测试：`python -m pytest -q backend/tests/test_evaluation_dashboard.py`。
 
 ## 测试与复现
 

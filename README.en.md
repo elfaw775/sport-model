@@ -88,6 +88,8 @@ Screening counts films. Localization counts lesions. Image height alone classifi
 
 [Evaluation methods and limitations](docs/evaluation.md) · [Model registry](backend/models/registry.py)
 
+On the FastAPI deployment, an administrator can also open the read-only model evaluation dashboard (configure `SPORT_MODEL_ADMINS` on the server).
+
 ## Run locally
 
 The public site runs ONNX Runtime Web and stores cases in the current browser's IndexedDB. For a shared case library, use [one FastAPI service with SQLite](docs/development.md#团队试用). Browser records do not sync to the server.

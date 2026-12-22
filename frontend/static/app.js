@@ -1383,6 +1383,7 @@ async function render() {
   document.body.classList.toggle("case-reading", !!user && /^#case\//.test(location.hash));
   byId("navigation").hidden = byId("identity").hidden = !user;
   byId("display-name").textContent = user?.display_name || "";
+  byId("nav-evaluation").hidden = !user?.admin;
   const research = document.querySelector(".top .research");
   if (research && browserDemo) research.lastChild.textContent = user?.browser_guest
     ? " 本机演示访客 · 不用于诊断" : " 浏览器演示 · 病例保存在本机";

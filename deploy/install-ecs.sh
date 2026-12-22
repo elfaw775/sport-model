@@ -20,6 +20,7 @@ set -euo pipefail
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PORT="${PORT:-8765}"
 DEMO_MODE="${DEMO_MODE:-0}"   # DEMO_MODE=1：公开演示模式（默认 4 个账号，SPORT_MODEL_TEAM_DIR 不设）
+ADMINS="${ADMINS:-}"          # 可选：模型评测看板管理员账号（逗号分隔，如 wangyiyi,alice）；留空=无人可看
 
 # 运行服务的用户：优先 SERVICE_USER，其次 sudo 前的用户，再次 ubuntu
 if [ -z "${SERVICE_USER:-}" ]; then
@@ -94,6 +95,14 @@ UNIT_TEAM_ENV="Environment=SPORT_MODEL_TEAM_DIR=$TEAM_DIR"
 if [ "$DEMO_MODE" = "1" ]; then
   UNIT_TEAM_ENV="# demo mode: SPORT_MODEL_TEAM_DIR intentionally unset"
 fi
+# 重装时如果没重新传 ADMINS，就沿用旧单元里的管理员名单，避免悄悄把看板关掉。
+if [ -z "$ADMINS" ] && [ -f /etc/systemd/system/equivision.service ]; then
+  ADMINS="$(sed -n 's/^Environment=SPORT_MODEL_ADMINS=//p' /etc/systemd/system/equivision.service | head -n 1)"
+fi
+UNIT_ADMIN_ENV=""
+if [ -n "$ADMINS" ]; then
+  UNIT_ADMIN_ENV="Environment=SPORT_MODEL_ADMINS=$ADMINS"
+fi
 cat > /etc/systemd/system/equivision.service <<EOF
 [Unit]
 Description=EQUIVISION equine X-ray workbench (FastAPI + SQLite + ONNX Runtime CPU)
@@ -104,6 +113,7 @@ Type=simple
 User=$SERVICE_USER
 WorkingDirectory=$REPO_DIR
 $UNIT_TEAM_ENV
+$UNIT_ADMIN_ENV
 Environment=PYTHONUNBUFFERED=1
 ExecStart=$VENV/bin/python -m uvicorn backend.app:app --host 0.0.0.0 --port $PORT --workers 1
 Restart=on-failure
@@ -179,5 +189,9 @@ else
   echo "   其他账号重复上面的 add 命令即可（如 12 个同学就建 12 个）"
   echo "📌 备份数据（含原片与账号）："
   echo "   cd $REPO_DIR && SPORT_MODEL_TEAM_DIR=$TEAM_DIR $VENV/bin/python scripts/backup_cases.py $TEAM_DIR/snapshot-01.sqlite3"
+fi
+if [ -n "$ADMINS" ]; then
+  echo "📌 模型评测看板（仅管理员，需登录）: http://<本机IP>:$PORT/admin/evaluation"
+  echo "   管理员账号: $ADMINS"
 fi
 echo "=============================================================="

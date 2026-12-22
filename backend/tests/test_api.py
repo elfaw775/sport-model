@@ -172,7 +172,7 @@ def test_members_share_cases_but_keep_distinct_creator_and_reviewer(team, monkey
     monkeypatch.setattr(detector, "detect", lambda _image: [])
     for username, name in members.items():
         identity = sign_in_member(team, username)
-        assert identity == team.get("/api/me").json() == {"username": username, "display_name": name}
+        assert identity == team.get("/api/me").json() == {"username": username, "display_name": name, "admin": False}
 
     sign_in_member(team, "wangyiyi")
     case = team.post("/api/visits", json={"horse_name": "追风"}).json()

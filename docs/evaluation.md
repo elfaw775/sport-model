@@ -24,6 +24,8 @@ V2 先保留分数 ≥ 0.20 的候选框。按分数从高到低，和已保留�
 
 [评测脚本](../scripts/evaluate_models.py) · [片高对照与分组](../scripts/study-audit.mjs) · [逐片折外结果](../image-study/published/cv84/three-model-oof.csv) · [整片研究](../image-study/README.zh-CN.md) · [投照验证](../training/scripts/train-projection.mjs) · [历史定位实验](../training/results/yolo-family-2026-11-19/README.md)
 
+FastAPI 服务版还提供只读的[模型评测看板](../frontend/admin/evaluation.html)（`/admin/evaluation`，仅 `SPORT_MODEL_ADMINS` 中的管理员账号可看）：它把这些数字、三票/RAD-DINO 的 16 轮实验和来源文件放在同一页。看板是 [backend/evaluation.py](../backend/evaluation.py) 的静态快照；本页指标更新时要一起改。
+
 ## 下载、运行和定位的边界
 
 2026-12-12 在同一台 Apple Silicon Mac 上分段测量。两条路径的计时范围不同，不能把耗时相除作为用户提速倍数。

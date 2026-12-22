@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>EQUIVISION · 模型评测看板</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg:#0f2b24; --bg2:#08201b; --paper:#f5f2e8; --card:#fcfaf3; --line:#d7ded3;
+  --ink:#112923; --muted:#5b7069; --soft:#7e918a;
+  --green:#2d6a54; --green-ink:#123f32; --gold:#b68a44; --rust:#bc5c37;
+  --bad:#b34936; --good:#2b7c5a; --chip:#e9efe7;
+}
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:88px; }
+body { margin:0; color:var(--ink); background:var(--bg2);
+  font:15px/1.6 "PingFang SC","Microsoft YaHei","Noto Sans SC","Segoe UI",sans-serif;
+  -webkit-font-smoothing:antialiased; }
+a { color:var(--green-ink); text-decoration:none; border-bottom:1px solid #9fbdb0; }
+a:hover { border-color:var(--green); }
+code { font-family:ui-monospace,"Cascadia Mono",Consolas,monospace; font-size:.9em;
+  background:#e7ede5; padding:1px 5px; border-radius:4px; }
+.topbar { position:sticky; top:0; z-index:20; background:#0b251fef; color:#f1ebd9;
+  border-bottom:1px solid #ffffff1c; backdrop-filter:blur(8px); }
+.topbar .in { max-width:1220px; margin:auto; padding:12px clamp(16px,3vw,32px);
+  display:flex; align-items:center; gap:18px; flex-wrap:wrap; }
+.wordmark { font:700 15px/1 Georgia,serif; letter-spacing:.14em; color:#f6edda; }
+.wordmark span { color:#e0b36c; }
+.topbar .where { color:#a9bdb2; font-size:12px; letter-spacing:.12em; }
+.topbar .spacer { flex:1; }
+.topbar .who { font-size:12.5px; color:#d5e0d5; }
+.topbar button { font:inherit; font-size:12.5px; color:#d5e0d5; background:none; border:1px solid #ffffff30;
+  border-radius:999px; padding:5px 12px; cursor:pointer; }
+.topbar button:hover { background:#ffffff12; }
+.topbar a.plain { color:#d5e0d5; border:0; font-size:12.5px; }
+.topbar a.plain:hover { color:#fff; }
+
+.wrap { max-width:1220px; margin:0 auto; padding:0 clamp(16px,3vw,32px) 80px; }
+.hero { margin:26px 0 0; padding:clamp(26px,4vw,52px) clamp(20px,4vw,50px);
+  color:#f3eedf; border-radius:20px; border:1px solid #ffffff1c;
+  background:radial-gradient(1200px 500px at 92% -20%,#2e6b55 0%,transparent 60%),
+             linear-gradient(145deg,#123d32,#0c2a22 58%,#143426);
+  box-shadow:0 26px 70px #00140f66; }
+.hero .kick { font:600 11px/1 ui-monospace,Consolas,monospace; letter-spacing:.2em; color:#d8b67b; margin:0 0 22px; }
+.hero h1 { font:600 clamp(34px,5.2vw,62px)/1.1 "Songti SC","Noto Serif SC","SimSun",serif;
+  letter-spacing:.04em; margin:0 0 14px; }
+.hero .lead { max-width:720px; margin:0; color:#cfddd2; font-size:clamp(14px,1.5vw,17px); line-height:1.8; }
+.hero .meta { margin:22px 0 0; color:#a9c1b2; font-size:12.5px; letter-spacing:.04em; }
+.hero .meta b { color:#f0e0bc; font-weight:600; }
+.hero .figs { display:flex; flex-wrap:wrap; gap:12px; margin-top:26px; }
+.hero .fig { border:1px solid #ffffff24; background:#ffffff0b; border-radius:12px; padding:10px 16px; min-width:150px; }
+.hero .fig strong { display:block; font:600 26px/1.15 ui-monospace,Consolas,monospace; color:#f7e6bd; }
+.hero .fig span { display:block; color:#b5c9bc; font-size:12px; margin-top:4px; }
+
+.toc { display:flex; flex-wrap:wrap; gap:8px; margin:18px 0 0; }
+.toc a { font-size:12.5px; border:1px solid #ffffff26; color:#d9e4d8; background:#ffffff09;
+  padding:6px 12px; border-radius:999px; letter-spacing:.02em; }
+.toc a:hover { background:#ffffff1c; border-color:#ffffff55; }
+
+.notice { margin:22px 0 0; padding:12px 16px; border-radius:12px; background:#fbf3df; color:#5e4c28;
+  border:1px solid #e5d5ae; font-size:13px; display:flex; gap:10px; align-items:flex-start; }
+.notice b { color:#7a521a; }
+.notice .ico { width:18px; height:18px; flex:none; border-radius:50%; background:#b9904e; color:#fff;
+  font:700 12px/18px serif; text-align:center; }
+
+.panel { background:var(--card); border:1px solid var(--line); border-radius:18px;
+  margin-top:22px; padding:clamp(20px,3.2vw,40px); box-shadow:0 20px 54px #00120c4d; }
+.sec-head { display:flex; gap:18px; align-items:flex-start; margin-bottom:22px; }
+.sec-head .no { font:600 13px/1 ui-monospace,Consolas,monospace; color:#a57e3f; border:1px solid #d9c396;
+  border-radius:8px; padding:7px 8px; margin-top:6px; background:#fbf5e6; }
+.sec-head h2 { font:600 clamp(22px,2.7vw,32px)/1.3 "Songti SC","Noto Serif SC","SimSun",serif;
+  letter-spacing:.03em; margin:0; }
+.sec-head p { margin:6px 0 0; color:var(--muted); font-size:13.5px; }
+h3 { font-size:17px; margin:28px 0 10px; letter-spacing:.02em; }
+h4 { font-size:14px; margin:0; }
+.sub { color:var(--muted); font-size:13px; }
+.footnote { color:var(--soft); font-size:12.5px; margin-top:14px; }
+
+.kpi-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(178px,1fr)); gap:12px; }
+.kpi { border:1px solid var(--line); background:#ffffff9c; border-radius:13px; padding:14px 16px 13px; min-width:0; }
+.kpi small { display:block; color:var(--muted); font-size:12px; letter-spacing:.05em; }
+.kpi strong { display:block; margin-top:3px; font:600 25px/1.25 ui-monospace,"Cascadia Mono",Consolas,monospace;
+  letter-spacing:-.02em; white-space:nowrap; }
+.kpi span { display:block; margin-top:3px; color:var(--soft); font-size:12px; }
+.kpi.good strong { color:var(--good); }
+.kpi.gold strong { color:#8a6a2d; }
+.kpi.warn strong { color:var(--rust); }
+
+.table-wrap { overflow-x:auto; border:1px solid var(--line); border-radius:12px; }
+table { border-collapse:collapse; width:100%; font-size:13.5px; }
+th, td { padding:9px 12px; text-align:right; white-space:nowrap; border-bottom:1px solid #e7ebe2; }
+th { background:#eef2ea; color:#4a6158; font-weight:600; font-size:12px; letter-spacing:.02em; }
+th:first-child, td:first-child { text-align:left; }
+tr:last-child td { border-bottom:0; }
+tbody tr:hover td { background:#f7f5eb; }
+tbody tr.hl td { background:#f5f0df; font-weight:600; }
+td small { color:var(--soft); font-weight:400; }
+.up { color:var(--good); font-weight:600; }
+.down { color:var(--bad); font-weight:600; }
+
+.bars { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:16px; margin:18px 0 4px; }
+.bars-group { border:1px solid var(--line); border-radius:12px; padding:12px 14px; background:#ffffff80; }
+.bars-head { display:flex; justify-content:space-between; gap:10px; margin-bottom:9px; font-size:12.5px; }
+.bars-head strong { font-size:13px; }
+.bars-head span { color:var(--soft); font-size:12px; }
+.bar-row { display:grid; grid-template-columns:64px 1fr 34px; align-items:center; gap:9px; margin:4px 0; }
+.bar-label { font-size:11.5px; color:var(--muted); font-family:ui-monospace,Consolas,monospace; }
+.bar-track { height:9px; border-radius:99px; background:#e7ece3; overflow:hidden; }
+.bar-fill { display:block; height:100%; border-radius:99px; }
+.bar-before { background:#c7b48a; }
+.bar-after { background:#3b8067; }
+.bar-val { text-align:right; font:600 12.5px/1 ui-monospace,Consolas,monospace; }
+.bars-legend { display:flex; gap:16px; color:var(--soft); font-size:12px; margin-top:10px; }
+.bars-legend i { display:inline-block; width:12px; height:6px; border-radius:4px; margin-right:5px; vertical-align:1px; }
+
+.callout { margin:14px 0 0; padding:12px 15px; border-radius:10px; border:1px solid #dccba7;
+  background:#faf3e1; font-size:13px; color:#514226; }
+.callout.warn { border-color:#e4bcae; background:#fbefe9; color:#633a2c; }
+.callout.plain { border-color:#cbdcd1; background:#eef4ef; color:#274c3c; }
+.callout b { font-weight:650; }
+.two { display:grid; grid-template-columns:1fr 1fr; gap:18px 28px; }
+.three { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+
+.gates { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+.gate { font-size:12px; border-radius:999px; padding:4px 11px; border:1px solid #cbdcd1; background:#eef4ef; color:#2b5f49; }
+.gate.fail { border-color:#e2b3a5; background:#faeee8; color:#9e4c35; }
+.gate small { font-weight:650; margin-left:4px; }
+.gate.pass small { color:#2b7c5a; }
+.gate.fail small { color:#b34936; }
+
+details.foldbox { margin-top:12px; border:1px solid var(--line); border-radius:12px; background:#ffffff7a; overflow:hidden; }
+details.foldbox summary { cursor:pointer; list-style:none; padding:11px 14px; font-size:13px; color:#38594c; font-weight:600; }
+details.foldbox summary::-webkit-details-marker { display:none; }
+details.foldbox summary::before { content:"▸ "; color:#a08856; }
+details.foldbox[open] summary::before { content:"▾ "; }
+details.foldbox table { border-top:1px solid var(--line); }
+
+.timeline { list-style:none; margin:8px 0 0; padding:0; display:grid; gap:2px; }
+.timeline li { display:grid; grid-template-columns:44px 1fr; gap:10px; padding:10px 0; border-top:1px solid #e6ebe2; }
+.timeline li:first-child { border-top:0; }
+.exp-no { font:600 12px/1 ui-monospace,Consolas,monospace; color:#99804d; padding-top:3px; }
+.exp-body h4 { font-size:13.5px; font-weight:600; }
+.exp-body p { margin:2px 0 0; color:var(--muted); font-size:12.7px; line-height:1.65; }
+.tag { display:inline-block; margin-left:7px; font-size:10.5px; font-weight:500; border-radius:4px; padding:1px 5px; vertical-align:1px; }
+.t-info { background:#e9efe7; color:#476356; }
+.t-stop { background:#f5ecd9; color:#856427; }
+.t-watch { background:#e3eef3; color:#2e6078; }
+.t-reject { background:#f8e7e2; color:#9a4d3a; }
+.detail-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:12px; margin-top:14px; }
+.detail-grid .cell { border:1px solid var(--line); border-radius:12px; padding:12px 15px; background:#ffffff80; }
+.detail-grid .cell b { display:block; font:600 21px/1.3 ui-monospace,Consolas,monospace; color:#7e5b26; }
+.detail-grid .cell span { display:block; color:var(--muted); font-size:12.5px; }
+
+.residual { display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; margin-top:12px;
+  border:1px solid #d8c69e; border-radius:12px; padding:12px 16px; background:#f8f1dd; }
+.residual strong { font:600 20px/1.2 ui-monospace,Consolas,monospace; color:#75551c; }
+.residual span { font-size:12.5px; color:#6d5c3a; }
+
+.rangebar { position:relative; height:26px; border-radius:99px; background:linear-gradient(90deg,#e8d5bf,#d5e5db); margin:12px 0 4px; }
+.rangebar::after { content:"0.308"; position:absolute; left:0; bottom:-20px; font-size:11px; color:var(--muted);
+  font-family:ui-monospace,Consolas,monospace; }
+.rangebar::before { content:"0.917"; position:absolute; right:0; bottom:-20px; font-size:11px; color:var(--muted);
+  font-family:ui-monospace,Consolas,monospace; }
+.auc-row { display:grid; grid-template-columns:170px 1fr 50px; gap:10px; align-items:center; margin:5px 0; }
+.auc-row .bar-track { height:11px; }
+
+.sources { margin:8px 0 0; padding:0; list-style:none; display:grid; gap:9px; }
+.sources li { border-top:1px solid #e6ebe2; padding-top:9px; font-size:13px; }
+.sources li:first-child { border-top:0; padding-top:0; }
+.sources .src-label { color:var(--ink); font-weight:600; margin-left:6px; }
+.sources p { margin:2px 0 0; color:var(--muted); font-size:12.4px; }
+.sources a { word-break:break-all; }
+
+.foot { color:#9fb6aa; font-size:11.5px; margin:24px 4px 0; display:flex; justify-content:space-between; gap:14px; flex-wrap:wrap; }
+.empty { max-width:560px; margin:70px auto; background:var(--card); color:var(--ink); border-radius:16px;
+  padding:30px 34px; border:1px solid var(--line); }
+.empty h1 { font:600 26px/1.3 "Songti SC","Noto Serif SC",serif; margin:0 0 8px; }
+.empty p { color:var(--muted); font-size:13.5px; }
+
+@media (max-width:760px) {
+  .two { grid-template-columns:1fr; }
+  .three { grid-template-columns:1fr; }
+  .hero .figs { gap:8px; }
+  .hero .fig { min-width:120px; padding:8px 12px; }
+  .hero .fig strong { font-size:21px; }
+  .sec-head { gap:11px; }
+  .topbar .where { display:none; }
+  th, td { padding:8px 9px; }
+  .auc-row { grid-template-columns:120px 1fr 46px; }
+}
+@media print {
+  body { background:#fff; }
+  .topbar, .toc { display:none; }
+  .panel { box-shadow:none; break-inside:avoid; }
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="in">
+    <span class="wordmark" lang="en">EQUIVISION<span>.</span></span>
+    <span class="where">模型评测看板 · 管理员</span>
+    <span class="spacer"></span>
+    <span class="who">管理员：<b id="who">…</b></span>
+    <a class="plain" href="../#new">← 返回工作台</a>
+    <button type="button" id="logout">退出登录</button>
+  </div>
+</header>
+
+<main id="app" class="wrap">
+  <div class="panel"><p>正在加载评测数据…</p></div>
+</main>
+
+<script>
+'use strict';
+const app = document.getElementById('app');
+const esc = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pct = x => x == null ? '—' : (x * 100).toFixed(1) + '%';
+const num = x => x == null ? '—' : String(x);
+const escAttr = esc;
+
+function kpi(label, value, note, tone = '') {
+  return `<div class="kpi ${tone}"><small>${esc(label)}</small><strong>${esc(value)}</strong><span>${esc(note)}</span></div>`;
+}
+
+function barRow(label, value, max, kind) {
+  const width = max > 0 ? Math.max(2, Math.round(value / max * 100)) : 0;
+  return `<div class="bar-row"><span class="bar-label">${esc(label)}</span><span class="bar-track"><span class="bar-fill ${kind}" style="width:${width}%"></span></span><b class="bar-val">${num(value)}</b></div>`;
+}
+
+function render(data) {
+  document.getElementById('who').textContent = data.viewer?.display_name || '—';
+  app.innerHTML = hero(data) + nms(data.nms) + v3(data.v3) + consensus(data) + wrist(data.wrist) + sources(data);
+  document.getElementById('logout').addEventListener('click', async () => {
+    try { await fetch('../api/logout', {method: 'POST'}); } catch {}
+    location.href = '../';
+  });
+}
+
+function hero(data) {
+  return `
+  <section class="hero" aria-label="看板概览">
+    <p class="kick">EQUIVISION · 研究评测 / ADMIN VIEW</p>
+    <h1>模型评测看板</h1>
+    <p class="lead">从 84 张历史片到 69 张新增片，再到 80 张共同留出片——现役模型与 16 轮专项实验的同一张账。</p>
+    <p class="meta">数据快照 <b>${esc(data.updated)}</b> · 仅管理员可见 · 研究复评，不用于临床</p>
+    <div class="figs">
+      <div class="fig"><strong>84 → 153</strong><span>历史 84 张 + 新增已复核 69 张</span></div>
+      <div class="fig"><strong>16 轮</strong><span>检索至 2026-12-17 的专项实验</span></div>
+      <div class="fig"><strong>0 个</strong><span>替换现役 V2 的候选</span></div>
+    </div>
+  </section>
+  <nav class="toc" aria-label="章节">
+    <a href="#overview">总览</a>
+    <a href="#nms">01 · V2 去重收紧</a>
+    <a href="#v3">02 · V3 重训</a>
+    <a href="#consensus">03 · 三票共识 / 16 轮实验</a>
+    <a href="#wrist">04 · 腕关节</a>
+    <a href="#sources">数据来源</a>
+  </nav>
+  <div class="notice"><span class="ico">!</span><span><b>读数前请留意：</b>${esc(data.disclaimer)} “框精确率 = 命中 /（命中 + 错框）”，错框含重复框；匹配阈值 IoU ≥ 0.50；整片筛查与定位是两件事。</span></div>
+  <section id="overview" class="panel">
+    <div class="sec-head"><span class="no">00</span><div><h2>现在线上是什么</h2>
+      <p>2026-12 的评测结论：现役定位仍是 V2（只改了 NMS 后处理），整片筛查仍是 DINOv2；其余全部留在离线研究。</p></div></div>
+    <div class="kpi-grid">
+      ${kpi('现役定位', 'V2', 'NMS IoU 0.50 · 阈值 0.20 · 权重未换', 'good')}
+      ${kpi('现役整片筛查', 'DINOv2-Small', '84 张五折：68 张阳性检出 66、16 张阴性误报 0', 'good')}
+      ${kpi('离线实验', '未上线', 'V3 单模型 / 三票补框 / RAD-DINO 修框均未通过验收', 'warn')}
+      ${kpi('腕关节新骨增生', '入口关闭', '5 阳 / 63 阴 / 1 其他 · AUC 0.619 ≈ 体位 0.623', '')}
+    </div>
+    <div class="two" style="margin-top:16px">
+      <div><h4>整片筛查 · DINOv2 五折（84 张历史片）</h4>
+        <div class="sub">阳性 68 张检出 66 · 阴性 16 张全部未报警</div>
+        <div class="table-wrap" style="margin-top:8px"><table>
+          <thead><tr><th>投照方向</th><th>检出 / 总数</th></tr></thead>
+          <tbody>${data.screening.historical.byView.map(([name, hit, total]) => `<tr><td>${esc(name)}</td><td>${hit} / ${total}</td></tr>`).join('')}
+          <tr class="hl"><td>仅用图像高度基线</td><td>${esc(data.screening.historical.heightOnly)}</td></tr></tbody>
+        </table></div>
+        <p class="footnote">新增 69 张明确骨折片：DINOv2 提示 ${data.screening.new.detected} / ${data.screening.new.films}，漏 ${data.screening.new.missed} 张；全为阳性片，估不了误报率。</p>
+      </div>
+      <div><h4>怎么解读这份看板</h4>
+        <p class="sub" style="line-height:1.85;margin-top:7px">每个阶段的样本、分组和门槛都不同，不能把不同表的数字直接相加或互相比大小。看板里标注的 <code>命中</code>、<code>错框</code>、<code>漏检</code> 都是相对参考标注的<b>框级</b>计数；整片筛查另表按片计。<br>
+        这些片子已反复用于版本比较——V2 在 94 张非训练片上的 15 处命中，不代表新病例也会有同样表现。</p>
+      </div>
+    </div>
+  </section>`;
+}
+
+function nms(n) {
+  const t = n.totals;
+  const max = Math.max(...n.splits.map(s => Math.max(s.wrongBefore, s.wrongAfter)));
+  return `
+  <section id="nms" class="panel">
+    <div class="sec-head"><span class="no">01</span><div><h2>现役 V2 · 后处理去重收紧</h2>
+      <p>唯一已上线生效的模型优化：不换权重，只把重叠去重门槛从 IoU 0.70 收紧到 0.50。</p></div></div>
+    <div class="kpi-grid">
+      ${kpi('非训练片', t.films + ' 张', '153 张总片数 − 59 张 V2 训练片')}
+      ${kpi('误报框', t.before + ' → ' + t.after, '−' + Math.round((1 - t.after / t.before) * 100) + '%（−' + (t.before - t.after) + ' 个）', 'good')}
+      ${kpi('其中重复框', t.duplicatesBefore + ' → ' + t.duplicatesAfter, '同一个参考病灶被多报的框')}
+      ${kpi('命中', t.hitsBefore + ' → ' + t.hitsAfter, '不变 · 漏检 ' + t.missed + ' 处也不变', 'gold')}
+    </div>
+    <h3>三组片子各自的错框数</h3>
+    <div class="bars">
+      ${n.splits.map(s => `<div class="bars-group">
+        <div class="bars-head"><strong>${esc(s.name)}</strong><span>${s.films} 张 · 命中 ${s.hits} 不变</span></div>
+        ${barRow('IoU 0.70', s.wrongBefore, max, 'bar-before')}
+        ${barRow('IoU 0.50', s.wrongAfter, max, 'bar-after')}
+      </div>`).join('')}
+    </div>
+    <div class="bars-legend"><span><i class="bar-before"></i>旧门槛 0.70</span><span><i class="bar-after"></i>现役 0.50</span></div>
+    <div class="table-wrap" style="margin-top:14px"><table>
+      <thead><tr><th>数据组</th><th>片</th><th>参考病灶</th><th>命中</th><th>错框 0.70</th><th>错框 0.50</th><th>减少</th></tr></thead>
+      <tbody>${n.splits.map(s => `<tr><td>${esc(s.name)}</td><td>${s.films}</td><td>${s.targets}</td><td>${s.hits}</td><td>${s.wrongBefore}</td><td><b>${s.wrongAfter}</b></td><td class="up">−${s.wrongBefore - s.wrongAfter}</td></tr>`).join('')}
+      <tr class="hl"><td>合计（非训练片）</td><td>${t.films}</td><td>—</td><td>${t.hitsAfter}</td><td>${t.before}</td><td>${t.after}</td><td class="up">−${t.before - t.after}</td></tr></tbody>
+    </table></div>
+    <p class="footnote">复算：<code>python scripts/evaluate_models.py --compare-nms</code>（同一份 V2 原始张量，仅改 NMS IoU）。本次复跑核对：94 张误报 25→17、重复框 4→1、命中 15→15、漏检 85→85；两次都命中同一批 15 处参考病灶。</p>
+  </section>`;
+}
+
+function v3(v) {
+  const s = v.single, r = v.retrain;
+  const cell = (row) => `<tr><td>${esc(row.name)}</td><td>${row.films} 张 / ${row.targets} 灶</td><td>${row.v2.hits}</td><td>${row.v2.wrong}</td><td><b>${row.v3.hits}</b></td><td><b>${row.v3.wrong}</b></td><td>${esc(row.delta)}</td></tr>`;
+  const rows = [
+    {name: '验证集', ...s.val, delta: '命中 −1 · 错框 +6'},
+    {name: '历史留出集', ...s.test, delta: '命中持平 · 错框 +1'},
+  ];
+  const maxHits = Math.max(...r.runs.map(x => x.hits), r.v2.hits);
+  return `
+  <section id="v3" class="panel">
+    <div class="sec-head"><span class="no">02</span><div><h2>V3 重训 · 单模型 + 5 折 × 3 种子扩充</h2>
+      <p>纳入新增 69 张已复核球节骨折片重新训练。结论：<b>不替换现役 V2</b>，V3 只保留为离线对照。</p></div></div>
+
+    <h3>A · 单模型 V3 对照（固定登记配置）</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>数据组</th><th>样本</th><th>V2 命中</th><th>V2 错框</th><th>V3 命中</th><th>V3 错框</th><th>结论</th></tr></thead>
+      <tbody>${rows.map(cell).join('')}</tbody>
+    </table></div>
+    <div class="callout warn"><b>数字核对：</b>V3 在 13 张验证片上 4 命中 / 9 错框无误；但“现役 V2 错框 6、历史留出 2”是 <b>NMS 0.70 收紧前</b>的旧数。按现役 0.50 复算，V2 验证错框是 <b>3</b>、历史留出是 <b>1</b>；历史留出只命中数打平（3 = 3），错框并不打平（V3 2 个 vs V2 1 个）。V3 目前仍沿用旧配置 0.70。<br>
+    复算：<code>python scripts/evaluate_models.py</code> · 2026-12-22 在本地对注册 ONNX 的复跑与上表一致。</div>
+    <p class="footnote">${esc(s.note)}</p>
+
+    <h3>B · 5 折 × 3 种子扩充训练（仅验证折，80 张共同验证片）</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>方案</th><th>命中</th><th>错框</th><th>保住 V2 原历史命中</th></tr></thead>
+      <tbody>
+        <tr class="hl"><td>V2（现役基线）</td><td>${r.v2.hits}</td><td>${r.v2.wrong}</td><td>${r.v2.protected} / 3</td></tr>
+        ${r.runs.map(x => `<tr><td>扩充训练 · 种子 ${x.seed}</td><td><b>${x.hits}</b></td><td>${x.wrong}</td><td class="${x.protected < 3 ? 'down' : ''}">${x.protected} / 3</td></tr>`).join('')}
+      </tbody>
+    </table></div>
+    <div class="bars" style="margin-top:12px">
+      <div class="bars-group"><div class="bars-head"><strong>三个种子的命中</strong><span>波动 8–19 处</span></div>
+        ${r.runs.map(x => `<div class="bar-row"><span class="bar-label">seed ${x.seed}</span><span class="bar-track"><span class="bar-fill bar-after" style="width:${Math.round(x.hits / maxHits * 100)}%"></span></span><b class="bar-val">${x.hits}</b></div>`).join('')}
+      </div>
+      <div class="bars-group"><div class="bars-head"><strong>旧片 / 新片病灶中位面积（占原图）</strong><span>新片小了一半多</span></div>
+        ${barRow('旧片', r.medianAreaOldPct, r.medianAreaOldPct, 'bar-before')}
+        ${barRow('新片', r.medianAreaNewPct, r.medianAreaOldPct, 'bar-after')}
+        <p class="footnote" style="margin-top:8px">按旧片大小构成标准化后，新片召回仍低 <b>${r.gapPp.toFixed(1)}</b> 个百分点（旧片 ${r.oldRecallPct.toFixed(1)}% → 新片 ${r.newRecallPct.toFixed(1)}% → 标准化 ${r.standardizedNewRecallPct.toFixed(1)}%）。</p>
+      </div>
+    </div>
+    <p class="footnote">${esc(r.note)} 种子 42/43/44 命中 14 / 8 / 19、错框 8 / 7 / 13；每个种子都丢了 1–2 处 V2 原先稳定的历史命中（保住 2 / 1 / 2，共 3）。分组来自 134 个保守代理组（不确认是 134 匹马）。</p>
+  </section>`;
+}
+
+function consensus(data) {
+  const c = data.threeVote, co = c.cohort;
+  return `
+  <section id="consensus" class="panel">
+    <div class="sec-head"><span class="no">03</span><div><h2>三票共识补框 + RAD-DINO 局部修框</h2>
+      <p>80 张共同留出片 · ${co.targets} 处病灶 · ${co.small} 处小灶 · ${co.groups} 个代理组 · ${co.negatives} 张共同阴性。全部是反复使用的内部片。</p></div></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>阶段</th><th>命中</th><th>漏检</th><th>错框</th><th>框精确率</th><th>小灶命中</th><th>保住原历史病灶</th><th>重复框</th></tr></thead>
+      <tbody>${c.stages.map(s => `<tr class="${s.key === 'repaired' ? 'hl' : ''}"><td>${esc(s.label)}</td><td><b>${s.hits}</b></td><td>${s.missed}</td><td>${s.wrong}</td><td>${pct(s.precision)}</td><td>${s.smallHits} / ${co.small}</td><td>${s.historicalHits} / 3</td><td>${s.duplicates}</td></tr>`).join('')}</tbody>
+    </table></div>
+    <div class="residual"><span>静音残差共识（内部追加候选）</span><strong>${c.residual.hits} 命中 / ${c.residual.wrong} 错框</strong><span>小灶 ${c.residual.smallHits}/${co.small} · 保住原历史 ${c.residual.historicalHits}/3 —— 目前最好的一组数，但没有通过验收。</span></div>
+    <h3>验收门槛：没有全部通过 → 未上线</h3>
+    <div class="gates">${c.gates.map(g => `<span class="gate ${g.pass ? 'pass' : 'fail'}">${g.pass ? '✓' : '✗'} ${esc(g.label)}<small>${g.pass ? '通过' : '未过'}</small></span>`).join('')}</div>
+    <p class="footnote">修框相对三票补框的净命中增量为 0（同时丢了 2 处原命中、找回 2 处）。相对 V2 的配对重抽样：命中差 +6，区间 [0, 12]；错框差 −5，[−10, 0] —— 区间下界没有大于 0，且原历史命中没有全部保住。</p>
+
+    <details class="foldbox"><summary>逐折门槛与验证 / 留出结果（5 折）</summary>
+      <div class="table-wrap" style="border:0;border-radius:0"><table>
+        <thead><tr><th>折</th><th>验证片</th><th>预算</th><th>三票验证错框</th><th>质量门槛</th><th>修框后验证错框</th><th>留出片</th><th>留出命中</th><th>留出错框</th></tr></thead>
+        <tbody>${c.folds.map(f => `<tr><td>${f.panel}</td><td>${f.validation_n}</td><td>${f.max_fp}</td><td>${f.strict_validation_fp}</td><td>${f.quality_cut.toFixed(2)}</td><td>${f.corrected_validation_fp}</td><td>${f.held_n}</td><td>${f.held_tp}</td><td>${f.held_fp}</td></tr>`).join('')}</tbody>
+      </table></div>
+    </details>
+
+    <h3>关键拆解（来自 16 轮专项实验）</h3>
+    <div class="detail-grid">
+      <div class="cell"><b>34 / 157</b><span>内部 157 处病灶里，YOLO 有 34 处其实已经框到位置但分数太低。</span></div>
+      <div class="cell"><b>27 / 32 → 4 / 32</b><span>Faster R-CNN 候选阶段覆盖 27 处，最后过 0.90 分数线的只剩 4 处 —— 瓶颈是打分排序。</span></div>
+      <div class="cell"><b>7.23% → 3.29%</b><span>旧片 vs 新片病灶中位面积（占原图）；大小标准化后新片召回仍低 6.8 个百分点。</span></div>
+    </div>
+
+    <h3>16 轮专项实验 · 一览</h3>
+    <ol class="timeline">${data.experiments.map(e => `<li>
+      <div class="exp-no">${String(e.n).padStart(2, '0')}</div>
+      <div class="exp-body"><h4>${esc(e.title)}<span class="tag t-${esc(e.status)}">${({'info':'记录','stop':'停止','watch':'待复现','reject':'拒绝'})[e.status] || esc(e.status)}</span></h4>
+      <p>${esc(e.detail)}</p></div></li>`).join('')}</ol>
+    <p class="footnote">原始记录：<code>research/three_vote/evening-consensus-audit.json</code>（16 个 stage）。其中第 8–15 阶段为专项对照，逐项记录「假设 / 决策」；第 16 阶段即上面的 5 折 × 3 种子扩充。所有数字仅供研究复评。</p>
+  </section>`;
+}
+
+function wrist(w) {
+  return `
+  <section id="wrist" class="panel">
+    <div class="sec-head"><span class="no">04</span><div><h2>腕关节 × 新骨增生 · 摸底评估</h2>
+      <p>69 张腕片经核对：5 张阳性、63 张阴性、1 张其他。结论：正样本太少，还训不出稳定规律，腕关节入口保持关闭。</p></div></div>
+    <div class="kpi-grid">
+      ${kpi('核对影像', w.films + ' 张', `${w.positive} 新骨生成 · ${w.negative} 无病变 · ${w.other} 其他`)}
+      ${kpi('可评估', w.evaluable + ' 张', '排除 1 张其他病变后')}
+      ${kpi('DINOv2 平均折内 AUC', w.aucDino.toFixed(3), '重复 500 次分层五折', 'gold')}
+      ${kpi('单用投照方向', w.aucProjection.toFixed(3), '只看拍片体位，反而略高', 'warn')}
+    </div>
+    <div class="three" style="margin-top:14px">
+      <div class="kpi"><small>500 次重复五折 · DINOv2</small><strong>${w.aucDino.toFixed(3)}</strong><span>种子 0–499，每次重新分层五折</span></div>
+      <div class="kpi"><small>500 次重复五折 · 投照方向对照</small><strong>${w.aucProjection.toFixed(3)}</strong><span>仅凭体位方向排序</span></div>
+      <div class="kpi"><small>单次五折时 AUC 的逐折范围</small><strong>${w.aucMin.toFixed(3)} – ${w.aucMax.toFixed(3)}</strong><span>各折之间剧烈晃动</span></div>
+    </div>
+    <div class="two" style="margin-top:16px">
+      <div>
+        <h4>两种信号几乎一样</h4>
+        <div class="auc-row"><span class="sub">DINOv2</span><span class="bar-track"><span class="bar-fill bar-after" style="width:${Math.round(w.aucDino * 100)}%;display:block"></span></span><b class="bar-val">${w.aucDino.toFixed(3)}</b></div>
+        <div class="auc-row"><span class="sub">仅投照方向</span><span class="bar-track"><span class="bar-fill bar-before" style="width:${Math.round(w.aucProjection * 100)}%;display:block"></span></span><b class="bar-val">${w.aucProjection.toFixed(3)}</b></div>
+        <p class="footnote">横轴从 0 到 1；0.5 相当于随机排序。</p>
+      </div>
+      <div>
+        <h4>为什么不能上线</h4>
+        <p class="sub" style="line-height:1.85">68 张可评片里只有 5 张阳性，每折留出仅 1 张阳性。即使全判阴性，准确率也有 92.6%，但阳性召回是 0。DINOv2 的 500 次重复平均 AUC 0.619 还略低于单看体位的 0.623，五折之间从 ${w.aucMin.toFixed(3)} 晃到 ${w.aucMax.toFixed(3)}。没有可靠门槛，也没有验证病灶框，腕部临床入口继续关闭。</p>
+      </div>
+    </div>
+  </section>`;
+}
+
+function sources(data) {
+  return `
+  <section id="sources" class="panel">
+    <div class="sec-head"><span class="no">05</span><div><h2>数据从哪里来</h2>
+      <p>页面上的每个数字都能在下列文件里找到；V2 / V3 定位指标由本地复算核对。仓库没有改动的历史记录就是准绳。</p></div></div>
+    <ul class="sources">${data.sources.map(s => `<li><a href="https://github.com/elfaw775/sport-model/blob/main/${encodeURI(s.path)}" target="_blank" rel="noreferrer"><code>${esc(s.path)}</code></a><span class="src-label">${esc(s.label)}</span><p>${esc(s.note)}</p></li>`).join('')}</ul>
+    <div class="callout plain" style="margin-top:14px">
+      <b>本次复算（2026-12-22）：</b><br>${esc(data.verification.nms)}<br>${esc(data.verification.v3)}
+    </div>
+    <p class="footnote">口径：命中 = 预测框与参考病灶按 IoU ≥ 0.50 一对一匹配；错框 = 未匹配到任何参考病灶或未带来新匹配的框（含重复框）；整片筛查按片计。样本量小、反复复用、非盲测，数字不能证明对新马匹或新设备的效果。</p>
+  </section>
+  <footer class="foot"><span>EQUIVISION · 模型评测看板 · 管理员仅见</span><span>数据快照 ${esc(data.updated)} · 研究用途</span></footer>`;
+}
+
+function fail(message, detail) {
+  app.innerHTML = `<div class="empty"><h1>无法打开评测看板</h1><p>${esc(message)}</p>${detail ? `<p class="footnote">${esc(detail)}</p>` : ''}<p style="margin-top:18px"><a href="../#new">← 返回工作台</a></p></div>`;
+}
+
+(async () => {
+  try {
+    const response = await fetch('../api/admin/evaluation', {cache: 'no-store', headers: {'Accept': 'application/json'}});
+    if (response.status === 401) return fail('请先登录工作台，再打开这个页面。');
+    if (response.status === 403) return fail('当前账号不是管理员。管理员名单由服务端的 SPORT_MODEL_ADMINS 环境变量配置。');
+    if (!response.ok) return fail('评测数据读取失败（' + response.status + '）。', await response.text().catch(() => ''));
+    render(await response.json());
+  } catch (error) {
+    fail('评测数据读取失败。', error && error.message ? error.message : String(error));
+  }
+})();
+</script>
+</body>
+</html>
