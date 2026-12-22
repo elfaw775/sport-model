@@ -88,7 +88,7 @@
 
 [查看评测方法与局限](docs/evaluation.md) · [核对模型版本](backend/models/registry.py)
 
-部署在 FastAPI 服务版时，管理员还可打开只读的[模型评测看板](docs/development.md#模型评测看板仅管理员)（需在服务端配置 `SPORT_MODEL_ADMINS`）。
+部署在 FastAPI 服务版时，还可以直接打开免登录的只读[模型评测看板](docs/development.md#模型评测看板)（`/evaluation`；GitHub Pages 没有这个路由）。
 
 ## 项目导航
 

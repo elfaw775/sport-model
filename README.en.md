@@ -88,7 +88,7 @@ Screening counts films. Localization counts lesions. Image height alone classifi
 
 [Evaluation methods and limitations](docs/evaluation.md) · [Model registry](backend/models/registry.py)
 
-On the FastAPI deployment, an administrator can also open the read-only model evaluation dashboard (configure `SPORT_MODEL_ADMINS` on the server).
+On the FastAPI deployment, the read-only model evaluation dashboard is at `/evaluation` and needs no login (the static Pages site does not include this route).
 
 ## Run locally
 

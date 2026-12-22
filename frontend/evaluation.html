@@ -201,11 +201,9 @@ details.foldbox table { border-top:1px solid var(--line); }
 <header class="topbar">
   <div class="in">
     <span class="wordmark" lang="en">EQUIVISION<span>.</span></span>
-    <span class="where">模型评测看板 · 管理员</span>
+    <span class="where">模型评测看板 · 研究视图</span>
     <span class="spacer"></span>
-    <span class="who">管理员：<b id="who">…</b></span>
     <a class="plain" href="../#new">← 返回工作台</a>
-    <button type="button" id="logout">退出登录</button>
   </div>
 </header>
 
@@ -231,21 +229,16 @@ function barRow(label, value, max, kind) {
 }
 
 function render(data) {
-  document.getElementById('who').textContent = data.viewer?.display_name || '—';
   app.innerHTML = hero(data) + nms(data.nms) + v3(data.v3) + consensus(data) + wrist(data.wrist) + sources(data);
-  document.getElementById('logout').addEventListener('click', async () => {
-    try { await fetch('../api/logout', {method: 'POST'}); } catch {}
-    location.href = '../';
-  });
 }
 
 function hero(data) {
   return `
   <section class="hero" aria-label="看板概览">
-    <p class="kick">EQUIVISION · 研究评测 / ADMIN VIEW</p>
+    <p class="kick">EQUIVISION · 研究评测 / EVALUATION</p>
     <h1>模型评测看板</h1>
     <p class="lead">从 84 张历史片到 69 张新增片，再到 80 张共同留出片——现役模型与 16 轮专项实验的同一张账。</p>
-    <p class="meta">数据快照 <b>${esc(data.updated)}</b> · 仅管理员可见 · 研究复评，不用于临床</p>
+    <p class="meta">数据快照 <b>${esc(data.updated)}</b> · 免登录只读 · 研究复评，不用于临床</p>
     <div class="figs">
       <div class="fig"><strong>84 → 153</strong><span>历史 84 张 + 新增已复核 69 张</span></div>
       <div class="fig"><strong>16 轮</strong><span>检索至 2026-12-17 的专项实验</span></div>
@@ -443,7 +436,7 @@ function sources(data) {
     </div>
     <p class="footnote">口径：命中 = 预测框与参考病灶按 IoU ≥ 0.50 一对一匹配；错框 = 未匹配到任何参考病灶或未带来新匹配的框（含重复框）；整片筛查按片计。样本量小、反复复用、非盲测，数字不能证明对新马匹或新设备的效果。</p>
   </section>
-  <footer class="foot"><span>EQUIVISION · 模型评测看板 · 管理员仅见</span><span>数据快照 ${esc(data.updated)} · 研究用途</span></footer>`;
+  <footer class="foot"><span>EQUIVISION · 模型评测看板 · 研究视图</span><span>数据快照 ${esc(data.updated)} · 研究用途</span></footer>`;
 }
 
 function fail(message, detail) {
@@ -452,9 +445,7 @@ function fail(message, detail) {
 
 (async () => {
   try {
-    const response = await fetch('../api/admin/evaluation', {cache: 'no-store', headers: {'Accept': 'application/json'}});
-    if (response.status === 401) return fail('请先登录工作台，再打开这个页面。');
-    if (response.status === 403) return fail('当前账号不是管理员。管理员名单由服务端的 SPORT_MODEL_ADMINS 环境变量配置。');
+    const response = await fetch('../api/evaluation', {cache: 'no-store', headers: {'Accept': 'application/json'}});
     if (!response.ok) return fail('评测数据读取失败（' + response.status + '）。', await response.text().catch(() => ''));
     render(await response.json());
   } catch (error) {

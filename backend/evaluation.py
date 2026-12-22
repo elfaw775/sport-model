@@ -1,4 +1,4 @@
-"""Model evaluation dashboard data (admin only).
+"""Model evaluation dashboard data (public /evaluation route).
 
 The numbers are a curated view of checked-in evaluation records:
 

@@ -1,4 +1,4 @@
-"""Admin-only model evaluation dashboard (page + JSON API)."""
+"""Public model evaluation dashboard (page + JSON API)."""
 
 from fastapi.testclient import TestClient
 
@@ -7,17 +7,12 @@ from backend.app import create_app
 
 
 ENV_KEYS = ("SPORT_MODEL_TEAM_DIR", "SPORT_MODEL_USERNAME", "SPORT_MODEL_PASSWORD",
-            "SPORT_MODEL_DISPLAY_NAME", "SPORT_MODEL_SECURE_COOKIE", "SPORT_MODEL_ADMINS")
+            "SPORT_MODEL_DISPLAY_NAME", "SPORT_MODEL_SECURE_COOKIE")
 
 
 def _clean(monkeypatch):
     for key in ENV_KEYS:
         monkeypatch.delenv(key, raising=False)
-
-
-def _sign_in(client, username):
-    return client.post("/api/login", json={"username": username,
-                                            "password": username + "sportsHorse"})
 
 
 def test_evaluation_payload_is_internally_consistent():
@@ -41,46 +36,33 @@ def test_evaluation_payload_is_internally_consistent():
     assert report["wrist"]["aucProjection"] == 0.623
 
 
-def test_dashboard_requires_an_admin_session(tmp_path, monkeypatch):
+def test_evaluation_dashboard_is_public_without_login(tmp_path, monkeypatch):
     _clean(monkeypatch)
-    monkeypatch.setenv("SPORT_MODEL_ADMINS", "wangyiyi")
     with TestClient(create_app(tmp_path)) as client:
-        assert client.get("/api/admin/evaluation").status_code == 401
-        assert client.get("/admin/evaluation").status_code == 401
-        assert _sign_in(client, "wangyiyi").json()["admin"] is True
-        assert client.get("/api/me").json()["admin"] is True
-        response = client.get("/api/admin/evaluation")
+        assert client.get("/api/me").status_code == 401
+        response = client.get("/api/evaluation")
         assert response.status_code == 200
         assert response.headers["cache-control"] == "no-store"
         data = response.json()
-        assert data["viewer"] == {"username": "wangyiyi", "display_name": "王一伊"}
         assert data["nms"]["totals"]["after"] == 17
         assert len(data["experiments"]) == 16
-        page = client.get("/admin/evaluation")
+        page = client.get("/evaluation")
         assert page.status_code == 200
         assert "text/html" in page.headers["content-type"]
         assert "模型评测看板" in page.text
+        assert "../api/evaluation" in page.text
+        assert "SPORT_MODEL_ADMINS" not in page.text
         assert page.headers["cache-control"] == "no-store"
-        client.post("/api/logout")
-
-    with TestClient(create_app(tmp_path)) as client:
-        assert _sign_in(client, "zhushijia").json()["admin"] is False
-        assert client.get("/api/me").json()["admin"] is False
-        assert client.get("/api/admin/evaluation").status_code == 403
-        assert client.get("/admin/evaluation").status_code == 403
+        # The former admin-gated addresses are gone; no auth is needed anymore.
+        assert client.get("/api/admin/evaluation").status_code == 404
+        assert client.get("/admin/evaluation").status_code == 404
 
 
-def test_dashboard_is_closed_when_no_admin_is_configured(tmp_path, monkeypatch):
+def test_evaluation_dashboard_still_works_when_logged_in(tmp_path, monkeypatch):
     _clean(monkeypatch)
     with TestClient(create_app(tmp_path)) as client:
-        assert _sign_in(client, "wangyiyi").json()["admin"] is False
-        assert client.get("/api/admin/evaluation").status_code == 403
-        assert client.get("/admin/evaluation").status_code == 403
-
-
-def test_admin_allowlist_trims_whitespace(tmp_path, monkeypatch):
-    _clean(monkeypatch)
-    monkeypatch.setenv("SPORT_MODEL_ADMINS", " nobody , wangyiyi , ")
-    with TestClient(create_app(tmp_path)) as client:
-        assert _sign_in(client, "wangyiyi").json()["admin"] is True
-        assert client.get("/api/admin/evaluation").status_code == 200
+        assert client.post("/api/login", json={"username": "wangyiyi",
+                                                "password": "wangyiyisportsHorse"}).status_code == 200
+        assert "admin" not in client.get("/api/me").json()
+        assert client.get("/api/evaluation").status_code == 200
+        assert client.get("/evaluation").status_code == 200

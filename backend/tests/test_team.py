@@ -61,7 +61,7 @@ def test_private_accounts_separate_from_demo_with_same_directory_and_username(pr
         assert login(server, "wangyiyi", "wangyiyisportsHorse").status_code == 401
         assert login(server, "wangyiyi").is_success
         assert server.get("/api/me").json() == {
-            "username": "wangyiyi", "display_name": "阅片人甲", "private_team": True, "admin": False}
+            "username": "wangyiyi", "display_name": "阅片人甲", "private_team": True}
         assert server.get("/api/cases").json() == []
         assert server.get("/api/cases/" + public["id"]).status_code == 404
     # A private DB accidentally renamed to the public filename must not be migrated.
