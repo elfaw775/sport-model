@@ -215,10 +215,34 @@ def compare_nms(folder):
                 before_nms=.70, after_nms=detector.V2["nms_iou"], groups=groups)
 
 
+def dashboard_payload(report):
+    """Build the four /evaluation dashboard metrics for the live deployed V2 workbench."""
+    dino = report["historical_five_fold_decisions"]["dino"]
+    v2_meta = report["historical_localization"]["models"]["v2"]
+    v2_test = report["historical_localization"]["test"]["v2"]
+    pred_boxes = v2_test["tp"] + v2_test["fp"]
+    return {
+        "model": "DINOv2-Small + YOLO11s-V2（线上现役）",
+        "screen_accuracy": round(dino["accuracy"], 4),
+        "box_accuracy": round(v2_test["box_precision"] or 0.0, 4),
+        "train_images": 59,
+        "test_images": v2_test["films"],
+        "note": (f"DINOv2 84片五折折外 AUC {dino['mean_fold_roc_auc']:.3f} · "
+                 f"V2定位 阈值{v2_meta['threshold']:.2f} NMS{v2_meta['nms_iou']:.2f} "
+                 f"命中{v2_test['tp']}/{pred_boxes}框(召回{v2_test['tp']}/{v2_test['targets']})"),
+    }
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--compare-nms", action="store_true", help="Compare V2 before/after suppression")
+    parser.add_argument("--report", action="store_true", help="POST deployed workbench metrics to /evaluation")
+    parser.add_argument("--eval-url", default=None, help="Override /api/model-evals endpoint when using --report")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         result = compare_nms(Path(tmp)) if args.compare_nms else evaluate(Path(tmp))
         print(json.dumps(result, ensure_ascii=False, allow_nan=False, indent=2))
+        if args.report and not args.compare_nms:
+            from training.eval_hook import report as post_eval
+
+            post_eval(**dashboard_payload(result), url=args.eval_url)

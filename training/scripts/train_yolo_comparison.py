@@ -20,7 +20,7 @@ def report_training_result(args, output, dataset_root, config):
     if args.no_report:
         return
     try:
-        from training.eval_hook import film_accuracy, report
+        from training.eval_hook import film_accuracy, report, workbench_screen_accuracy
         from training.scripts.compare_detectors import counts, truth
 
         labels = {split: truth(split, dataset_root) for split in ("val", "test")}
@@ -28,14 +28,23 @@ def report_training_result(args, output, dataset_root, config):
                      for split in labels}
         tally = counts(predicted["test"], labels["test"], EVAL_CUTOFF)
         predicted_boxes = tally["tp"] + tally["fp"]
+        targets = tally["tp"] + tally["fn"]
         box_accuracy = tally["tp"] / predicted_boxes if predicted_boxes else 0.0
+        yolo_film_acc = film_accuracy(predicted["test"], labels["test"], EVAL_CUTOFF)
+        try:
+            screen_acc, screen_tag = workbench_screen_accuracy(labels["test"], dataset_root / config["test"])
+        except Exception:
+            screen_acc, screen_tag = yolo_film_acc, "仅YOLO框"
         train_images = sum(1 for path in (dataset_root / config["train"]).iterdir()
                            if path.suffix.lower() in {".jpg", ".jpeg", ".png"})
+        note = (f"筛查:{screen_tag} · 阈值 {EVAL_CUTOFF:.2f} IoU≥0.50 · "
+                f"命中{tally['tp']}/{predicted_boxes}框(召回{tally['tp']}/{targets}) · "
+                f"仅YOLO整片{yolo_film_acc*100:.1f}% · {args.epochs} epochs")
         report(model=args.eval_name or output.name,
-               screen_accuracy=film_accuracy(predicted["test"], labels["test"], EVAL_CUTOFF),
+               screen_accuracy=screen_acc,
                box_accuracy=box_accuracy, train_images=train_images,
                test_images=len(labels["test"]),
-               note=f"阈值 {EVAL_CUTOFF:.2f} · IoU≥0.50 · {args.epochs} epochs")
+               note=note)
     except Exception as error:  # A dashboard hook must never fail a successful training.
         print(f"[eval_hook] 计算/上报评测指标失败（不影响训练）：{error}", flush=True)
 

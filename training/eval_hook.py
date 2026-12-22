@@ -16,13 +16,57 @@ Metric meanings (both are fractions in [0, 1]):
 """
 
 import argparse
+import csv
 import json
 import os
 import sys
+from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 DEFAULT_URL = "http://47.111.117.31:8765/api/model-evals"
+ROOT = Path(__file__).resolve().parents[1]
+HISTORICAL_OOF = ROOT / "image-study/published/cv84/three-model-oof.csv"
+
+
+def _historical_dino_oof(path=HISTORICAL_OOF):
+    """Map historical film stems to strict 5-fold out-of-fold DINOv2 binary decisions."""
+    if not path.is_file():
+        return {}
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        return {row["image"]: bool(int(row["dino"])) for row in csv.DictReader(stream)}
+
+
+def workbench_screen_accuracy(labels, image_dir, *, oof_path=HISTORICAL_OOF, classify_fn=None):
+    """Whole-film screening accuracy using the actual workbench DINOv2 screener.
+
+    Historical 84 films use strict 5-fold out-of-fold decisions (avoiding in-sample
+    inflation from refit84); unseen films run live `backend.screening.classify`.
+    Returns `(accuracy, source_tag)`.
+    """
+    if not labels:
+        return 0.0, "empty"
+    oof = _historical_dino_oof(oof_path)
+    correct = used_oof = used_live = 0
+    for name, targets in labels.items():
+        stem = Path(name).stem
+        if stem in oof:
+            flagged = oof[stem]
+            used_oof += 1
+        else:
+            if classify_fn is None:
+                from PIL import Image, ImageOps
+                from backend import screening
+
+                def classify_fn(path):
+                    with Image.open(path) as img:
+                        return bool(screening.classify(ImageOps.exif_transpose(img))["predicted_positive"])
+
+            flagged = bool(classify_fn(Path(image_dir) / name))
+            used_live += 1
+        correct += int(flagged == bool(targets))
+    tag = "DINOv2折外" if used_oof and not used_live else ("DINOv2实推" if used_live and not used_oof else "DINOv2混合")
+    return correct / len(labels), tag
 
 
 def endpoint(url=None):

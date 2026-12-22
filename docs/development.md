@@ -83,7 +83,7 @@ python -m training.eval_hook --model V3-640 \
   --screen-accuracy 0.92 --box-accuracy 0.64 --train-images 128 --test-images 12
 ```
 
-上报地址默认 `http://47.111.117.31:8765/api/model-evals`，可用 `SPORT_MODEL_EVAL_URL` 或 `--url` 覆盖；POST 失败只打警告，不会让训练失败。也可以直接 POST JSON：`{"model": "...", "screen_accuracy": 0.92, "box_accuracy": 0.64, "train_images": 128, "test_images": 12, "note": "..."}`（两个 accuracy 是 0–1 的小数）。[training/scripts/train_yolo_comparison.py](../training/scripts/train_yolo_comparison.py) 训练完已经自动调用这个 hook（`--no-report` 可关，`--eval-name` 可改显示名）：在 test 集上、阈值 0.20、IoU≥0.50 计 `判断是否病变正确率 = 整片判对 / 全部片`（有任何预测框即判为阳性）和 `框选部位正确率 = 命中框 /（命中框 + 错框）`。页面在 [frontend/evaluation.html](../frontend/evaluation.html)。测试：`python -m pytest -q backend/tests/test_evaluation_dashboard.py`。
+上报地址默认 `http://47.111.117.31:8765/api/model-evals`，可用 `SPORT_MODEL_EVAL_URL` 或 `--url` 覆盖；POST 失败只打警告，不会让训练失败。也可以直接 POST JSON：`{"model": "...", "screen_accuracy": 0.92, "box_accuracy": 0.64, "train_images": 128, "test_images": 12, "note": "..."}`（两个 accuracy 是 0–1 的小数）。运行 `python scripts/evaluate_models.py --report` 可用当前线上现役模型（DINOv2 84 片严格五折折外筛查 + YOLO11s-V2 测试集定位）刷新看板。[training/scripts/train_yolo_comparison.py](../training/scripts/train_yolo_comparison.py) 训练完自动调用该 hook（`--no-report` 可关，`--eval-name` 可改显示名）：整片筛查优先按工作台 DINOv2 口径计算（历史 84 片取严格五折折外、新片跑实时推理），`框选部位正确率 = 命中框 /（命中框 + 错框）`，备注同时附单模型召回。页面在 [frontend/evaluation.html](../frontend/evaluation.html)。测试：`python -m pytest -q backend/tests/test_evaluation_dashboard.py`。
 
 ## 测试与复现
 

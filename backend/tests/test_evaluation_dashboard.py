@@ -5,7 +5,8 @@ import json
 from fastapi.testclient import TestClient
 
 from backend.app import create_app
-from training.eval_hook import endpoint, film_accuracy, report
+from scripts.evaluate_models import dashboard_payload
+from training.eval_hook import endpoint, film_accuracy, report, workbench_screen_accuracy
 
 
 ENV_KEYS = ("SPORT_MODEL_TEAM_DIR", "SPORT_MODEL_USERNAME", "SPORT_MODEL_PASSWORD",
@@ -119,3 +120,37 @@ def test_film_accuracy_uses_any_box_over_threshold():
     predictions = {"pos.jpg": [{"score": 0.8}], "neg.jpg": [{"score": 0.1}]}
     assert film_accuracy(predictions, labels, 0.20) == 1.0
     assert film_accuracy({"pos.jpg": [{"score": 0.1}], "neg.jpg": []}, labels, 0.20) == 0.5
+
+
+def test_workbench_screen_accuracy_prefers_strict_oof_then_live(tmp_path):
+    oof = tmp_path / "oof.csv"
+    oof.write_text("image,dino\n16-侧位,1\n23-正位,0\n", encoding="utf-8")
+    seen = []
+
+    def fake_classify(path):
+        seen.append(path.name)
+        return path.name.startswith("new_pos")
+
+    labels = {"16-侧位.jpg": [[1, 2, 3, 4]], "23-正位.jpg": [], "new_pos.jpg": [[1, 2, 3, 4]]}
+    acc, tag = workbench_screen_accuracy(labels, tmp_path, oof_path=oof, classify_fn=fake_classify)
+    assert acc == 1.0 and tag == "DINOv2混合"
+    assert seen == ["new_pos.jpg"]
+
+    acc_oof, tag_oof = workbench_screen_accuracy({"16-侧位.jpg": [[1, 2, 3, 4]], "23-正位.jpg": []},
+                                                 tmp_path, oof_path=oof, classify_fn=fake_classify)
+    assert acc_oof == 1.0 and tag_oof == "DINOv2折外"
+
+
+def test_evaluate_models_dashboard_payload_format():
+    sample = {
+        "historical_five_fold_decisions": {"dino": {"accuracy": 82 / 84, "mean_fold_roc_auc": 0.995238}},
+        "historical_localization": {
+            "models": {"v2": {"threshold": 0.2, "nms_iou": 0.5}},
+            "test": {"v2": {"films": 12, "tp": 3, "fp": 1, "targets": 12, "box_precision": 0.75}},
+        },
+    }
+    payload = dashboard_payload(sample)
+    assert payload["screen_accuracy"] == 0.9762
+    assert payload["box_accuracy"] == 0.75
+    assert payload["train_images"] == 59 and payload["test_images"] == 12
+    assert "AUC 0.995" in payload["note"] and "命中3/4框(召回3/12)" in payload["note"]
