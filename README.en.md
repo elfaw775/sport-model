@@ -73,7 +73,7 @@ For the member demo, sign in under **成员登录** with username `wangyiyi` and
 <details>
 <summary><strong>Try the winter scene</strong></summary>
 
-The `XR-018` preview at the top right of the sign-in screen opens with both precomputed layers visible. Toggle each layer below the film. Watch for Santa’s reindeer sleigh crossing the moonlit sky above the horse. Select **跃过雪栏** to make the horse jump or use the top control to pause the animation. On narrow screens, swipe through the four sample films when starting a study.
+The sign-in screen opens with a 2.4-second snow-slope sequence: the red-scarfed black horse runs toward its pale shadow, an X-ray overlay settles over the fetlock, then the scene falls back to the snow track. The horse keeps galloping afterwards — press Space or select **空格跳跃** to make it jump the rail. The motion settings at the top right can pause, replay the opening, change speed, or enter immersive mode (`Esc` exits). On narrow screens, swipe through the four sample films when starting a study.
 
 </details>
 

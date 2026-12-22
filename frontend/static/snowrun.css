@@ -1,0 +1,191 @@
+/* Snowrun login scene — ported from EquiVision-Snowrun-Final.html.
+   Only selectors for the scene (#scene / #curtain / controls) are kept and
+   scoped to .login-film--snowrun so they don't leak into the workbench UI. */
+.login-film--snowrun h1 {margin:0}
+.login-film--snowrun .brand {display:flex;align-items:center;font:700 clamp(17px,1.42vw,26px)/1 Arial,sans-serif;letter-spacing:.105em;color:#fffcf1}
+.login-film--snowrun .logo {width:2.1em;height:2.1em;margin-right:.55em;color:var(--brass)}
+.login-film--snowrun .brand span {color:var(--brass);font-size:1.2em;margin-left:-.04em}
+.login-film--snowrun #scene {
+  --inset:7.4%;position:sticky;top:0;min-width:0;height:100vh;height:100dvh;overflow:hidden;
+  isolation:isolate;background:linear-gradient(#08292d,#36625e 45%,#d2c29c 68%,#103033);color:#fffcf3;user-select:none
+}
+.login-film--snowrun .world, .login-film--snowrun .world>* {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.login-film--snowrun .world {z-index:-1}
+.login-film--snowrun .mast {position:absolute;top:5.4%;left:var(--inset)}
+.login-film--snowrun .brand {font-size:clamp(16px,1.35vw,25px);font-weight:600;letter-spacing:.14em}
+.login-film--snowrun .intro {position:absolute;left:var(--inset);top:18.5%}
+.login-film--snowrun h1 {
+  font-family:"Songti SC","STSong","Noto Serif CJK SC","SimSun",serif;
+  font-size:clamp(33px,min(3.82vw,7.5vh),90px);font-weight:500;
+  letter-spacing:.046em;line-height:1.35;text-shadow:0 2px 20px #06303922
+}
+.login-film--snowrun .tagline {
+  font:400 clamp(15px,min(1.17vw,2.35vh),24px)/1.5 "PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+  color:#eeeede;letter-spacing:.1em;display:flex;align-items:center;gap:.86em;margin-top:.85em
+}
+.login-film--snowrun .tagline:before {content:'';width:2em;height:1px;background:var(--brass);opacity:.88}
+body.expanded .login-film--snowrun #scene {position:fixed;inset:0;height:100dvh;z-index:5}
+body.expanded .login-film--snowrun #scene h1 {font-size:clamp(27px,min(5vw,7.4vh),88px)}
+@media(min-width:821px) and (max-width:1100px) {
+.login-film--snowrun h1 {font-size:3.7vw}
+.login-film--snowrun .tagline {font-size:14px}
+}
+@media(max-width:820px) {
+.login-film--snowrun #scene {height:clamp(322px,min(75vw,54svh),540px);position:relative}
+.login-film--snowrun .mast {top:6%}
+.login-film--snowrun .brand {font-size:14px}
+.login-film--snowrun .intro {top:18%}
+.login-film--snowrun h1 {font-size:clamp(23px,5.6vw,39px)}
+.login-film--snowrun .tagline {font-size:clamp(12px,2.55vw,15px);letter-spacing:.06em;margin-top:.55em}
+body.expanded .login-film--snowrun .intro {top:15%}
+}
+@media(max-width:480px) {
+.login-film--snowrun #scene {height:clamp(320px,95vw,433px)}
+.login-film--snowrun .logo {width:1.9em;height:1.9em}
+.login-film--snowrun .brand {font-size:13px}
+.login-film--snowrun h1 {font-size:clamp(22px,6.2vw,30px)}
+.login-film--snowrun .tagline {margin-top:5px}
+.login-film--snowrun .tagline:before {width:1.5em}
+}
+@media(max-height:510px) and (min-width:821px) {
+.login-film--snowrun .mast {top:4%}
+.login-film--snowrun .intro {top:16%}
+.login-film--snowrun h1 {font-size:6vh}
+.login-film--snowrun .tagline {margin-top:4px;font-size:13px}
+.login-film--snowrun .brand {font-size:13px}
+}
+.login-film--snowrun #scene {--inset:7.25%;background:var(--deep)}
+.login-film--snowrun #art {position:absolute;inset:auto auto 0 0;width:100%;height:100%;contain:strict;transform:translateZ(0)}
+.login-film--snowrun .mast {top:5.4%}
+.login-film--snowrun .logo {width:2.05em;height:2.05em;margin-right:.55em}
+.login-film--snowrun .brand {letter-spacing:.126em;font-weight:600;font-size:clamp(15px,1.25vw,24px)}
+.login-film--snowrun .intro {top:17.6%}
+.login-film--snowrun h1 {font-size:clamp(30px,min(3.64vw,7.2vh),84px);letter-spacing:.075em;line-height:1.22}
+.login-film--snowrun .tagline {font-size:clamp(14px,min(1.12vw,2.1vh),21px);color:#edeada;margin-top:1.12em}
+@media(max-width:1100px) and (min-width:821px) {
+.login-film--snowrun h1 {font-size:3.56vw}
+.login-film--snowrun .tagline {font-size:13px}
+}
+@media(max-width:820px) {
+.login-film--snowrun .mast {top:5%}
+.login-film--snowrun .brand {font-size:13px}
+.login-film--snowrun h1 {font-size:clamp(21px,6vw,37px)}
+.login-film--snowrun .tagline {margin-top:.54em;font-size:clamp(12px,2.45vw,14px)}
+.login-film--snowrun .intro {top:17%}
+}
+@media(max-height:510px) and (min-width:821px) {
+.login-film--snowrun .mast {top:3%}
+.login-film--snowrun .intro {top:16%}
+.login-film--snowrun .brand {font-size:13px}
+.login-film--snowrun h1 {font-size:6vh}
+.login-film--snowrun .tagline {margin-top:4px;font-size:12px}
+}
+.login-film--snowrun #scene {background:#c9e6eb;color:#123c42;cursor:pointer;touch-action:pan-y;-webkit-tap-highlight-color:transparent}
+.login-film--snowrun .brand {color:#123c42}
+.login-film--snowrun .brand span {color:#d55335}
+.login-film--snowrun .logo {color:#164749}
+.login-film--snowrun .intro {top:15.4%;pointer-events:none}
+.login-film--snowrun h1 {font-weight:600;letter-spacing:.056em;font-size:clamp(28px,min(3.35vw,6.3vh),86px);text-shadow:none}
+.login-film--snowrun .tagline {color:#32575b;font-weight:500;margin-top:.85em}
+.login-film--snowrun .tagline:before {background:#d45336;height:2px;width:1.8em}
+.login-film--snowrun #pines, .login-film--snowrun #powder, .login-film--snowrun #art, .login-film--snowrun #shade, .login-film--snowrun #hurdle, .login-film--snowrun #frontGate, .login-film--snowrun #puff {position:absolute;inset:0 auto auto 0;pointer-events:none}
+.login-film--snowrun #pines, .login-film--snowrun #powder, .login-film--snowrun #art, .login-film--snowrun #hurdle, .login-film--snowrun #frontGate, .login-film--snowrun #shade, .login-film--snowrun #puff {will-change:transform}
+.login-film--snowrun #shade {height:1.85%;width:100%;border-radius:50%;background:linear-gradient(90deg,#497e8a18,#376d8080 42%,#497c8e52 75%,#376d8000);transform-origin:center}
+.login-film--snowrun #art {contain:strict;transform-origin:50% 92%}
+.login-film--snowrun #hurdle, .login-film--snowrun #frontGate {transform-origin:50% 87.5%}
+.login-film--snowrun #track {overflow:visible;transform-origin:50% 79.5%}
+.login-film--snowrun .tools {position:absolute;top:5.4%;right:5.5%;display:flex;align-items:center;gap:10px;cursor:default;color:#153f44}
+.login-film--snowrun #jump, .login-film--snowrun #settings {height:36px;line-height:1;border:1px solid #16484f3b;border-radius:32px;background:#fffdf262}
+.login-film--snowrun #jump {font-size:13px;font-weight:500;padding:0 14px;letter-spacing:.05em;gap:6px}
+.login-film--snowrun #jump svg {width:18px;height:18px}
+.login-film--snowrun #settings {width:36px}
+.login-film--snowrun #settings svg {width:18px;height:18px}
+.login-film--snowrun #jump:hover, .login-film--snowrun #settings:hover, .login-film--snowrun #settings[aria-expanded=true] {background:#fffdf3df}
+.login-film--snowrun .tap {display:none}
+.login-film--snowrun #options {position:absolute;z-index:2;top:calc(100% + 12px);right:0;width:192px;padding:10px;border-radius:14px;background:#fffef7;color:#163e40;box-shadow:0 12px 38px #0037472e;font-size:14px;cursor:default}
+.login-film--snowrun #options button {width:100%;height:38px;border-radius:7px;justify-content:flex-start;padding:0 8px;gap:10px}
+.login-film--snowrun #options button:hover {background:#e5eeeb}
+.login-film--snowrun #options svg {width:16px;height:16px}
+.login-film--snowrun #options label {display:flex;justify-content:space-between;margin:6px 8px 4px;border-top:1px solid #dce0db;padding-top:12px}
+.login-film--snowrun #options input {display:block;margin:8px;width:calc(100% - 16px);accent-color:#194a47}
+@media(pointer:coarse),(max-width:820px) {
+.login-film--snowrun .tap {display:inline}
+.login-film--snowrun .keys {display:none}
+}
+@media(max-width:820px) {
+.login-film--snowrun .tools {top:4.4%;gap:6px}
+.login-film--snowrun #settings, .login-film--snowrun #jump {height:30px}
+.login-film--snowrun #jump {padding:0 10px;font-size:12px;gap:4px}
+.login-film--snowrun #settings {width:30px}
+.login-film--snowrun .intro {top:16%}
+.login-film--snowrun h1 {font-size:clamp(20px,5.9vw,36px)}
+.login-film--snowrun .tagline {margin-top:.51em}
+.login-film--snowrun #options {top:calc(100% + 5px);padding:8px}
+.login-film--snowrun #options button {height:34px}
+}
+@media(max-width:480px) and (min-height:780px) {
+.login-film--snowrun #scene {height:clamp(320px,90vw,403px)}
+}
+@media(max-width:355px) {
+.login-film--snowrun .tools {right:4%}
+.login-film--snowrun .brand {font-size:11px}
+.login-film--snowrun #jump svg {display:none}
+}
+@media(max-height:540px) and (min-width:821px) {
+.login-film--snowrun .tools, .login-film--snowrun .mast {top:3%}
+.login-film--snowrun #jump, .login-film--snowrun #settings {height:30px}
+.login-film--snowrun #settings {width:30px}
+.login-film--snowrun .intro {top:14%}
+.login-film--snowrun h1 {font-size:5.4vh}
+}
+body.expanded .login-film--snowrun #scene h1 {font-size:clamp(20px,min(5vw,6.1vh),78px)}
+#curtain {position:fixed;inset:0;z-index:50;overflow:hidden;touch-action:none;isolation:isolate}
+#dusk, #passage {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#dusk {background:radial-gradient(ellipse at 50% 45%,#235059,#0a3036 72%,#082a30)}
+#passage {display:block}
+#type {position:absolute;left:0;top:calc(50% + clamp(32px,5.4vmin,56px));width:100%;text-indent:.41em;text-align:center;color:#fae6c2;font:600 11px/1.6 Arial,sans-serif;letter-spacing:.41em}
+@media(prefers-reduced-motion:reduce) {
+#curtain, .login-film--snowrun #again {display:none}
+}
+@media(max-width:500px),(min-width:821px) and (max-width:894px) {
+.login-film--snowrun #settings, .login-film--snowrun #jump {background:#e3f1edeb}
+}
+@media(min-width:600px) and (max-width:820px) and (max-height:730px) {
+.login-film--snowrun .intro {top:16%}
+.login-film--snowrun h1 {font-size:26px}
+.login-film--snowrun .tagline {font-size:12px}
+}
+/* Overrides: fit the scene into our login-film cell (instead of 100vh sticky) */
+.login-film.login-film--snowrun { padding: 0; display: block; overflow: hidden; background: #092c2b; min-height: 0; }
+.login-film.login-film--snowrun > #scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+.login-film.login-film--snowrun::after { display: none; }
+body.expanded .login-card { visibility: hidden; }
+body.entering { overflow: hidden; }
+.login-film--snowrun #scene svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.65; flex-shrink: 0; }
+.login-film--snowrun #scene .logo { width: 2.05em; height: 2.05em; margin-right: .55em; }
+.login-film--snowrun #scene #jump svg { width: 18px; height: 18px; }
+.login-film--snowrun #scene #settings svg { width: 18px; height: 18px; }
+.login-film--snowrun #scene #options svg { width: 16px; height: 16px; }
+.login-film--snowrun #scene button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 0; font: inherit; color: inherit; background: none; padding: 0; margin: 0; transition: background-color .24s, color .24s, transform .22s, box-shadow .24s; -webkit-tap-highlight-color: transparent; }
+.login-film--snowrun #scene button:active { transform: scale(.97); }
+.login-film--snowrun #scene button:focus-visible, .login-film--snowrun #scene input:focus-visible { outline: 3px solid #228f80; outline-offset: 3px; }
+#curtain { color: #fff; }
+
+@media (max-width: 840px) {
+  .login-film.login-film--snowrun { min-height: 0; height: clamp(322px, min(75vw, 54svh), 540px); padding: 0; }
+  .login-film.login-film--snowrun > #scene { position: relative; }
+}
+@media (max-width: 640px) {
+  .login-film.login-film--snowrun { min-height: 0; height: clamp(322px, min(75vw, 54svh), 540px); padding: 0; }
+}
+@media (max-width: 360px) {
+  .login-film.login-film--snowrun { min-height: 0; height: clamp(320px, 95vw, 433px); padding: 0; }
+}
+
+/* reset app-level .brand / .tools rules that leak into the scene */
+.login-film--snowrun .brand { gap: 0; padding-bottom: 0; border-bottom: 0; }
+.login-film--snowrun .tools { width: auto; }
+.login-film--snowrun .login-card .login-example-line { margin-top: 12px; }
+
+/* prototype palette variables (the prototype defined them on :root) */
+.login-film--snowrun { --brass: #f0d09a; --deep: #092c2b; --ink: #102f2c; --paper: #faf9f4; --pine: #113f38; }
