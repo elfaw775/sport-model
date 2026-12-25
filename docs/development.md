@@ -30,7 +30,7 @@ flowchart TD
 | 模型版本与检查项目 | [注册表](../backend/models/registry.py) · [筛查参数](../backend/models/dinov2-fetlock-84.json) · [选择器](../frontend/static/model-picker.js) |
 | Pages 浏览器版 | [启动](../frontend/pages/boot.js) · [批量分析](../frontend/pages/analysis.js) · [推理线程](../frontend/pages/inference.js) |
 | FastAPI 服务版 | [接口与 SQLite](../backend/app.py) · [批量分析](../backend/analysis.py) · [后端测试](../backend/tests/) |
-| 模型评测看板 | [评测数据与接口](../backend/evaluation.py) · [看板页面](../frontend/evaluation.html) · [训练上报钩子](../training/eval_hook.py) · [测试](../backend/tests/test_evaluation_dashboard.py) |
+| 模型评测看板 | [评测数据与接口](../backend/evaluation.py) · [访问统计](../backend/usage.py) · [看板页面](../frontend/evaluation.html) · [训练上报钩子](../training/eval_hook.py) · [测试](../backend/tests/test_evaluation_dashboard.py) |
 | 数据、训练和复现 | [发版评测标准](model-eval-standard.md) · [数据清单](../training/data/index_20261212.tsv) · [校验及训练命令](../training/data/README.md) · [训练归档](../training/README.md) |
 | 打包与发布 | [打包脚本](../scripts/build-pages.py) · [GitHub Actions](../.github/workflows/deploy.yml) · [旧版 Next.js 源码](../frontend/legacy/) |
 
@@ -84,6 +84,8 @@ python -m training.eval_hook --model V3-640 \
 ```
 
 上报地址默认 `http://47.111.117.31:8765/api/model-evals`，可用 `SPORT_MODEL_EVAL_URL` 或 `--url` 覆盖；POST 失败只打警告，不会让训练失败。也可以直接 POST JSON：`{"model": "...", "screen_accuracy": 0.92, "box_accuracy": 0.64, "train_images": 128, "test_images": 12, "note": "..."}`（两个 accuracy 是 0–1 的小数）。运行 `python scripts/evaluate_models.py --report` 可用当前线上现役模型（DINOv2 84 片严格五折折外筛查 + YOLO11s-V2 测试集定位）刷新看板。[training/scripts/train_yolo_comparison.py](../training/scripts/train_yolo_comparison.py) 训练完自动调用该 hook（`--no-report` 可关，`--eval-name` 可改显示名）：整片筛查优先按工作台 DINOv2 口径计算（历史 84 片取严格五折折外、新片跑实时推理），`框选部位正确率 = 命中框 /（命中框 + 错框）`，备注同时附单模型召回。页面在 [frontend/evaluation.html](../frontend/evaluation.html)。测试：`python -m pytest -q backend/tests/test_evaluation_dashboard.py`。
+
+同一页顶端还有「访问统计」：今天的页面访问量、独立 IP、请求数、错误数，以及最近 7 天、今日路径 / 来源 IP 和最近 20 条请求。数据来自 [backend/usage.py](../backend/usage.py) 的 `access_log` 表：中间件记录非静态请求（时间、方法、路径、状态码、耗时、IP、登录用户名），保留 90 天；`GET /api/usage` 只读，看板自己的轮询与静态资源不计入，也不保存请求体或病例内容。测试：`python -m pytest -q backend/tests/test_evaluation_dashboard.py backend/tests/test_usage.py`。
 
 ## 测试与复现
 

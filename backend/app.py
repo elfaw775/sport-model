@@ -18,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import analysis, annotations, evaluation, horses, team
+from . import analysis, annotations, evaluation, horses, team, usage
 from .demo_library import demo_library
 from .annotations import ImagePoint
 from .annotation_export import annotated_png
@@ -103,6 +103,7 @@ def prepare_database(database, default_demo):
     annotations.prepare(database)
     analysis.prepare(database)
     evaluation.prepare(database)
+    usage.prepare(database)
     database.execute("""CREATE TABLE IF NOT EXISTS signed_reports (
         case_number INTEGER PRIMARY KEY REFERENCES cases(number) ON DELETE CASCADE,
         evidence TEXT NOT NULL)""")
@@ -464,10 +465,34 @@ def create_app(data_dir=None, *, research_v3=False):
             size = request.headers.get("content-length", "")
             if size.isdigit() and int(size) > MAX_BYTES + 65536:
                 return JSONResponse({"detail": "文件不能超过 10 MiB"}, status_code=413)
+        started = time.perf_counter()
         result = await call_next(request)
         result.headers["X-Content-Type-Options"] = "nosniff"
         if request.url.path.startswith("/api/"):
             result.headers["Cache-Control"] = "no-store"
+        if usage.should_record(request.url.path):
+            try:
+                username = None
+                if request.cookies.get(COOKIE):
+                    try:
+                        username = current_user(request).username
+                    except HTTPException:
+                        pass
+                with connect() as database:
+                    usage.record(
+                        database,
+                        method=request.method,
+                        path=request.url.path,
+                        status=result.status_code,
+                        duration_ms=round((time.perf_counter() - started) * 1000),
+                        ip=request.client.host if request.client else "",
+                        username=username,
+                        page=(request.method == "GET" and result.status_code < 400
+                              and str(result.headers.get("content-type", "")).startswith("text/html")),
+                    )
+            except Exception:
+                # Usage analytics must never break a normal response.
+                pass
         return result
 
     def current_user(request: Request):
@@ -580,6 +605,11 @@ def create_app(data_dir=None, *, research_v3=False):
     def submit_model_eval(payload: ModelEvalInput):
         with connect() as database:
             return evaluation.record(database, **payload.model_dump())
+
+    @api.get("/api/usage")
+    def access_summary():
+        with connect() as database:
+            return usage.summary(database)
 
     @api.get("/evaluation", include_in_schema=False)
     def evaluation_page():
